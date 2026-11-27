@@ -30,6 +30,9 @@ packages/
   sheephead_server/      # HTTP + WebSocket server hosting tables (shelf)
   sheephead_cli/         # terminal harness: local play, or a client of the server
   sheephead_acceptance/  # end-to-end specs driving the real server over HTTP/WS
+apps/
+  sheephead_web/         # Flutter web app (play.sheephead.club): offline vs AI, or online.
+                         # Outside the pub workspace; uses `flutter` commands, not `dart`.
 tool/                 # scripts: test_all.sh, mutation.sh, hooks/, install-hooks.sh
 .github/workflows/    # CI
 ```
@@ -100,7 +103,8 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
 
 - **The engine depends on nothing.** Dependency direction is strictly
   `cli → protocol → engine`, `server → protocol → engine` (and later
-  `app → protocol → engine`). The server never depends on the CLI. The engine must
+  `app → protocol → engine`). The server never depends on the CLI, and the
+  app never depends on the CLI or server. The engine must
   never import Flutter, dart:io, networking, or any sibling package. If you feel
   the urge to import UI/IO into the engine, the design is wrong — stop and ask.
 - **Config is the domain model.** Everything that varies between Sheephead
@@ -280,18 +284,44 @@ configuration, not by changing these.
   starting left of the picker and ending at the dealer; default is decline (no
   prompt friction); the first player to accept gets it and no one else is asked.
   Stealing = going alone; the stealer does not see the blind. Configurable on/off.
-- **Doubles on all-pass:** a doubles hand always pays **×2** — never a larger
-  multiplier, and this is not configurable. If everyone passes, the same dealer
-  redeals and the redealt hand is a doubles hand. Passing out a hand that is
-  *already* doubles pushes **another** doubles hand onto a stack: the redeal stays
-  doubles *and* one more future hand becomes doubles too, so several ×2 hands can
-  queue up to be worked through (no limit). Escalation is depth on this stack, not
-  a bigger multiplier. Same dealer redeals (configurable). Do not model this as a
-  multiplier value; track a count of pending doubles hands.
-- **Cut-card rule:** a designated cut card triggers a round of doubles
-  (configurable).
-- **Picker-no-trick penalty:** if the picker takes no trick, apply a configurable
-  penalty, typically ~4× base points.
+- **Scoring (points; the base unit stands in for a quarter).** The picking
+  side's card points include the bury. Per-defender base payout, 2v2 (picker
+  and partner each receive it, each defender pays it):
+  won every trick +3 · 91+ +2 · 61–90 +1 · 31–60 −2 · ≤30 −4 · took no
+  trick −6. 60/60 is a loss. A clean sweep is decided by **tricks only** — a
+  zero-point trick breaks it, whatever the card points. Going alone (chop,
+  steal, holding or burying J♦) is the same per-defender amount ×3, from each
+  of the three defenders (so the loner nets 9× the 2v2 figure).
+- **Doubles:** a doubles hand always pays **×2** on the base payout — never a
+  larger multiplier, not configurable. Doubles hands live in a **queue** of
+  pending doubles hands (track a count, not a multiplier):
+  - all-pass → same dealer redeals, and the redeal is doubles; if the passed
+    hand was already doubles, one more doubles hand is queued (no limit);
+  - **round of doubles** (4 hands) is queued when the cut card is the **K♦**
+    (the cut card is the last card dealt to the dealer; the round includes
+    that hand) or when a hand ends **60/60** (the round starts with the next
+    hand). These stack: each trigger pushes another 4 onto the queue.
+- **No-trick-pick penalty:** a picker (or stealer) who personally takes no
+  trick pays **4 points to every other player** (partner included), win or
+  lose, and it is **not doubled** on a doubles hand. On a stolen hand it hits
+  the stealer only, never the original picker. Configurable amount.
+
+- **Leaster (optional all-pass rule, `AllPassRule.leaster`; default stays
+  doubles):** the hand everyone passed is played as dealt — no picker, the
+  blind goes to nobody and is shown to the table in the result. Fewest card
+  points wins and collects 1 point from each other player (×2 on a doubles
+  hand). By default the winner must have taken a trick; configurable to let a
+  trickless player win. A tie for fewest pays nothing. A Leaster counts as one
+  of the game's hands.
+- **Scrap and redeal (optional all-pass rule, `AllPassRule.redeal`):** the
+  same dealer redeals with no doubles, and the scrapped hand does not count as
+  one of the game's hands (so a passed-out last hand is redealt too).
+- **Table settings:** the all-pass rule, each round-of-doubles trigger (K♦ cut,
+  60/60), Leaster trickless win and game end are chosen when a table is created
+  (CLI flags, server `POST /tables`, web home screen).
+- **Game end (`GameEndRule`, a table setting):** end on schedule (a passed-out
+  last hand ends the game, queued doubles are dropped), or play out doubles
+  (keep dealing until the doubles queue is empty).
 
 Future config axes to keep in mind so they stay data, not new code paths:
 5-player with the dealer sitting out; leaster as an alternative all-pass

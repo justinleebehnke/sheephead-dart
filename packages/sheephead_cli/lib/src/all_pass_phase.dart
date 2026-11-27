@@ -13,7 +13,14 @@ class AllPassPhase with TableLayout, PickPhaseLabel implements IGamePhase {
     buffer.writeln(opponentTable(view));
     buffer.writeln();
 
-    buffer.writeln(center('Everyone passed — redealing as a doubles hand.'));
+    final phase = view.phase as AllPassPhaseViewDto;
+    buffer.writeln(
+      center(
+        phase.isRedealDoubles
+            ? 'Everyone passed — redealing as a doubles hand.'
+            : 'Everyone passed — the hand is scrapped and redealt.',
+      ),
+    );
     buffer.writeln();
 
     buffer.write(center('Press Enter to continue'));

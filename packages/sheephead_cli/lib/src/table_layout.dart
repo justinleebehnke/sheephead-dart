@@ -11,8 +11,23 @@ mixin TableLayout {
     );
 
     final buf = StringBuffer();
+    if (view.isLeaster) {
+      buf.writeln(center('*** LEASTER: fewest points wins ***'));
+      if (!view.isDoublesHand) buf.writeln();
+    }
     if (view.isDoublesHand) {
       buf.writeln(center('*** DOUBLES HAND ***'));
+      if (view.isCutCardDoubles) {
+        buf.writeln(center('Cut: K♦ — a round of doubles begins'));
+      }
+      if (view.queuedDoublesHands > 0) {
+        final count = view.queuedDoublesHands;
+        buf.writeln(
+          center(
+            '$count more doubles ${count == 1 ? 'hand' : 'hands'} to come',
+          ),
+        );
+      }
       buf.writeln();
     }
     buf.writeln(center(label(across)));

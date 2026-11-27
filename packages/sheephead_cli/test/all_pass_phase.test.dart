@@ -9,7 +9,7 @@ void main() {
     phase = AllPassPhase();
   });
 
-  PlayerViewDto makeView() => PlayerViewDto(
+  PlayerViewDto makeView({bool isRedealDoubles = true}) => PlayerViewDto(
     id: const PlayerId(0),
     hand: const [],
     opponents: const [
@@ -39,7 +39,7 @@ void main() {
       ),
     ],
     isMyTurnToAct: false,
-    phase: const AllPassPhaseViewDto(),
+    phase: AllPassPhaseViewDto(isRedealDoubles: isRedealDoubles),
   );
 
   group('buildContent', () {
@@ -52,6 +52,13 @@ void main() {
         phase.buildContent(makeView()),
         contains('Press Enter to continue'),
       );
+    });
+
+    test('a scrapped hand is announced as a plain redeal', () {
+      final content = phase.buildContent(makeView(isRedealDoubles: false));
+
+      expect(content, contains('the hand is scrapped and redealt'));
+      expect(content, isNot(contains('doubles')));
     });
 
     test('announces the redealt hand is a doubles hand', () {

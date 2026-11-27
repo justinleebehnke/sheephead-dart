@@ -43,6 +43,13 @@ class PlayerConnection {
     return id;
   }
 
+  /// Asks for a computer player in [seat]; returns the id of the answer.
+  int sendSeatAi(int seat) {
+    final id = _nextId++;
+    sendRaw(jsonEncode({'type': 'seatAi', 'id': id, 'seat': seat}));
+    return id;
+  }
+
   void sendRaw(String text) => _channel.sink.add(text);
 
   Future<void> close() => _channel.sink.close();

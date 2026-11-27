@@ -6,3 +6,6 @@ build/
 mutation-test-report/
 **/mutation-test-report/
 *.mutation-test-report
+
+# Local Netlify folder
+.netlify

@@ -19,11 +19,19 @@ class Game {
     int? seed,
     int rounds = 1,
     Map<int, AiKind> aiSeats = const {},
+    GameEndRule? gameEnd,
+    AllPassRule? allPass,
+    bool? cutDoubles,
+    bool? tiedHandDoubles,
   }) async {
     final response = await driver.post('/tables', {
       'rounds': rounds,
       'deal': ?deal,
       'seed': ?seed,
+      'gameEnd': ?gameEnd?.name,
+      'allPass': ?allPass?.name,
+      'cutDoubles': ?cutDoubles,
+      'tiedHandDoubles': ?tiedHandDoubles,
       if (aiSeats.isNotEmpty)
         'aiSeats': {
           for (final entry in aiSeats.entries) '${entry.key}': entry.value.name,

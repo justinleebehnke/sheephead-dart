@@ -35,3 +35,36 @@ jobs:
               (cd "$pkg" && dart test)
             fi
           done
+
+  # Builds the production Docker image, runs it, and plays a hand against it
+  # over HTTP and WebSockets — the same image `fly deploy` ships.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: "3.12.2"
+
+      - name: Build, run and play against the server image
+        run: ./tool/check_image.sh
+
+  # The Flutter web app (apps/sheephead_web) lives outside the pub workspace.
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/sheephead_web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.2"
+
+      - run: flutter pub get
+      - run: dart format --output none --set-exit-if-changed lib test
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+      - run: flutter build web --release

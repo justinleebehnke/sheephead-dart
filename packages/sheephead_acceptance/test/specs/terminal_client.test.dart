@@ -10,7 +10,13 @@ import '../support/harness.dart';
 /// The real terminal client, wired by its real composition root, playing at
 /// a table on the server. Only the keyboard and screen are stand-ins.
 class Terminal {
-  Terminal(Game game, {String? join, int ai = 0, required String name}) {
+  Terminal(
+    Game game, {
+    String? join,
+    int ai = 0,
+    required String name,
+    ISeatStore? seats,
+  }) {
     runSheephead(
       CliOptionsDto(
         seed: 1,
@@ -22,6 +28,7 @@ class Terminal {
         aiSeats: ai,
       ),
       input: _keys.stream,
+      seats: seats ?? MemorySeats(),
       output: (text) {
         _screen.write(text);
         _changes.add(null);
@@ -131,6 +138,27 @@ void main() {
     await alice.close();
   });
 
+  test('running the same --join again takes back the same seat', () async {
+    final alice = Terminal(game(), name: 'Alice', ai: 2);
+    await alice.shows('Would you like to pick?');
+    final code = alice.tableCode;
+    final seats = MemorySeats();
+
+    final bob = Terminal(game(), name: 'Bob', join: code, seats: seats);
+    await bob.shows('Table $code');
+    await bob.close();
+    final bobAgain = Terminal(game(), name: 'Bob', join: code, seats: seats);
+    await bobAgain.shows('Table $code');
+
+    final response = await game().driver.get('/tables/$code');
+    final kinds = [
+      for (final s in response.body['seats']! as List<Object?>)
+        (s! as Map)['kind'],
+    ];
+    expect(kinds, ['human', 'human', 'ai', 'ai']);
+    await alice.close();
+  });
+
   test('joining a table that does not exist says so', () async {
     final output = StringBuffer();
     await expectLater(
@@ -143,6 +171,7 @@ void main() {
         ),
         input: const Stream.empty(),
         output: output.write,
+        seats: MemorySeats(),
       ),
       throwsA(
         isA<LobbyException>().having(
@@ -153,4 +182,15 @@ void main() {
       ),
     );
   });
+}
+
+class MemorySeats implements ISeatStore {
+  final _tokens = <String, String>{};
+
+  @override
+  String? tokenFor(Uri server, String code) => _tokens['$server $code'];
+
+  @override
+  void remember(Uri server, String code, String token) =>
+      _tokens['$server $code'] = token;
 }

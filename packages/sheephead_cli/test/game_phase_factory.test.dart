@@ -81,6 +81,15 @@ void main() {
     );
   });
 
+  test('LeasterResultPhaseViewDto selects LeasterResultPhase', () {
+    expect(
+      GamePhaseFactory(selection).create(
+        viewFor(const LeasterResultPhaseViewDto(results: [], blind: [])),
+      ),
+      isA<LeasterResultPhase>(),
+    );
+  });
+
   test('HandResultPhaseViewDto selects HandResultPhase', () {
     expect(
       GamePhaseFactory(

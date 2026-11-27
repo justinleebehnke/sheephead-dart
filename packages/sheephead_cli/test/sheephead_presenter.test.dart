@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:sheephead_cli/sheephead_cli.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:test/test.dart';
 
 PlayerViewDto _view(PhaseViewDto phase) => PlayerViewDto(
@@ -15,6 +16,7 @@ PlayerViewDto _view(PhaseViewDto phase) => PlayerViewDto(
 const _pick = PickPhaseViewDto();
 const _play = TrickPlayPhaseViewDto();
 const _handResult = HandResultPhaseViewDto(results: []);
+const _leasterResult = LeasterResultPhaseViewDto(results: [], blind: []);
 const _trickResult = TrickResultPhaseViewDto(
   cardPlayed: Card(Suit.clubs, Rank.ace),
   trickWinnerId: PlayerId(1),
@@ -25,6 +27,7 @@ void main() {
   late _FakeFrame frame;
   late _FakePhases phases;
   late _FakeAdvisor advisor;
+  late _FakeWaiting waiting;
   late List<String> screens;
 
   setUp(() {
@@ -32,11 +35,18 @@ void main() {
     frame = _FakeFrame();
     phases = _FakePhases();
     advisor = _FakeAdvisor();
+    waiting = _FakeWaiting();
     screens = [];
   });
 
   Future<SheepheadPresenter> start() async {
-    final presenter = SheepheadPresenter(session, frame, phases, advisor);
+    final presenter = SheepheadPresenter(
+      session,
+      frame,
+      phases,
+      advisor,
+      waiting,
+    );
     presenter.display.listen(screens.add);
     await Future<void>.delayed(Duration.zero);
     return presenter;
@@ -80,6 +90,13 @@ void main() {
       engineShows([_trickResult, _play]);
       await settle();
       expect(screens.last, 'TrickResult');
+    });
+
+    test('a Leaster result is held too', () async {
+      await start();
+      engineShows([_leasterResult, _pick]);
+      await settle();
+      expect(screens.last, 'LeasterResult');
     });
 
     test('Enter moves on to the newest snapshot', () async {
@@ -149,7 +166,13 @@ void main() {
     });
 
     test('quit stops observing and closes the display', () async {
-      final presenter = SheepheadPresenter(session, frame, phases, advisor);
+      final presenter = SheepheadPresenter(
+        session,
+        frame,
+        phases,
+        advisor,
+        waiting,
+      );
       final closed = Completer<void>();
       presenter.display.listen((_) {}, onDone: closed.complete);
       phases.result = const Quit();
@@ -170,6 +193,46 @@ void main() {
     await settle();
 
     expect(screens, ['Pick']);
+  });
+
+  group('waiting for others', () {
+    test('says who the game is waiting for below the screen', () async {
+      waiting.text = 'Waiting for Bob';
+
+      await start();
+
+      expect(screens.single, 'Pick\n\nWaiting for Bob');
+    });
+
+    test('a change of seats redraws the screen', () async {
+      await start();
+      waiting.text = 'Bob is disconnected';
+
+      session.seatChangeController.add(null);
+      await settle();
+
+      expect(screens.last, contains('Bob is disconnected'));
+    });
+
+    test('"/ai 3" asks for a computer player in seat 3', () async {
+      final presenter = await start();
+
+      presenter.submitLine('/ai 3');
+      await settle();
+
+      expect(session.seatAiRequests, [3]);
+      expect(session.submitted, isEmpty);
+    });
+
+    test('a refusal to seat a computer is shown', () async {
+      final presenter = await start();
+      session.seatAiResult = const Rejected('That seat is taken');
+
+      presenter.submitLine('/ai 1');
+      await settle();
+
+      expect(frame.lastError, 'That seat is taken');
+    });
   });
 
   group('hints', () {
@@ -215,6 +278,21 @@ class _FakeSession implements IGameClient {
     return result;
   }
 
+  @override
+  List<TableSeatDto> seats = const [];
+  final seatChangeController = StreamController<void>.broadcast();
+  final seatAiRequests = <int>[];
+  CommandResultDto seatAiResult = const Accepted();
+
+  @override
+  Stream<void> get seatChanges => seatChangeController.stream;
+
+  @override
+  Future<CommandResultDto> seatAi(int seat) async {
+    seatAiRequests.add(seat);
+    return seatAiResult;
+  }
+
   void notify() {
     for (final o in List.of(observers)) {
       o.onChanged();
@@ -223,6 +301,13 @@ class _FakeSession implements IGameClient {
 }
 
 /// Each screen's content is the name of the phase it was built for.
+class _FakeWaiting implements IWaitingNotice {
+  String? text;
+
+  @override
+  String? describe(PlayerViewDto view, List<TableSeatDto> seats) => text;
+}
+
 class _FakePhases implements IGamePhaseFactory {
   ParseResult result = const Unrecognized();
 

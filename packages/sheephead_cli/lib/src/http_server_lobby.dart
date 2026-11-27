@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'game_client.interface.dart';
+import 'game_socket.interface.dart';
 import 'remote_game_client.dart';
 import 'server_lobby.interface.dart';
 
@@ -21,9 +23,19 @@ class HttpServerLobby implements IServerLobby {
   Future<String> openTable({
     required int rounds,
     required List<int> aiSeats,
+    GameEndRule gameEnd = GameEndRule.endOnSchedule,
+    AllPassRule allPass = AllPassRule.doubles,
+    bool isLeasterTricklessWinAllowed = false,
+    bool isRoundOfDoublesCutEnabled = true,
+    bool isTiedHandRoundOfDoubles = true,
   }) async {
     final body = await _post('/tables', {
       'rounds': rounds,
+      'gameEnd': gameEnd.name,
+      'allPass': allPass.name,
+      'leasterTricklessWin': isLeasterTricklessWinAllowed,
+      'cutDoubles': isRoundOfDoublesCutEnabled,
+      'tiedHandDoubles': isTiedHandRoundOfDoubles,
       'aiSeats': {for (final seat in aiSeats) '$seat': _aiKind},
     }, expected: 201);
     return body['code']! as String;
@@ -42,30 +54,44 @@ class HttpServerLobby implements IServerLobby {
 
   @override
   Future<IGameClient> connect(String code, String token) async {
-    final uri = _server
-        .resolve('/tables/$code/play')
-        .replace(
-          scheme: _server.scheme == 'https' ? 'wss' : 'ws',
-          queryParameters: {'token': token},
-        );
-    final channel = WebSocketChannel.connect(uri);
+    final connector = _WebSocketConnector(_playUri(code, token));
+    final IGameSocket socket;
     try {
-      await channel.ready;
+      socket = await connector.connect();
     } on Object {
       throw const LobbyException('The server refused the connection.');
     }
-    final messages = channel.stream.asBroadcastStream();
+    final greeting = Completer<Object?>();
     // The server greets every connection with the table as it stands.
-    final first = await messages
-        .map((m) => jsonDecode(m as String))
-        .firstWhere((m) => m is Map && m['type'] == 'view');
-    return RemoteGameClient(
-      messages,
-      channel.sink.add,
+    final messages = socket.messages.asBroadcastStream();
+    final greeted = messages.listen((m) {
+      final json = jsonDecode(m as String);
+      if (!greeting.isCompleted && json is Map && json['type'] == 'view') {
+        greeting.complete(json['view']);
+      }
+    });
+    final firstView = _codec.decodeView(await greeting.future)!;
+    // Attach the client before letting go of the greeting listener, so no
+    // message arrives with nobody listening.
+    final client = RemoteGameClient(
+      _ReplayedSocket(messages, socket),
+      connector,
       _codec,
-      firstView: _codec.decodeView((first as Map)['view'])!,
+      firstView: firstView,
     );
+    await greeted.cancel();
+    return client;
   }
+
+  // Spell the port out: changing only the scheme would lose the default
+  // HTTPS port and connect to port 0.
+  Uri _playUri(String code, String token) => Uri(
+    scheme: _server.scheme == 'https' ? 'wss' : 'ws',
+    host: _server.host,
+    port: _server.port,
+    path: '/tables/$code/play',
+    queryParameters: {'token': token},
+  );
 
   Future<Map<String, Object?>> _post(
     String path,
@@ -88,4 +114,41 @@ class HttpServerLobby implements IServerLobby {
     }
     return decoded;
   }
+}
+
+class _WebSocketConnector implements ISocketConnector {
+  const _WebSocketConnector(this._uri);
+
+  final Uri _uri;
+
+  @override
+  Future<IGameSocket> connect() async {
+    final channel = WebSocketChannel.connect(_uri);
+    await channel.ready;
+    return _ChannelSocket(channel);
+  }
+}
+
+class _ChannelSocket implements IGameSocket {
+  const _ChannelSocket(this._channel);
+
+  final WebSocketChannel _channel;
+
+  @override
+  Stream<Object?> get messages => _channel.stream;
+
+  @override
+  void send(String message) => _channel.sink.add(message);
+}
+
+/// The first connection's stream, already listened to for the greeting.
+class _ReplayedSocket implements IGameSocket {
+  const _ReplayedSocket(this.messages, this._socket);
+
+  @override
+  final Stream<Object?> messages;
+  final IGameSocket _socket;
+
+  @override
+  void send(String message) => _socket.send(message);
 }

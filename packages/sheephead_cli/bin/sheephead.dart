@@ -20,6 +20,12 @@ Future<void> main(List<String> arguments) async {
           options,
           input: stdin.transform(utf8.decoder).transform(const LineSplitter()),
           output: stdout.write,
+          seats: FileSeatStore(
+            File(
+              '${Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '.'}'
+              '/.sheephead/seats.json',
+            ),
+          ),
         );
       } on ArgumentError catch (error) {
         stderr.writeln('${error.message}\n\n$cliUsage');

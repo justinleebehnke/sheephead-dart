@@ -36,6 +36,9 @@ class ViewProjector implements IViewProjector {
       isMyTurnToAct: me == state.actingIndex,
       phase: _phase(state, me, hand),
       isDoublesHand: state.isDoublesHand,
+      isCutCardDoubles: state.isCutCardDoubles,
+      isLeaster: state.isLeaster,
+      queuedDoublesHands: state.pendingDoubles - (state.isDoublesHand ? 1 : 0),
       isIDealer: me == state.dealerIndex,
       isIPicker: me == state.pickerIndex,
       isIGoingAlone: me == state.pickerIndex && state.isPickerGoingAlone,
@@ -67,6 +70,7 @@ class ViewProjector implements IViewProjector {
       isPartner:
           !isStolen && seat == state.partnerIndex && _isPartnerPublic(state),
       cardPlayed: _cardOnTable(state, seat),
+      isToAct: seat == state.actingIndex,
     );
   }
 
@@ -75,6 +79,7 @@ class ViewProjector implements IViewProjector {
   bool _isPartnerPublic(MasterGameState state) {
     return state.isPartnerRevealed ||
         state.phase == InternalPhase.handResult ||
+        state.phase == InternalPhase.leasterResult ||
         state.phase == InternalPhase.gameResult;
   }
 
@@ -88,7 +93,9 @@ class ViewProjector implements IViewProjector {
   PhaseViewDto _phase(MasterGameState state, int me, List<Card> hand) {
     return switch (state.phase) {
       InternalPhase.notDealt || InternalPhase.pick => const PickPhaseViewDto(),
-      InternalPhase.allPass => const AllPassPhaseViewDto(),
+      InternalPhase.allPass => AllPassPhaseViewDto(
+        isRedealDoubles: _config.allPass == AllPassRule.doubles,
+      ),
       InternalPhase.bury => _buryPhase(state, me, hand),
       InternalPhase.steal => const StealPhaseViewDto(),
       InternalPhase.trickPlay => TrickPlayPhaseViewDto(
@@ -112,6 +119,15 @@ class ViewProjector implements IViewProjector {
         results: _scores(state),
         pickingSideCardPoints: state.pickingSideCardPoints,
         isNoTrickPenalty: state.isNoTrickPenalty,
+        isTiedHand: state.isTiedHand,
+      ),
+      InternalPhase.leasterResult => LeasterResultPhaseViewDto(
+        results: _scores(state),
+        blind: state.blind,
+        winnerId: switch (state.leasterWinnerIndex) {
+          final int seat => PlayerId(seat),
+          null => null,
+        },
       ),
       InternalPhase.gameResult => GameResultPhaseViewDto(
         standings: _scores(state),

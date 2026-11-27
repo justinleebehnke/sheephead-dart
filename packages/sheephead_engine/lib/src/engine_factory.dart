@@ -9,6 +9,7 @@ import 'game_config.dart';
 import 'game_flow.dart';
 import 'game_session.interface.dart';
 import 'hand_scorer.dart';
+import 'leaster_scorer.dart';
 import 'random_shuffler.dart';
 import 'sheephead_game_session.dart';
 import 'shuffler.interface.dart';
@@ -41,6 +42,7 @@ class EngineFactory implements IEngineFactory {
         TrickResolver(trump),
         trump,
         HandScorer(config, trump),
+        LeasterScorer(config),
       ),
       GameFlow(config, Dealer(config, shuffler)),
       ViewProjector(config, playRules, trump),

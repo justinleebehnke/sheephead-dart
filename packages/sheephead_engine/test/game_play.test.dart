@@ -38,6 +38,15 @@ void main() {
       expect(acting, [1]);
     });
 
+    test('everyone can see whose turn it is', () {
+      final toAct = [
+        for (final o in table.view(0).opponents)
+          if (o.isToAct) o.id.value,
+      ];
+      expect(toAct, [1]);
+      expect(table.seen(2, by: 3).isToAct, isFalse);
+    });
+
     test('opponents are seated left, across and right in turn order', () {
       final opponents = table.view(1).opponents;
       expect(opponents.map((o) => o.seat), [
@@ -464,7 +473,8 @@ void main() {
 
     test('settles the hand for the picker and partner', () {
       final phase = table.snapshots[4].phase as HandResultPhaseViewDto;
-      expect(phase.results.map((r) => r.handPoints), [-1, 1, 1, -1]);
+      // 91 or more: each defender pays two.
+      expect(phase.results.map((r) => r.handPoints), [-2, 2, 2, -2]);
       expect(phase.pickingSideCardPoints, 106);
       expect(phase.isNoTrickPenalty, isFalse);
     });
@@ -571,6 +581,64 @@ void main() {
     });
   });
 
+  group('a K♦ cut', () {
+    test('makes the hand a doubles hand, announced to everyone', () {
+      table = Table.dealt([kingCutDeal]);
+
+      for (var seat = 0; seat < 4; seat++) {
+        expect(table.view(seat).isDoublesHand, isTrue);
+        expect(table.view(seat).isCutCardDoubles, isTrue);
+      }
+    });
+
+    test('starts a round of four doubles hands', () {
+      table = Table.dealt([
+        kingCutDeal,
+        strongSeatOneDeal,
+      ], config: GameConfig.spitzer4(roundsPerGame: 2));
+
+      expect(table.view(0).queuedDoublesHands, 3);
+      final doubles = <bool>[];
+      for (var hand = 0; hand < 5; hand++) {
+        doubles.add(table.view(0).isDoublesHand);
+        table.playWholeHand();
+      }
+      expect(doubles, [true, true, true, true, false]);
+    });
+
+    test('is only the dealer\'s last card', () {
+      // Seat 3 holds the K♦ here, but seat 0 deals.
+      expect(table.view(0).isCutCardDoubles, isFalse);
+      expect(table.view(0).isDoublesHand, isFalse);
+    });
+
+    test('stacks a round behind doubles already queued', () {
+      table = Table.dealt([
+        strongSeatOneDeal,
+        kingCutDeal,
+        strongSeatOneDeal,
+      ], config: GameConfig.spitzer4(roundsPerGame: 2));
+
+      table.everyonePasses();
+      expect(table.view(0).queuedDoublesHands, 4);
+      final doubles = <bool>[];
+      for (var hand = 0; hand < 6; hand++) {
+        doubles.add(table.view(0).isDoublesHand);
+        table.playWholeHand();
+      }
+      expect(doubles, [true, true, true, true, true, false]);
+    });
+
+    test('can be switched off in the config', () {
+      table = Table.dealt([
+        kingCutDeal,
+      ], config: GameConfig.spitzer4(isRoundOfDoublesCutEnabled: false));
+
+      expect(table.view(0).isCutCardDoubles, isFalse);
+      expect(table.view(0).isDoublesHand, isFalse);
+    });
+  });
+
   group('when everyone passes', () {
     setUp(() {
       table = Table.dealt([
@@ -601,8 +669,9 @@ void main() {
           .map((s) => s.phase)
           .whereType<HandResultPhaseViewDto>()
           .single;
-      // Burying nothing of value, the picker's side falls one point short.
-      expect(settlement.results.map((r) => r.handPoints), [2, -2, -2, 2]);
+      // Burying nothing of value, the picker's side falls one point short:
+      // a loss of two, doubled.
+      expect(settlement.results.map((r) => r.handPoints), [4, -4, -4, 4]);
     });
 
     test('one pass-out doubles one hand only', () {
@@ -629,7 +698,7 @@ void main() {
           .map((s) => s.phase)
           .whereType<HandResultPhaseViewDto>()
           .single;
-      expect(settlement.results.map((r) => r.handPoints.abs()), [2, 2, 2, 2]);
+      expect(settlement.results.map((r) => r.handPoints.abs()), [4, 4, 4, 4]);
     });
 
     test('a passed-out hand does not use up one of the game\'s hands', () {
@@ -660,5 +729,235 @@ void main() {
       final phase = table.phase as GameResultPhaseViewDto;
       expect(phase.endedOnPassedOutHand, isTrue);
     });
+  });
+
+  group('when the game is set to play out queued doubles', () {
+    final config = GameConfig.spitzer4(
+      roundsPerGame: 1,
+      gameEnd: GameEndRule.playOutDoubles,
+    );
+
+    /// Seat 3 deals the fourth hand, and its last card — the cut — is K♦.
+    const lateKingCut =
+        '9C KC 9S KS 9H KH '
+        'QC 7D QS QH AC AS '
+        'JD QD JC 10C 10S 10H '
+        'JS JH AD 10D AH KD '
+        '9D 8D';
+
+    test('a passed-out last hand is redealt as doubles', () {
+      table = Table.dealt([strongSeatOneDeal], config: config);
+      for (var hand = 0; hand < 3; hand++) {
+        table.playWholeHand();
+      }
+      table.everyonePasses();
+
+      expect(table.phase, isA<PickPhaseViewDto>());
+      expect(table.view(0).isDoublesHand, isTrue);
+      table.playWholeHand();
+      expect(table.phase, isA<GameResultPhaseViewDto>());
+    });
+
+    test('extra hands are dealt until no doubles remain', () {
+      table = Table.dealt([
+        strongSeatOneDeal,
+        strongSeatOneDeal,
+        strongSeatOneDeal,
+        lateKingCut,
+        strongSeatOneDeal,
+      ], config: config);
+      var hands = 0;
+      while (table.phase is! GameResultPhaseViewDto) {
+        table.playWholeHand();
+        hands++;
+      }
+
+      expect(hands, 4 + 3);
+    });
+
+    test('the extra hands keep passing the deal to the left', () {
+      table = Table.dealt([
+        strongSeatOneDeal,
+        strongSeatOneDeal,
+        strongSeatOneDeal,
+        lateKingCut,
+        strongSeatOneDeal,
+      ], config: config);
+      for (var hand = 0; hand < 4; hand++) {
+        table.playWholeHand();
+      }
+
+      expect(table.view(0).isIDealer, isTrue);
+      expect(table.view(0).isDoublesHand, isTrue);
+    });
+  });
+
+  test('by default, doubles still queued at the end are dropped', () {
+    const lateKingCut =
+        '9C KC 9S KS 9H KH '
+        'QC 7D QS QH AC AS '
+        'JD QD JC 10C 10S 10H '
+        'JS JH AD 10D AH KD '
+        '9D 8D';
+    table = Table.dealt([
+      strongSeatOneDeal,
+      strongSeatOneDeal,
+      strongSeatOneDeal,
+      lateKingCut,
+    ], config: GameConfig.spitzer4(roundsPerGame: 1));
+    for (var hand = 0; hand < 4; hand++) {
+      table.playWholeHand();
+    }
+
+    expect(table.phase, isA<GameResultPhaseViewDto>());
+  });
+
+  group('at a Leaster table, when everyone passes', () {
+    final config = GameConfig.spitzer4(
+      roundsPerGame: 1,
+      allPass: AllPassRule.leaster,
+    );
+
+    setUp(() => table = Table.dealt([strongSeatOneDeal], config: config));
+
+    test('the same hand is played, led by the player left of the dealer', () {
+      final hand = table.view(1).hand;
+      table.everyonePasses();
+
+      expect(table.phase, isA<TrickPlayPhaseViewDto>());
+      expect(table.acting, 1);
+      expect(table.view(1).hand, hand);
+      expect(table.view(2).isLeaster, isTrue);
+    });
+
+    test('nobody picks, so nobody is the picker', () {
+      table.everyonePasses();
+
+      expect(table.view(0).opponents.any((o) => o.isPicker), isFalse);
+    });
+
+    test('no doubles hand is queued', () {
+      table.everyonePasses();
+
+      expect(table.view(0).isDoublesHand, isFalse);
+      expect(table.view(0).queuedDoublesHands, 0);
+    });
+
+    test('the result names the winner and shows the blind', () {
+      table.everyonePasses();
+      table.playOutHand();
+
+      final result = table.snapshots
+          .map((s) => s.phase)
+          .whereType<LeasterResultPhaseViewDto>()
+          .single;
+      expect(result.blind, cards('9D 8D'));
+      expect(
+        result.results.map((r) => r.handPoints).reduce((a, b) => a + b),
+        0,
+      );
+    });
+
+    test('the Leaster counts as a hand and the deal moves on', () {
+      table.everyonePasses();
+      table.playOutHand();
+
+      expect(table.phase, isA<PickPhaseViewDto>());
+      expect(table.view(1).isIDealer, isTrue);
+    });
+
+    test('a Leaster on the last hand is played, then the game ends', () {
+      for (var hand = 0; hand < 3; hand++) {
+        table.playWholeHand();
+      }
+      table.everyonePasses();
+      expect(table.phase, isA<TrickPlayPhaseViewDto>());
+      table.playOutHand();
+
+      expect(table.phase, isA<GameResultPhaseViewDto>());
+      expect(
+        (table.phase as GameResultPhaseViewDto).endedOnPassedOutHand,
+        isFalse,
+      );
+    });
+
+    test('the rules AI can play a whole Leaster', () {
+      table.everyonePasses();
+
+      final ai = const AiFactory().createAi(AiKind.rules, config, seed: 1);
+      for (var card = 0; card < 24; card++) {
+        final seat = table.acting!;
+        table.session.submit(ai.decidePlay(table.view(seat)));
+      }
+      expect(
+        table.snapshots
+            .map((s) => s.phase)
+            .whereType<LeasterResultPhaseViewDto>(),
+        hasLength(1),
+      );
+    });
+  });
+
+  group('at a scrap-and-redeal table, when everyone passes', () {
+    final config = GameConfig.spitzer4(
+      roundsPerGame: 1,
+      allPass: AllPassRule.redeal,
+    );
+
+    setUp(() => table = Table.dealt([strongSeatOneDeal], config: config));
+
+    test('the same dealer redeals', () {
+      table.everyonePasses();
+
+      expect(table.phaseNames.sublist(3), ['AllPass', 'Pick']);
+      expect(table.view(0).isIDealer, isTrue);
+    });
+
+    test('the redeal is not a doubles hand', () {
+      table.everyonePasses();
+
+      expect(table.view(0).isDoublesHand, isFalse);
+      expect(table.view(0).queuedDoublesHands, 0);
+    });
+
+    test('the pass-out is announced as a plain redeal', () {
+      table.everyonePasses();
+
+      final passOut = table.snapshots
+          .map((s) => s.phase)
+          .whereType<AllPassPhaseViewDto>()
+          .single;
+      expect(passOut.isRedealDoubles, isFalse);
+    });
+
+    test('the scrapped hand does not count as one of the game\'s hands', () {
+      table.everyonePasses();
+      for (var hand = 0; hand < 3; hand++) {
+        table.playWholeHand();
+      }
+
+      expect(table.phase, isA<PickPhaseViewDto>());
+    });
+
+    test('a passed-out last hand is redealt, not the end of the game', () {
+      for (var hand = 0; hand < 3; hand++) {
+        table.playWholeHand();
+      }
+      table.everyonePasses();
+
+      expect(table.phase, isA<PickPhaseViewDto>());
+      table.playWholeHand();
+      expect(table.phase, isA<GameResultPhaseViewDto>());
+    });
+  });
+
+  test('a doubles table announces its redeal as doubles', () {
+    table.everyonePasses();
+
+    final passOut = table.snapshots
+        .map((s) => s.phase)
+        .whereType<AllPassPhaseViewDto>()
+        .single;
+    expect(passOut.isRedealDoubles, isTrue);
   });
 }

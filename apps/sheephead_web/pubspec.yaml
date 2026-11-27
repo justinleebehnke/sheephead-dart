@@ -1,0 +1,37 @@
+name: sheephead_web
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  sheephead_engine:
+    path: ../../packages/sheephead_engine
+  sheephead_protocol:
+    path: ../../packages/sheephead_protocol
+  web_socket_channel: ^3.0.0
+  http: ^1.2.0
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # Online widget tests run a real server in the test process.
+  sheephead_server:
+    path: ../../packages/sheephead_server
+
+flutter:
+  uses-material-design: true
+
+# Outside the pub workspace (Flutter would break the plain-Dart CI), so the
+# sibling packages' own `sheephead_engine: any` must also resolve to the path.
+dependency_overrides:
+  sheephead_engine:
+    path: ../../packages/sheephead_engine
+  sheephead_protocol:
+    path: ../../packages/sheephead_protocol

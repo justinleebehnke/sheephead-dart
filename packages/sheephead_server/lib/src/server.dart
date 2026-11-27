@@ -7,7 +7,10 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 
 import 'api.dart';
 import 'create_table_parser.dart';
+import 'file_table_store.dart';
+import 'no_table_store.dart';
 import 'random_token_source.dart';
+import 'system_clock.dart';
 import 'table_factory.dart';
 import 'table_registry.dart';
 
@@ -35,17 +38,38 @@ Future<IRunningServer> startServer({
   int port = 0,
   bool testMode = false,
   String host = '127.0.0.1',
+  String? dataDir,
+  String build = 'dev',
 }) async {
   const codec = ProtocolCodec();
   final tokens = RandomTokenSource(Random.secure());
+  final store = dataDir == null
+      ? const NoTableStore()
+      : FileTableStore(dataDir);
+  final tables = TableFactory(
+    const EngineFactory(),
+    const AiFactory(),
+    tokens,
+    store,
+    codec,
+  );
+  final registry = TableRegistry(
+    tables,
+    tokens,
+    const SystemClock(),
+    idleLimit: const Duration(hours: 6),
+    maxTables: 1000,
+  );
+  for (final record in store.loadAll()) {
+    final table = tables.restore(record);
+    if (table != null) registry.adopt(table);
+  }
   final api = Api(
-    TableRegistry(
-      TableFactory(const EngineFactory(), const AiFactory(), tokens),
-      tokens,
-    ),
+    registry,
     const CreateTableParser(codec),
     codec,
     testMode: testMode,
+    build: build,
   );
   return _RunningServer(await shelf_io.serve(api.handle, host, port));
 }

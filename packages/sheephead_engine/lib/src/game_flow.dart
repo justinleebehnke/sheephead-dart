@@ -19,8 +19,8 @@ class GameFlow implements IGameFlow {
       // Everyone passed: the same dealer deals again.
       InternalPhase.allPass => _dealer.deal(dealerIndex: state.dealerIndex),
       InternalPhase.trickResult => const TrickCollectedEvent(),
-      InternalPhase.handResult =>
-        state.handsPlayed >= _config.roundsPerGame * _config.playerCount
+      InternalPhase.handResult || InternalPhase.leasterResult =>
+        _isGameOver(state)
             ? const GameEndedEvent()
             : _dealer.deal(
                 dealerIndex: (state.dealerIndex + 1) % _config.playerCount,
@@ -30,6 +30,15 @@ class GameFlow implements IGameFlow {
       InternalPhase.steal ||
       InternalPhase.trickPlay ||
       InternalPhase.gameResult => null,
+    };
+  }
+
+  bool _isGameOver(MasterGameState state) {
+    final isScheduleDone =
+        state.handsPlayed >= _config.roundsPerGame * _config.playerCount;
+    return switch (_config.gameEnd) {
+      GameEndRule.endOnSchedule => isScheduleDone,
+      GameEndRule.playOutDoubles => isScheduleDone && state.pendingDoubles == 0,
     };
   }
 }

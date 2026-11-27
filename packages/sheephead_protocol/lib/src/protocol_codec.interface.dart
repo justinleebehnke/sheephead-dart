@@ -1,5 +1,7 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
 
+import 'table_seat.dto.dart';
+
 /// Converts the engine's boundary types to and from JSON-ready maps. Every
 /// decode returns null for input it cannot read — malformed data from the
 /// network is an ordinary event, never a crash.
@@ -19,4 +21,7 @@ abstract interface class IProtocolCodec {
 
   Map<String, Object?> encodeView(PlayerViewDto view);
   PlayerViewDto? decodeView(Object? json);
+
+  List<Map<String, Object?>> encodeSeats(List<TableSeatDto> seats);
+  List<TableSeatDto>? decodeSeats(Object? json);
 }

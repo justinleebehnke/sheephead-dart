@@ -15,6 +15,8 @@ void main() {
     bool isIDealer = false,
     bool isIGoingAlone = false,
     bool isIPartner = false,
+    bool isNoTrickPenalty = false,
+    bool isTiedHand = false,
   }) => PlayerViewDto(
     id: const PlayerId(0),
     hand: const [],
@@ -49,7 +51,13 @@ void main() {
     isIDealer: isIDealer,
     isIGoingAlone: isIGoingAlone,
     isIPartner: isIPartner,
-    phase: HandResultPhaseViewDto(results: results ?? const []),
+    phase: HandResultPhaseViewDto(
+      results:
+          results ??
+          const [PlayerScore(id: PlayerId(0), handPoints: 0, runningTotal: 0)],
+      isNoTrickPenalty: isNoTrickPenalty,
+      isTiedHand: isTiedHand,
+    ),
   );
 
   group('buildContent', () {
@@ -254,6 +262,24 @@ void main() {
       );
       expect(content, contains('+3 pts'));
       expect(content, contains('-1 pts'));
+    });
+  });
+
+  group('special outcomes', () {
+    test('explains the no-trick penalty', () {
+      final content = phase.buildContent(makeView(isNoTrickPenalty: true));
+
+      expect(content, contains('took no trick'));
+    });
+
+    test('announces a round of doubles after a 60/60 hand', () {
+      final content = phase.buildContent(makeView(isTiedHand: true));
+
+      expect(content, contains('60/60: a round of doubles follows'));
+    });
+
+    test('says nothing of doubles after any other result', () {
+      expect(phase.buildContent(makeView()), isNot(contains('60/60')));
     });
   });
 

@@ -55,6 +55,8 @@ class PlayAnalyst implements IPlayAnalyst {
     final SeatedPlayer other = view.opponents.firstWhere(
       (o) => o.id.value == play.playerId.value,
     );
+    // In a Leaster every player is on their own.
+    if (view.isLeaster) return false;
     // After a steal it is the stealer against everyone else.
     if (isStolen) return !view.isIStealer && !other.isStealer;
     if (view.isIPicker) return other.isPartner;

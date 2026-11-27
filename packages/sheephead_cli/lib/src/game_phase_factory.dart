@@ -8,6 +8,7 @@ import 'game_phase.interface.dart';
 import 'game_phase_factory.interface.dart';
 import 'game_result_phase.dart';
 import 'hand_result_phase.dart';
+import 'leaster_result_phase.dart';
 import 'pick_pass_phase.dart';
 import 'steal_phase.dart';
 import 'trick_play_phase.dart';
@@ -44,6 +45,9 @@ class GamePhaseFactory implements IGamePhaseFactory {
       case HandResultPhaseViewDto():
         _burySelection.cards = null;
         return HandResultPhase();
+      case LeasterResultPhaseViewDto():
+        _burySelection.cards = null;
+        return LeasterResultPhase();
       case GameResultPhaseViewDto():
         _burySelection.cards = null;
         return GameResultPhase();

@@ -11,6 +11,9 @@ class PlayerViewDto {
     required this.isMyTurnToAct,
     required this.phase,
     this.isDoublesHand = false,
+    this.isCutCardDoubles = false,
+    this.queuedDoublesHands = 0,
+    this.isLeaster = false,
     this.isIDealer = false,
     this.isIPicker = false,
     this.isIGoingAlone = false,
@@ -27,6 +30,15 @@ class PlayerViewDto {
   final bool isMyTurnToAct;
   final PhaseViewDto phase;
   final bool isDoublesHand;
+
+  /// The dealer's cut card started a round of doubles with this hand.
+  final bool isCutCardDoubles;
+
+  /// Doubles hands still to come after this one.
+  final int queuedDoublesHands;
+
+  /// Everyone passed: this hand is played as a Leaster.
+  final bool isLeaster;
   final bool isIDealer;
   final bool isIPicker;
   final bool isIGoingAlone;

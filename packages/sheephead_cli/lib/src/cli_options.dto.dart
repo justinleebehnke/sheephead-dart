@@ -12,6 +12,11 @@ class CliOptionsDto {
     this.joinCode,
     this.name = 'Player',
     this.aiSeats = 0,
+    this.gameEnd = GameEndRule.endOnSchedule,
+    this.allPass = AllPassRule.doubles,
+    this.isLeasterTricklessWinAllowed = false,
+    this.isRoundOfDoublesCutEnabled = true,
+    this.isTiedHandRoundOfDoubles = true,
   });
 
   /// Seeds the shuffles and any random opponents: the same seed and the
@@ -39,4 +44,19 @@ class CliOptionsDto {
   /// When opening a table on [server]: how many seats an AI takes (the
   /// last seats), the rest left for friends.
   final int aiSeats;
+
+  /// What happens once the scheduled hands are played.
+  final GameEndRule gameEnd;
+
+  /// What happens when everyone passes.
+  final AllPassRule allPass;
+
+  /// In a Leaster, whether a player without a trick can win.
+  final bool isLeasterTricklessWinAllowed;
+
+  /// A K♦ cut starts a round of doubles.
+  final bool isRoundOfDoublesCutEnabled;
+
+  /// A 60/60 hand starts a round of doubles.
+  final bool isTiedHandRoundOfDoubles;
 }

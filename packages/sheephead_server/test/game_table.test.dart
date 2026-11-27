@@ -1,4 +1,5 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:sheephead_server/sheephead_server.dart';
 import 'package:test/test.dart';
 
@@ -12,11 +13,32 @@ class _CountingTokens implements ITokenSource {
   String tableCode() => 'CODE${_next++}';
 }
 
-IGameTable _table({Map<int, AiKind> aiSeats = const {}}) => TableFactory(
+class _MemoryStore implements ITableStore {
+  final Map<String, Map<String, Object?>> records = {};
+
+  @override
+  void save(String code, Map<String, Object?> record) => records[code] = record;
+
+  @override
+  List<Map<String, Object?>> loadAll() => records.values.toList();
+
+  @override
+  void delete(String code) => records.remove(code);
+}
+
+TableFactory _factory(ITableStore store) => TableFactory(
   const EngineFactory(),
   const AiFactory(),
   _CountingTokens(),
-).create('ABCD', CreateTableRequestDto(rounds: 1, seed: 1, aiSeats: aiSeats));
+  store,
+  const ProtocolCodec(),
+);
+
+IGameTable _table({Map<int, AiKind> aiSeats = const {}, ITableStore? store}) =>
+    _factory(store ?? _MemoryStore()).create(
+      'ABCD',
+      CreateTableRequestDto(rounds: 1, seed: 1, aiSeats: aiSeats),
+    );
 
 void main() {
   test('players take the open seats in order', () {
@@ -76,5 +98,194 @@ void main() {
     final view = table.session.viewFor(const PlayerId(0));
     expect(view.isMyTurnToAct, isTrue);
     expect(view.opponents.where((o) => o.isPassed), hasLength(3));
+  });
+
+  test('a new connection to a seat closes the one before it', () {
+    final table = _table();
+    final closed = <String>[];
+
+    table.connect(0, () => closed.add('first'));
+    table.connect(1, () => closed.add('other seat'));
+    table.connect(0, () => closed.add('second'));
+
+    expect(closed, ['first']);
+  });
+
+  group('kept for a restart', () {
+    test('a new table is saved at once, with its seed', () {
+      // Given
+      final store = _MemoryStore();
+
+      // When
+      _factory(store).create('ABCD', const CreateTableRequestDto(rounds: 1));
+
+      // Then
+      final request = store.records['ABCD']!['request']! as Map;
+      expect(request['seed'], isA<int>());
+    });
+
+    test('a restored table is where the saved one left off', () {
+      // Given
+      final store = _MemoryStore();
+      final table = _table(store: store);
+      final alice = table.join('Alice') as Joined;
+      table.join('Bob');
+      table.submit(1, const PassCommandDto(PlayerId(1)));
+
+      // When
+      final restored = _factory(store).restore(store.records['ABCD']!)!;
+
+      // Then
+      final view = restored.session.viewFor(const PlayerId(2));
+      expect(view.isMyTurnToAct, isTrue);
+      expect(view.hand, table.session.viewFor(const PlayerId(2)).hand);
+      expect(restored.seatFor(alice.token), 0);
+      expect(restored.seats.map((s) => s.name).take(2), ['Alice', 'Bob']);
+    });
+
+    test('a rejected command is not kept', () {
+      // Given
+      final store = _MemoryStore();
+      final table = _table(store: store);
+
+      // When
+      final result = table.submit(3, const PassCommandDto(PlayerId(3)));
+
+      // Then
+      expect(result, isA<Rejected>());
+      expect(store.records['ABCD']!['commands'], isNull);
+    });
+
+    test('a forgotten table is removed from the store', () {
+      // Given
+      final store = _MemoryStore();
+      final table = _table(store: store);
+
+      // When
+      table.forget();
+
+      // Then
+      expect(store.records, isEmpty);
+    });
+
+    test('an unreadable record restores nothing', () {
+      expect(_factory(_MemoryStore()).restore({'code': 'X'}), isNull);
+    });
+  });
+
+  group('who is connected', () {
+    test('a seat is connected while its connection is open', () {
+      // Given
+      final table = _table();
+      table.join('Alice');
+      void close() {}
+
+      // When
+      table.connect(0, close);
+
+      // Then
+      expect(table.seats.first.isConnected, isTrue);
+      table.disconnect(0, close);
+      expect(table.seats.first.isConnected, isFalse);
+    });
+
+    test('an old connection ending does not disconnect a newer one', () {
+      // Given
+      final table = _table();
+      void first() {}
+      void second() {}
+      table.connect(0, first);
+      table.connect(0, second);
+
+      // When
+      table.disconnect(0, first);
+
+      // Then
+      expect(table.seats.first.isConnected, isTrue);
+    });
+
+    test('seat changes are announced', () {
+      // Given
+      final table = _table();
+      var changes = 0;
+      table.seatChanges.listen((_) => changes++);
+
+      // When
+      table.join('Alice');
+      table.connect(0, () {});
+
+      // Then
+      expect(changes, 2);
+    });
+  });
+
+  group('seating a computer player', () {
+    test('an empty seat can be filled, and the computer acts at once', () {
+      // Given: seats 1-3 are AIs that pass, except seat 2, left empty.
+      final table = _table(aiSeats: {1: AiKind.passive, 3: AiKind.passive});
+      table.join('Alice');
+      expect(table.session.viewFor(const PlayerId(2)).isMyTurnToAct, isTrue);
+
+      // When
+      final result = table.seatAi(0, 2);
+
+      // Then
+      expect(result, isA<Accepted>());
+      expect(table.seats[2].kind, SeatKind.ai);
+      expect(table.session.viewFor(const PlayerId(2)).isMyTurnToAct, isFalse);
+    });
+
+    test('a connected player cannot be replaced', () {
+      // Given
+      final table = _table();
+      table.join('Alice');
+      table.join('Bob');
+      table.connect(1, () {});
+
+      // When
+      final result = table.seatAi(0, 1);
+
+      // Then
+      expect(result, isA<Rejected>());
+      expect(table.seats[1].kind, SeatKind.human);
+    });
+
+    test('a replaced player can no longer reconnect to the seat', () {
+      // Given
+      final table = _table();
+      table.join('Alice');
+      final bob = table.join('Bob') as Joined;
+
+      // When
+      table.seatAi(0, 1);
+
+      // Then
+      expect(table.seatFor(bob.token), isNull);
+    });
+
+    test('a computer seated mid-game is restored after a restart', () {
+      // Given
+      final store = _MemoryStore();
+      final table = _table(
+        aiSeats: {1: AiKind.passive, 3: AiKind.passive},
+        store: store,
+      );
+      table.join('Alice');
+      table.seatAi(0, 2);
+
+      // When
+      final restored = _factory(store).restore(store.records['ABCD']!)!;
+
+      // Then
+      expect(restored.seats[2].kind, SeatKind.ai);
+      expect(
+        restored.session.viewFor(const PlayerId(0)).isMyTurnToAct,
+        table.session.viewFor(const PlayerId(0)).isMyTurnToAct,
+      );
+    });
+
+    test('there is no seat 7', () {
+      expect(_table().seatAi(0, 7), isA<Rejected>());
+    });
   });
 }

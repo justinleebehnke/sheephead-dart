@@ -18,6 +18,34 @@ void main() {
     expect(request.seed, isNull);
     expect(request.deal, isNull);
     expect(request.aiSeats, isEmpty);
+    expect(request.gameEnd, GameEndRule.endOnSchedule);
+    expect(request.allPass, AllPassRule.doubles);
+    expect(request.isLeasterTricklessWinAllowed, isFalse);
+    expect(request.isRoundOfDoublesCutEnabled, isTrue);
+    expect(request.isTiedHandRoundOfDoubles, isTrue);
+  });
+
+  test('reads the round-of-doubles settings', () {
+    final request = valid({'cutDoubles': false, 'tiedHandDoubles': false});
+    expect(request.isRoundOfDoublesCutEnabled, isFalse);
+    expect(request.isTiedHandRoundOfDoubles, isFalse);
+  });
+
+  test('reads the scrap-and-redeal all-pass rule', () {
+    expect(valid({'allPass': 'redeal'}).allPass, AllPassRule.redeal);
+  });
+
+  test('reads the Leaster settings', () {
+    final request = valid({'allPass': 'leaster', 'leasterTricklessWin': true});
+    expect(request.allPass, AllPassRule.leaster);
+    expect(request.isLeasterTricklessWinAllowed, isTrue);
+  });
+
+  test('reads how the game ends', () {
+    expect(
+      valid({'gameEnd': 'playOutDoubles'}).gameEnd,
+      GameEndRule.playOutDoubles,
+    );
   });
 
   test('reads rounds, AI seats and the test hooks', () {
@@ -52,6 +80,11 @@ void main() {
     expect(problem({'rounds': 0}), contains('rounds'));
     expect(problem({'rounds': 'x'}), contains('rounds'));
     expect(problem({'seed': 'x'}), contains('seed'));
+    expect(problem({'gameEnd': 'never'}), contains('gameEnd'));
+    expect(problem({'allPass': 'shrug'}), contains('allPass'));
+    expect(problem({'leasterTricklessWin': 'yes'}), contains('leaster'));
+    expect(problem({'cutDoubles': 1}), contains('cutDoubles'));
+    expect(problem({'tiedHandDoubles': 'no'}), contains('tiedHandDoubles'));
     expect(problem({'deal': 'QC ZZ'}), contains('ZZ'));
     expect(problem({'deal': 3}), contains('deal'));
     expect(

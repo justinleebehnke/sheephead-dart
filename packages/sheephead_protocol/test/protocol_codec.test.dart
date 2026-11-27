@@ -41,11 +41,15 @@ PlayerViewDto viewIn(PhaseViewDto phase) => PlayerViewDto(
       isRobbed: true,
       isPartner: true,
       isPartnerCardBuried: true,
+      isToAct: true,
     ),
   ],
   isMyTurnToAct: true,
   phase: phase,
   isDoublesHand: true,
+  isCutCardDoubles: true,
+  queuedDoublesHands: 3,
+  isLeaster: true,
   isIDealer: true,
   isIPicker: true,
   isIGoingAlone: true,
@@ -169,6 +173,7 @@ void main() {
     final phases = <PhaseViewDto>[
       const PickPhaseViewDto(),
       const AllPassPhaseViewDto(),
+      const AllPassPhaseViewDto(isRedealDoubles: false),
       const BuryPhaseViewDto(isChopAllowed: true, announcedBuryCards: [qc]),
       const StealPhaseViewDto(),
       const TrickPlayPhaseViewDto(),
@@ -191,7 +196,14 @@ void main() {
         ],
         pickingSideCardPoints: 61,
         isNoTrickPenalty: true,
+        isTiedHand: true,
       ),
+      const LeasterResultPhaseViewDto(
+        results: [PlayerScore(id: PlayerId(1), handPoints: 3, runningTotal: 3)],
+        blind: [qc, tenH],
+        winnerId: PlayerId(1),
+      ),
+      const LeasterResultPhaseViewDto(results: [], blind: []),
       const GameResultPhaseViewDto(
         standings: [
           PlayerScore(id: PlayerId(0), handPoints: 0, runningTotal: -2),
@@ -215,6 +227,9 @@ void main() {
       expect(decoded.hand, [qc, tenH]);
       expect(decoded.isMyTurnToAct, isTrue);
       expect(decoded.isDoublesHand, isTrue);
+      expect(decoded.isCutCardDoubles, isTrue);
+      expect(decoded.queuedDoublesHands, 3);
+      expect(decoded.isLeaster, isTrue);
       expect(decoded.isIStealer, isTrue);
       final opponent = decoded.opponents.first;
       expect(opponent.seat, RelativeSeat.left);
@@ -222,6 +237,7 @@ void main() {
       expect(opponent.cardPlayed, seven);
       expect(decoded.opponents.last.cardPlayed, isNull);
       expect(decoded.opponents.last.isPartnerCardBuried, isTrue);
+      expect(decoded.opponents.last.isToAct, isTrue);
     });
 
     test('a malformed view reads as nothing', () {
@@ -235,6 +251,55 @@ void main() {
         isNull,
       );
       expect(codec.decodeView({...good, 'id': null}), isNull);
+    });
+  });
+
+  group('seats', () {
+    test('a seat list survives the wire unchanged', () {
+      // Given
+      const seats = [
+        TableSeatDto(
+          seat: 0,
+          kind: TableSeatKind.human,
+          name: 'Bob',
+          isConnected: false,
+        ),
+        TableSeatDto(
+          seat: 1,
+          kind: TableSeatKind.open,
+          name: '',
+          isConnected: false,
+        ),
+        TableSeatDto(
+          seat: 2,
+          kind: TableSeatKind.ai,
+          name: 'rules',
+          isConnected: true,
+        ),
+      ];
+
+      // When
+      final decoded = codec.decodeSeats(codec.encodeSeats(seats))!;
+
+      // Then
+      expect(decoded.map((s) => s.seat), [0, 1, 2]);
+      expect(decoded.map((s) => s.kind), [
+        TableSeatKind.human,
+        TableSeatKind.open,
+        TableSeatKind.ai,
+      ]);
+      expect(decoded.first.name, 'Bob');
+      expect(decoded.map((s) => s.isConnected), [false, false, true]);
+    });
+
+    test('a malformed seat list decodes to null', () {
+      expect(codec.decodeSeats('nope'), isNull);
+      expect(
+        codec.decodeSeats([
+          {'seat': 0, 'kind': 'robot', 'name': '', 'isConnected': true},
+        ]),
+        isNull,
+      );
     });
   });
 }

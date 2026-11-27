@@ -11,6 +11,16 @@ Usage: sheephead [options]
   --rounds <n>       Rounds to play; every player deals once a round (default 4)
   --opponents <ai>   rules (default), random or passive
   --plain            No screen clearing; print each screen below the last
+  --all-pass <rule>  When everyone passes: doubles (default; redeal as a
+                     doubles hand), leaster (play it, fewest points wins) or
+                     redeal (scrap it; it doesn't count as a hand)
+  --leaster          Short for --all-pass leaster
+  --leaster-trickless-win
+                     In a Leaster, a player without a trick can win too
+  --no-cut-doubles   A K♦ cut does not start a round of doubles
+  --no-tie-doubles   A 60/60 hand does not start a round of doubles
+  --play-out-doubles After the last round, keep dealing until no doubles
+                     hands remain (a passed-out last hand is redealt)
   --deal "<cards>"   Stack the first deal: all cards in dealing order, e.g.
                      "QC 7D ..." — your six, then each opponent's, then the blind
 
@@ -33,6 +43,11 @@ class CliOptionsParser implements ICliOptionsParser {
     var rounds = 4;
     var opponents = AiKind.rules;
     var isPlain = false;
+    var gameEnd = GameEndRule.endOnSchedule;
+    var allPass = AllPassRule.doubles;
+    var isTricklessWin = false;
+    var isCutDoubles = true;
+    var isTieDoubles = true;
     List<Card>? statedDeal;
     Uri? server;
     String? joinCode;
@@ -46,6 +61,26 @@ class CliOptionsParser implements ICliOptionsParser {
         isPlain = true;
         continue;
       }
+      if (flag == '--leaster') {
+        allPass = AllPassRule.leaster;
+        continue;
+      }
+      if (flag == '--leaster-trickless-win') {
+        isTricklessWin = true;
+        continue;
+      }
+      if (flag == '--no-cut-doubles') {
+        isCutDoubles = false;
+        continue;
+      }
+      if (flag == '--no-tie-doubles') {
+        isTieDoubles = false;
+        continue;
+      }
+      if (flag == '--play-out-doubles') {
+        gameEnd = GameEndRule.playOutDoubles;
+        continue;
+      }
       if (!const [
         '--seed',
         '--rounds',
@@ -55,6 +90,7 @@ class CliOptionsParser implements ICliOptionsParser {
         '--join',
         '--name',
         '--ai',
+        '--all-pass',
       ].contains(flag)) {
         return InvalidOptions('Unknown option "$flag".');
       }
@@ -69,6 +105,17 @@ class CliOptionsParser implements ICliOptionsParser {
             return InvalidOptions('--seed must be a whole number.');
           }
           seed = parsed;
+        case '--all-pass':
+          final rule = AllPassRule.values
+              .where((r) => r.name == value)
+              .firstOrNull;
+          if (rule == null) {
+            return InvalidOptions(
+              '--all-pass must be one of: '
+              '${AllPassRule.values.map((r) => r.name).join(', ')}.',
+            );
+          }
+          allPass = rule;
         case '--rounds':
           final parsed = int.tryParse(value);
           if (parsed == null || parsed < 1) {
@@ -138,6 +185,11 @@ class CliOptionsParser implements ICliOptionsParser {
         joinCode: joinCode,
         name: name,
         aiSeats: aiSeats,
+        gameEnd: gameEnd,
+        allPass: allPass,
+        isLeasterTricklessWinAllowed: isTricklessWin,
+        isRoundOfDoublesCutEnabled: isCutDoubles,
+        isTiedHandRoundOfDoubles: isTieDoubles,
       ),
     );
   }

@@ -16,6 +16,9 @@ void main() {
     bool acrossDealer = false,
     bool rightDealer = false,
     bool isDoublesHand = false,
+    bool isCutCardDoubles = false,
+    int queuedDoublesHands = 0,
+    bool isLeaster = false,
   }) => PlayerViewDto(
     id: const PlayerId(0),
     hand: hand,
@@ -47,6 +50,9 @@ void main() {
     ],
     isMyTurnToAct: true,
     isDoublesHand: isDoublesHand,
+    isCutCardDoubles: isCutCardDoubles,
+    queuedDoublesHands: queuedDoublesHands,
+    isLeaster: isLeaster,
     phase: const PickPhaseViewDto(),
   );
 
@@ -63,6 +69,43 @@ void main() {
       expect(
         phase.buildContent(makeView(isDoublesHand: true)),
         contains('*** DOUBLES HAND ***'),
+      );
+    });
+
+    test('announces a K♦ cut starting a round of doubles', () {
+      final content = phase.buildContent(
+        makeView(isDoublesHand: true, isCutCardDoubles: true),
+      );
+
+      expect(content, contains('Cut: K♦ — a round of doubles'));
+    });
+
+    test('counts the doubles hands still to come', () {
+      final content = phase.buildContent(
+        makeView(isDoublesHand: true, queuedDoublesHands: 3),
+      );
+
+      expect(content, contains('3 more doubles hands to come'));
+    });
+
+    test('counts a single doubles hand still to come', () {
+      final content = phase.buildContent(
+        makeView(isDoublesHand: true, queuedDoublesHands: 1),
+      );
+
+      expect(content, contains('1 more doubles hand to come'));
+    });
+
+    test('says when this is the last doubles hand queued', () {
+      final content = phase.buildContent(makeView(isDoublesHand: true));
+
+      expect(content, isNot(contains('to come')));
+    });
+
+    test('announces a Leaster', () {
+      expect(
+        phase.buildContent(makeView(isLeaster: true)),
+        contains('*** LEASTER: fewest points wins ***'),
       );
     });
 

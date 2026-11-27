@@ -22,15 +22,14 @@ class Table {
     if (response.status != 201) {
       throw StateError('$name could not join: ${response.body}');
     }
-    final connection = await _driver.connect(
-      code,
-      response.body['token']! as String,
-    );
+    final token = response.body['token']! as String;
+    final connection = await _driver.connect(code, token);
     final player = Player(
       name,
       response.body['seat']! as int,
       connection,
       _codec,
+      () => _driver.connect(code, token),
     );
     players.add(player);
     // Every player is shown the table as it stands the moment they connect.

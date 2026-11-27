@@ -54,6 +54,45 @@ class CreateTableParser implements ICreateTableParser {
       return const InvalidTableRequest('seed must be a whole number.');
     }
 
+    final gameEndName = body['gameEnd'] ?? GameEndRule.endOnSchedule.name;
+    final gameEnd = GameEndRule.values
+        .where((r) => r.name == gameEndName)
+        .firstOrNull;
+    if (gameEnd == null) {
+      return InvalidTableRequest(
+        'gameEnd must be one of '
+        '${GameEndRule.values.map((r) => r.name).join(', ')}.',
+      );
+    }
+
+    final allPassName = body['allPass'] ?? AllPassRule.doubles.name;
+    final allPass = AllPassRule.values
+        .where((r) => r.name == allPassName)
+        .firstOrNull;
+    if (allPass == null) {
+      return InvalidTableRequest(
+        'allPass must be one of '
+        '${AllPassRule.values.map((r) => r.name).join(', ')}.',
+      );
+    }
+    final tricklessWin = body['leasterTricklessWin'] ?? false;
+    if (tricklessWin is! bool) {
+      return const InvalidTableRequest(
+        'leasterTricklessWin must be true or false.',
+      );
+    }
+
+    final cutDoubles = body['cutDoubles'] ?? true;
+    if (cutDoubles is! bool) {
+      return const InvalidTableRequest('cutDoubles must be true or false.');
+    }
+    final tiedHandDoubles = body['tiedHandDoubles'] ?? true;
+    if (tiedHandDoubles is! bool) {
+      return const InvalidTableRequest(
+        'tiedHandDoubles must be true or false.',
+      );
+    }
+
     List<Card>? deal;
     final dealText = body['deal'];
     if (dealText != null) {
@@ -99,6 +138,11 @@ class CreateTableParser implements ICreateTableParser {
         seed: seed as int?,
         deal: deal,
         aiSeats: aiSeats,
+        gameEnd: gameEnd,
+        allPass: allPass,
+        isLeasterTricklessWinAllowed: tricklessWin,
+        isRoundOfDoublesCutEnabled: cutDoubles,
+        isTiedHandRoundOfDoubles: tiedHandDoubles,
       ),
     );
   }

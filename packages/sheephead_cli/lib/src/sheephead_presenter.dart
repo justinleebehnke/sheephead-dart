@@ -8,6 +8,7 @@ import 'game_phase_factory.interface.dart';
 import 'parse_result.dart';
 import 'screen_frame.interface.dart';
 import 'terminal_presenter.interface.dart';
+import 'waiting_notice.interface.dart';
 
 /// Paces the engine's snapshot stream for a human. The engine never waits:
 /// one command can produce a run of snapshots. The presenter shows them as
@@ -15,10 +16,16 @@ import 'terminal_presenter.interface.dart';
 /// hand, a passed-out deal), holds that on screen, and buffers everything
 /// behind it until the player presses Enter.
 class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
-  SheepheadPresenter(this._game, this._frame, this._phases, this._advisor)
-    : _shown = _game.view {
+  SheepheadPresenter(
+    this._game,
+    this._frame,
+    this._phases,
+    this._advisor,
+    this._waiting,
+  ) : _shown = _game.view {
     _phase = _phases.create(_shown);
     _game.addObserver(this);
+    _seatWatch = _game.seatChanges.listen((_) => _emit());
     _emit();
   }
 
@@ -26,6 +33,8 @@ class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
   final IScreenFrame _frame;
   final IGamePhaseFactory _phases;
   final IAdvisor _advisor;
+  final IWaitingNotice _waiting;
+  late final StreamSubscription<void> _seatWatch;
 
   final List<PlayerViewDto> _buffered = [];
   final _controller = StreamController<String>();
@@ -48,11 +57,19 @@ class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
   @override
   void dispose() {
     _game.removeObserver(this);
+    _seatWatch.cancel();
     _controller.close();
   }
 
   @override
   void submitLine(String line) {
+    final seatAi = RegExp(r'^/ai\s+(\d+)$').firstMatch(line.trim());
+    if (seatAi != null) {
+      _game.seatAi(int.parse(seatAi.group(1)!)).then((result) {
+        if (result case Rejected(:final reason)) _emit(message: reason);
+      });
+      return;
+    }
     if (line.trim() == '?') {
       _emit(message: _hint());
       return;
@@ -97,7 +114,8 @@ class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
     return switch (view.phase) {
       AllPassPhaseViewDto() ||
       TrickResultPhaseViewDto() ||
-      HandResultPhaseViewDto() => true,
+      HandResultPhaseViewDto() ||
+      LeasterResultPhaseViewDto() => true,
       PickPhaseViewDto() ||
       BuryPhaseViewDto() ||
       StealPhaseViewDto() ||
@@ -114,8 +132,13 @@ class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
 
   void _emit({String? message}) {
     if (_controller.isClosed) return;
+    final waiting = _waiting.describe(_game.view, _game.seats);
+    final content = _phase.buildContent(_shown);
     _controller.add(
-      _frame.render(content: _phase.buildContent(_shown), error: message),
+      _frame.render(
+        content: waiting == null ? content : '$content\n\n$waiting',
+        error: message,
+      ),
     );
   }
 }

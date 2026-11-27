@@ -35,6 +35,36 @@ void main() {
       expect(options.opponents, AiKind.rules);
       expect(options.isPlain, isFalse);
       expect(options.statedDeal, isNull);
+      expect(options.gameEnd, GameEndRule.endOnSchedule);
+    });
+
+    test('--leaster plays a passed-out hand as a Leaster', () {
+      final options = valid(['--leaster']);
+      expect(options.allPass, AllPassRule.leaster);
+      expect(options.isLeasterTricklessWinAllowed, isFalse);
+    });
+
+    test('--leaster-trickless-win lets a player without a trick win', () {
+      final options = valid(['--leaster', '--leaster-trickless-win']);
+      expect(options.isLeasterTricklessWinAllowed, isTrue);
+    });
+
+    test('--all-pass chooses what happens when everyone passes', () {
+      expect(valid(['--all-pass', 'redeal']).allPass, AllPassRule.redeal);
+      expect(valid(['--all-pass', 'leaster']).allPass, AllPassRule.leaster);
+      expect(invalid(['--all-pass', 'nope']), contains('--all-pass'));
+    });
+
+    test('the round-of-doubles triggers can be switched off', () {
+      final options = valid(['--no-cut-doubles', '--no-tie-doubles']);
+      expect(options.isRoundOfDoublesCutEnabled, isFalse);
+      expect(options.isTiedHandRoundOfDoubles, isFalse);
+      expect(valid([]).isRoundOfDoublesCutEnabled, isTrue);
+      expect(valid([]).isTiedHandRoundOfDoubles, isTrue);
+    });
+
+    test('--play-out-doubles keeps dealing until no doubles remain', () {
+      expect(valid(['--play-out-doubles']).gameEnd, GameEndRule.playOutDoubles);
     });
 
     test('reads every option', () {

@@ -31,6 +31,7 @@ class PhaseAdvisor implements IAdvisor {
       AllPassPhaseViewDto() ||
       TrickResultPhaseViewDto() ||
       HandResultPhaseViewDto() ||
+      LeasterResultPhaseViewDto() ||
       GameResultPhaseViewDto() => null,
     };
   }

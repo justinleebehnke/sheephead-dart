@@ -30,6 +30,7 @@ class AiPlayer implements IGameObserver {
       case AllPassPhaseViewDto() ||
           TrickResultPhaseViewDto() ||
           HandResultPhaseViewDto() ||
+          LeasterResultPhaseViewDto() ||
           GameResultPhaseViewDto():
         break;
     }

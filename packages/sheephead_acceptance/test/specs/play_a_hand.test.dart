@@ -22,7 +22,7 @@ void main() {
         what: 'the hand result',
       );
       final phase = result.phase as HandResultPhaseViewDto;
-      expect(phase.results.map((r) => r.handPoints), [-1, 1, 1, -1]);
+      expect(phase.results.map((r) => r.handPoints), [-2, 2, 2, -2]);
       expect(phase.pickingSideCardPoints, 106);
     }
   });

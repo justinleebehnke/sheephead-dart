@@ -2,6 +2,31 @@ import 'card.dart';
 import 'deck_composition.dart';
 import 'trump_orders.dart';
 
+/// How a game ends once its scheduled hands are played.
+enum GameEndRule {
+  /// After the last scheduled hand; a passed-out last hand ends the game, and
+  /// doubles still queued are dropped.
+  endOnSchedule,
+
+  /// Keep dealing (passing the deal left as usual) until no doubles hands
+  /// remain queued; a passed-out last hand is redealt as doubles.
+  playOutDoubles,
+}
+
+/// What happens when every player passes.
+enum AllPassRule {
+  /// The same dealer redeals, and the redeal is a doubles hand.
+  doubles,
+
+  /// The same hand is played as a Leaster: no picker, no blind, the fewest
+  /// card points wins.
+  leaster,
+
+  /// The hand is scrapped and the same dealer redeals: no doubles, and the
+  /// scrapped hand does not count as one of the game's hands.
+  redeal,
+}
+
 class GameConfig {
   const GameConfig({
     required this.playerCount,
@@ -12,7 +37,13 @@ class GameConfig {
     this.trumpOrder = TrumpOrders.spitzer,
     this.partnerCard = const Card(Suit.diamonds, Rank.jack),
     this.isStealTheBlindEnabled = true,
-    this.pickerNoTrickMultiplier = 4,
+    this.noTrickPenalty = 4,
+    this.loneMultiplier = 3,
+    this.roundOfDoublesCutCard = const Card(Suit.diamonds, Rank.king),
+    this.isTiedHandRoundOfDoubles = true,
+    this.gameEnd = GameEndRule.endOnSchedule,
+    this.allPass = AllPassRule.doubles,
+    this.isLeasterTricklessWinAllowed = false,
   });
 
   final int playerCount;
@@ -31,14 +62,38 @@ class GameConfig {
   final Card partnerCard;
   final bool isStealTheBlindEnabled;
 
-  /// Applied to a lost hand in which the picker (or stealer) took no trick.
-  /// A value of 1 switches the penalty off.
-  final int pickerNoTrickMultiplier;
+  /// What a picker (or stealer) who personally takes no trick pays each
+  /// other player, win or lose. Never doubled. Zero switches it off.
+  final int noTrickPenalty;
+
+  /// A lone picker's (or stealer's) payout per defender, as a multiple of
+  /// the 2v2 payout.
+  final int loneMultiplier;
+
+  /// The dealer's last-dealt card (the card seen when the deck is cut). When
+  /// it is this card, a round of doubles starts with that hand. Null
+  /// switches the rule off.
+  final Card? roundOfDoublesCutCard;
+
+  /// Whether a hand that ends 60/60 queues a round of doubles, starting with
+  /// the next hand.
+  final bool isTiedHandRoundOfDoubles;
+  final GameEndRule gameEnd;
+  final AllPassRule allPass;
+
+  /// In a Leaster, whether a player who took no trick can win. Ties for the
+  /// fewest points pay nothing.
+  final bool isLeasterTricklessWinAllowed;
 
   static GameConfig spitzer4({
     int roundsPerGame = 4,
     bool isStealTheBlindEnabled = true,
-    int pickerNoTrickMultiplier = 4,
+    int noTrickPenalty = 4,
+    bool isRoundOfDoublesCutEnabled = true,
+    bool isTiedHandRoundOfDoubles = true,
+    GameEndRule gameEnd = GameEndRule.endOnSchedule,
+    AllPassRule allPass = AllPassRule.doubles,
+    bool isLeasterTricklessWinAllowed = false,
   }) => GameConfig(
     playerCount: 4,
     handSize: 6,
@@ -47,6 +102,13 @@ class GameConfig {
     deckComposition: DeckComposition.spitzer(),
     trumpOrder: TrumpOrders.spitzer,
     isStealTheBlindEnabled: isStealTheBlindEnabled,
-    pickerNoTrickMultiplier: pickerNoTrickMultiplier,
+    noTrickPenalty: noTrickPenalty,
+    roundOfDoublesCutCard: isRoundOfDoublesCutEnabled
+        ? const Card(Suit.diamonds, Rank.king)
+        : null,
+    isTiedHandRoundOfDoubles: isTiedHandRoundOfDoubles,
+    gameEnd: gameEnd,
+    allPass: allPass,
+    isLeasterTricklessWinAllowed: isLeasterTricklessWinAllowed,
   );
 }

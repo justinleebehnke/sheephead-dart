@@ -26,21 +26,53 @@ class _Recorder implements IGameObserver {
   void onChanged() => seen.add(_client.view);
 }
 
+class _FakeSocket implements IGameSocket {
+  final server = StreamController<Object?>();
+  final sent = <Map<String, Object?>>[];
+
+  @override
+  Stream<Object?> get messages => server.stream;
+
+  @override
+  void send(String message) =>
+      sent.add(jsonDecode(message) as Map<String, Object?>);
+}
+
+/// Hands out the queued sockets one by one; fails while the queue is empty.
+class _FakeConnector implements ISocketConnector {
+  final queue = <_FakeSocket>[];
+  int attempts = 0;
+
+  @override
+  Future<IGameSocket> connect() async {
+    attempts++;
+    if (queue.isEmpty) throw StateError('server down');
+    return queue.removeAt(0);
+  }
+}
+
 void main() {
+  late _FakeSocket socket;
+  late _FakeConnector connector;
   late StreamController<Object?> server;
   late List<Map<String, Object?>> sent;
   late RemoteGameClient client;
 
   setUp(() {
-    server = StreamController<Object?>();
-    sent = [];
+    socket = _FakeSocket();
+    connector = _FakeConnector();
+    server = socket.server;
+    sent = socket.sent;
     client = RemoteGameClient(
-      server.stream,
-      (text) => sent.add(jsonDecode(text) as Map<String, Object?>),
+      socket,
+      connector,
       _codec,
       firstView: _view(const PickPhaseViewDto()),
+      retryDelay: Duration.zero,
     );
   });
+
+  tearDown(() => client.close());
 
   void push(Map<String, Object?> message) => server.add(jsonEncode(message));
 
@@ -129,6 +161,50 @@ void main() {
     expect(((await answer) as Rejected).reason, 'Unrecognized command.');
   });
 
+  test('a pushed seat list is kept and announced', () async {
+    // Given
+    var changes = 0;
+    client.seatChanges.listen((_) => changes++);
+
+    // When
+    push({
+      'type': 'seats',
+      'seats': _codec.encodeSeats(const [
+        TableSeatDto(
+          seat: 1,
+          kind: TableSeatKind.human,
+          name: 'Bob',
+          isConnected: false,
+        ),
+      ]),
+    });
+    await settle();
+
+    // Then
+    expect(client.seats.single.name, 'Bob');
+    expect(changes, 1);
+  });
+
+  test(
+    'asking for a computer player sends the seat, and is answered',
+    () async {
+      // Given
+      final answer = client.seatAi(3);
+
+      // When
+      push({
+        'type': 'result',
+        'id': sent.single['id'],
+        'result': {'type': 'accepted'},
+      });
+
+      // Then
+      expect(sent.single['type'], 'seatAi');
+      expect(sent.single['seat'], 3);
+      expect(await answer, isA<Accepted>());
+    },
+  );
+
   test('unreadable messages are ignored', () async {
     final recorder = _Recorder(client);
     client.addObserver(recorder);
@@ -147,5 +223,68 @@ void main() {
 
     expect(recorder.seen, isEmpty);
     expect(client.view.phase, isA<PickPhaseViewDto>());
+  });
+
+  group('when the connection drops', () {
+    test(
+      'a command awaiting its answer is told the connection was lost',
+      () async {
+        final answer = client.submit(const PickCommandDto(PlayerId(2)));
+
+        await server.close();
+
+        expect(
+          ((await answer) as Rejected).reason,
+          contains('Connection lost'),
+        );
+      },
+    );
+
+    test('a command sent while disconnected is refused at once', () async {
+      await server.close();
+      await settle();
+
+      final answer = await client.submit(const PickCommandDto(PlayerId(2)));
+
+      expect((answer as Rejected).reason, contains('Reconnecting'));
+    });
+
+    test('it keeps trying until the server is back, then carries on', () async {
+      final recorder = _Recorder(client);
+      client.addObserver(recorder);
+      await server.close();
+      for (var i = 0; i < 5; i++) {
+        await settle();
+      }
+      final next = _FakeSocket();
+      connector.queue.add(next);
+      while (connector.queue.isNotEmpty) {
+        await settle();
+      }
+
+      next.server.add(
+        jsonEncode({
+          'type': 'view',
+          'view': _codec.encodeView(
+            _view(const BuryPhaseViewDto(isChopAllowed: true)),
+          ),
+        }),
+      );
+      await settle();
+      client.submit(const PassCommandDto(PlayerId(2)));
+
+      expect(connector.attempts, greaterThan(1));
+      expect(recorder.seen.single.phase, isA<BuryPhaseViewDto>());
+      expect(next.sent.single['command'], {'type': 'pass'});
+    });
+
+    test('a closed client stops trying', () async {
+      client.close();
+      await server.close();
+      for (var i = 0; i < 5; i++) {
+        await settle();
+      }
+      expect(connector.attempts, lessThanOrEqualTo(1));
+    });
   });
 }

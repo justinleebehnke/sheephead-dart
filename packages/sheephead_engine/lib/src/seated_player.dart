@@ -16,6 +16,7 @@ class SeatedPlayer {
     this.isPartner = false,
     this.isPartnerCardBuried = false,
     this.cardPlayed,
+    this.isToAct = false,
   });
 
   final PlayerId id;
@@ -33,6 +34,9 @@ class SeatedPlayer {
   final bool isPartnerCardBuried;
   final Card? cardPlayed;
 
+  /// The game is waiting for this player to act.
+  final bool isToAct;
+
   @override
   bool operator ==(Object other) =>
       other is SeatedPlayer &&
@@ -47,7 +51,8 @@ class SeatedPlayer {
       other.isRobbed == isRobbed &&
       other.isPartner == isPartner &&
       other.isPartnerCardBuried == isPartnerCardBuried &&
-      other.cardPlayed == cardPlayed;
+      other.cardPlayed == cardPlayed &&
+      other.isToAct == isToAct;
 
   @override
   int get hashCode => Object.hash(
@@ -63,5 +68,6 @@ class SeatedPlayer {
     isPartner,
     isPartnerCardBuried,
     cardPlayed,
+    isToAct,
   );
 }

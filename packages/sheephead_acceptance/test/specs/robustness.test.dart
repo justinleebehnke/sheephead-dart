@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:sheephead_acceptance/sheephead_acceptance.dart';
 import 'package:test/test.dart';
 
 import '../support/harness.dart';
@@ -65,9 +66,12 @@ void main() {
       bob.connection.sendRaw(
         '{"type":"command","id":9,"command":{"type":"x"}}',
       );
-      await bob.connection.changes.take(2).drain<void>();
-
-      final errors = bob.connection.messages.where((m) => m['type'] == 'error');
+      final errors = await waitFor(bob.connection.changes, () {
+        final errors = bob.connection.messages
+            .where((m) => m['type'] == 'error')
+            .toList();
+        return errors.length >= 2 ? errors : null;
+      }, describe: () => 'Bob never got both errors.');
       expect(errors, hasLength(2));
       expect(await bob.picks(), isA<Object>());
       expect(bob.latestView!.isIPicker, isTrue);

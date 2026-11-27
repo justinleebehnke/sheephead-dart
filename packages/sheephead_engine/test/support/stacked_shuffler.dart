@@ -27,3 +27,12 @@ const strongSeatOneDeal =
     'JD QD JC 10C 10S 10H '
     'JS JH AD 10D KD AH '
     '9D 8D';
+
+/// As [strongSeatOneDeal], but seat 0's last card — the cut when seat 0
+/// deals — is the K♦.
+const kingCutDeal =
+    '9C KC 9S KS 9H KD '
+    'QC 7D QS QH AC AS '
+    'JD QD JC 10C 10S 10H '
+    'JS JH AD 10D KH AH '
+    '9D 8D';

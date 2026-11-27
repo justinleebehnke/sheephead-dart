@@ -2,6 +2,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 
 import 'cli_factory.dart';
 import 'cli_options.dto.dart';
+import 'seat_store.interface.dart';
 import 'terminal.dart';
 
 /// The composition root: builds a table — in this process, or on a server —
@@ -11,8 +12,9 @@ Future<void> runSheephead(
   CliOptionsDto options, {
   required Stream<String> input,
   required void Function(String) output,
+  required ISeatStore seats,
 }) async {
-  const factory = CliFactory(EngineFactory(), AiFactory());
+  final factory = CliFactory(const EngineFactory(), const AiFactory(), seats);
   if (options.server != null) {
     Terminal(await factory.createRemote(options), output: output, input: input);
     return;

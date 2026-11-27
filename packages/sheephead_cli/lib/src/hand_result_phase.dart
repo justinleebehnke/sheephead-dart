@@ -44,7 +44,12 @@ class HandResultPhase with TableLayout, TrickPhaseLabel implements IGamePhase {
         buffer.writeln(center('Doubles hand: everything paid double.'));
       }
       if (phase.isNoTrickPenalty) {
-        buffer.writeln(center('No tricks taken: the penalty applies.'));
+        buffer.writeln(
+          center('The picker took no trick: they pay everyone the penalty.'),
+        );
+      }
+      if (phase.isTiedHand) {
+        buffer.writeln(center('60/60: a round of doubles follows.'));
       }
       buffer.writeln();
     }

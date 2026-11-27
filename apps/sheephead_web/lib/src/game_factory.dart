@@ -1,0 +1,72 @@
+import 'dart:math';
+
+import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:sheephead_protocol/sheephead_protocol.dart';
+
+import 'http_lobby.dart';
+import 'http_server_info.dart';
+import 'local_game_client.dart';
+import 'lobby.interface.dart';
+import 'seat_store.interface.dart';
+import 'server_info.interface.dart';
+import 'table_controller.dart';
+
+/// Builds games for the app: offline against the AI, or online.
+class GameFactory {
+  const GameFactory(this.server, this._seats);
+
+  final Uri server;
+  final ISeatStore _seats;
+
+  TableController offline({
+    required int rounds,
+    GameEndRule gameEnd = GameEndRule.endOnSchedule,
+    AllPassRule allPass = AllPassRule.doubles,
+    bool isLeasterTricklessWinAllowed = false,
+    bool isRoundOfDoublesCutEnabled = true,
+    bool isTiedHandRoundOfDoubles = true,
+  }) {
+    final config = GameConfig.spitzer4(
+      roundsPerGame: rounds,
+      gameEnd: gameEnd,
+      allPass: allPass,
+      isLeasterTricklessWinAllowed: isLeasterTricklessWinAllowed,
+      isRoundOfDoublesCutEnabled: isRoundOfDoublesCutEnabled,
+      isTiedHandRoundOfDoubles: isTiedHandRoundOfDoubles,
+    );
+    const engines = EngineFactory();
+    const ais = AiFactory();
+    final seed = Random().nextInt(1 << 31);
+    final session = engines.createSession(config, engines.createShuffler(seed));
+    final opponents = [
+      for (var seat = 1; seat < 4; seat++)
+        ais.createPlayer(
+          session,
+          PlayerId(seat),
+          ais.createAi(AiKind.rules, config, seed: seed + seat),
+        ),
+    ];
+    opponents.forEach(session.addObserver);
+    final controller = TableController(
+      LocalGameClient(session, const PlayerId(0)),
+      ais.createAdvisor(config),
+    );
+    for (final opponent in opponents) {
+      opponent.onChanged();
+    }
+    return controller;
+  }
+
+  IServerInfo serverInfo() => HttpServerInfo(server);
+
+  ILobby lobby() => HttpLobby(server, const ProtocolCodec(), _seats);
+
+  Future<TableController> online(String code, String name) async {
+    final client = await lobby().sitDown(code, name);
+    return TableController(
+      client,
+      const AiFactory().createAdvisor(GameConfig.spitzer4()),
+      tableCode: code.trim().toUpperCase(),
+    );
+  }
+}

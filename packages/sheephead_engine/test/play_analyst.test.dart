@@ -31,6 +31,7 @@ PlaySituationDto _situation({
   bool isIPicker = false,
   bool isIPartner = false,
   bool isIStealer = false,
+  bool isLeaster = false,
 }) {
   final phase = TrickPlayPhaseViewDto(
     trick: [
@@ -52,6 +53,7 @@ PlaySituationDto _situation({
       isIPicker: isIPicker,
       isIPartner: isIPartner,
       isIStealer: isIStealer,
+      isLeaster: isLeaster,
     ),
     phase,
   );
@@ -144,6 +146,15 @@ void main() {
   group('whether a teammate is winning', () {
     test('a defender counts another non-picker as a teammate', () {
       expect(_situation(trick: ['1:KC', '2:AC']).isTeammateWinning, isTrue);
+    });
+
+    test('in a Leaster nobody is a teammate', () {
+      final situation = _situation(
+        trick: ['2:AC'],
+        opponents: [_seat(1), _seat(2), _seat(3)],
+        isLeaster: true,
+      );
+      expect(situation.isTeammateWinning, isFalse);
     });
 
     test('a defender does not count the picker', () {

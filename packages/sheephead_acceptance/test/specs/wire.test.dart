@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:sheephead_acceptance/sheephead_acceptance.dart';
 import 'package:test/test.dart';
 
 import '../support/harness.dart';
@@ -78,9 +79,13 @@ void main() {
       final [_, bob, carol, _] = await table.seatFourPlayers();
 
       // A command names no player: the seat comes from the connection.
-      carol.connection.sendCommand({'type': 'pick', 'playerId': 1});
-      final reply = await carol.connection.changes.first.then(
-        (_) => carol.connection.messages.last,
+      final id = carol.connection.sendCommand({'type': 'pick', 'playerId': 1});
+      final reply = await waitFor(
+        carol.connection.changes,
+        () => carol.connection.messages
+            .where((m) => m['type'] == 'result' && m['id'] == id)
+            .firstOrNull,
+        describe: () => 'Carol got no answer.',
       );
 
       expect(reply['type'], 'result');

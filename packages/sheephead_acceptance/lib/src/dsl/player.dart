@@ -6,11 +6,22 @@ import 'waiting.dart';
 
 /// A seat the spec controls, spoken to in game terms.
 class Player {
-  Player(this.name, this.seat, this.connection, this._codec);
+  Player(this.name, this.seat, this.connection, this._codec, this._reconnect);
 
   final String name;
   final int seat;
-  final PlayerConnection connection;
+  PlayerConnection connection;
+  final Future<PlayerConnection> Function() _reconnect;
+
+  /// The connection drops (closed from this side, like a closed laptop).
+  Future<void> dropsConnection() => connection.close();
+
+  /// Connects again with the same seat token, and waits to be shown the table.
+  Future<void> reconnects() async {
+    connection = await _reconnect();
+    await sees((_) => true, what: 'any view after reconnecting');
+  }
+
   final IProtocolCodec _codec;
 
   /// Every view this player has been shown, oldest first.
@@ -78,6 +89,40 @@ class Player {
       describe: () =>
           '$name is not shown $what. Last: ${phaseNames.lastOrNull}',
     );
+  }
+
+  /// The latest seat list the server pushed: who sits where, and who is
+  /// connected.
+  List<TableSeatDto> get seats {
+    final latest = connection.messages
+        .where((m) => m['type'] == 'seats')
+        .lastOrNull;
+    return latest == null ? const [] : _codec.decodeSeats(latest['seats'])!;
+  }
+
+  /// Waits until the pushed seat list satisfies [condition].
+  Future<List<TableSeatDto>> seesSeats(
+    bool Function(List<TableSeatDto> seats) condition, {
+    String what = 'the expected seats',
+  }) {
+    return waitFor(
+      connection.changes,
+      () => condition(seats) ? seats : null,
+      describe: () => '$name never saw $what.',
+    );
+  }
+
+  /// Puts a computer player into [seat].
+  Future<CommandResultDto> seatsAComputerIn(int seat) async {
+    final id = connection.sendSeatAi(seat);
+    final reply = await waitFor(
+      connection.changes,
+      () => connection.messages
+          .where((m) => m['type'] == 'result' && m['id'] == id)
+          .firstOrNull,
+      describe: () => '$name got no answer to seating a computer.',
+    );
+    return _codec.decodeResult(reply['result'] as Map<String, Object?>)!;
   }
 
   Future<CommandResultDto> _send(Map<String, Object?> command) async {

@@ -1,4 +1,5 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 import 'game_client.interface.dart';
 
@@ -22,4 +23,14 @@ class LocalGameClient implements IGameClient {
   @override
   Future<CommandResultDto> submit(CommandDto command) async =>
       _session.submit(command);
+
+  @override
+  List<TableSeatDto> get seats => const [];
+
+  @override
+  Stream<void> get seatChanges => const Stream.empty();
+
+  @override
+  Future<CommandResultDto> seatAi(int seat) async =>
+      const Rejected('Computer players are already in every other seat.');
 }

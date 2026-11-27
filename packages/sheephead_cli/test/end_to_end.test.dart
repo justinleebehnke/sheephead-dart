@@ -9,7 +9,12 @@ import 'package:test/test.dart';
 Future<String> play(CliOptionsDto options, List<String> lines) async {
   final output = StringBuffer();
   final input = StreamController<String>();
-  await runSheephead(options, input: input.stream, output: output.write);
+  await runSheephead(
+    options,
+    input: input.stream,
+    output: output.write,
+    seats: _NoSeats(),
+  );
   for (final line in lines) {
     await Future<void>.delayed(Duration.zero);
     input.add(line);
@@ -86,4 +91,12 @@ void main() {
     final text = await play(options, ['?']);
     expect(text, contains('Hint:'));
   });
+}
+
+class _NoSeats implements ISeatStore {
+  @override
+  String? tokenFor(Uri server, String code) => null;
+
+  @override
+  void remember(Uri server, String code, String token) {}
 }

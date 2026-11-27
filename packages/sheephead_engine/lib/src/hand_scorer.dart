@@ -4,9 +4,12 @@ import 'hand_scorer.interface.dart';
 import 'master_game_state.dart';
 import 'trump_evaluator.interface.dart';
 
-/// Points-only settlement. Each defender wins or loses one unit; the picking
-/// side splits the other side of that, a partner taking one unit and the
-/// picker (or stealer) the rest — so every hand sums to zero.
+/// Points-only settlement, after the house payout table: each defender pays
+/// (or receives) a base payout set by the picking side's card points and
+/// tricks — picker and partner each take the other side of it, a lone picker
+/// takes it from every defender, multiplied. A picker (or stealer) without a
+/// trick also pays every other player the no-trick penalty. Every hand sums
+/// to zero.
 class HandScorer implements IHandScorer {
   const HandScorer(this._config, this._trump);
 
@@ -35,27 +38,54 @@ class HandScorer implements IHandScorer {
     for (final card in _config.deckComposition.cards) {
       deckPoints += _trump.cardPoints(card);
     }
-    final isWon = sidePoints * 2 > deckPoints;
-    final isNoTrickPenalty = !isWon && declarerTricks == 0;
-
-    final unit =
-        (isWon ? 1 : -1) *
+    final sideTricks = state.completedTricks
+        .where((t) => t.winnerIndex == declarer || t.winnerIndex == partner)
+        .length;
+    final perDefender =
+        _basePayout(
+          sidePoints: sidePoints,
+          deckPoints: deckPoints,
+          sideTricks: sideTricks,
+          allTricks: state.completedTricks.length,
+        ) *
         (state.isDoublesHand ? 2 : 1) *
-        (isNoTrickPenalty ? _config.pickerNoTrickMultiplier : 1);
+        (partner == null ? _config.loneMultiplier : 1);
+    final isNoTrickPenalty = declarerTricks == 0;
+    final penalty = isNoTrickPenalty ? _config.noTrickPenalty : 0;
+    final others = _config.playerCount - 1;
     final defenderCount = _config.playerCount - (partner == null ? 1 : 2);
 
     return HandOutcome(
       points: [
         for (var seat = 0; seat < _config.playerCount; seat++)
           if (seat == declarer)
-            unit * (partner == null ? defenderCount : defenderCount - 1)
+            perDefender * (partner == null ? defenderCount : 1) -
+                penalty * others
           else if (seat == partner)
-            unit
+            perDefender + penalty
           else
-            -unit,
+            -perDefender + penalty,
       ],
       pickingSideCardPoints: sidePoints,
       isNoTrickPenalty: isNoTrickPenalty,
+      isTiedHand: sidePoints * 2 == deckPoints,
     );
+  }
+
+  /// What each defender pays the picking side (negative: receives) in an
+  /// undoubled 2v2 hand.
+  int _basePayout({
+    required int sidePoints,
+    required int deckPoints,
+    required int sideTricks,
+    required int allTricks,
+  }) {
+    final schneider = deckPoints ~/ 4;
+    if (sidePoints * 2 > deckPoints) {
+      if (sideTricks == allTricks) return 3;
+      return sidePoints > deckPoints - schneider ? 2 : 1;
+    }
+    if (sideTricks == 0) return -6;
+    return sidePoints > schneider ? -2 : -4;
   }
 }

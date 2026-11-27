@@ -105,7 +105,10 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 > future multiplier). Doubles is the only one of the five with a cross-hand carry-forward
 > obligation — see 4.4.
 
-- [ ] **4.2** `AllPassResolution` strategy interface (config-selectable), each strategy
+- [x] **4.2** (Done as `AllPassRule`: `doubles` (default), `leaster` or `redeal`
+      (scrap; doesn't count as a hand), with
+      `isLeasterTricklessWinAllowed`; tie pays nothing. Other strategies below remain
+      future options.) `AllPassResolution` strategy interface (config-selectable), each strategy
       exposing "consumes a counted hand slot?" and "scoring effect" independently, covering
       at least misdeal-counts, redeal-doesn't-count, Leaster (with a configurable tie-break),
       dealer-must-pick, and Doubles. *Done when:* each of the five behaves per the note above
@@ -118,7 +121,9 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       sequence of all-pass hands produces the documented escalation, redeal-during-streak is
       honored, and a credit queued during one dealer's deal is correctly spent on a
       later, normally-rotated dealer's hand.
-- [ ] **4.4** What happens when the **last** hand of a game is passed out, and
+- [x] **4.4** (`GameEndRule`: `endOnSchedule` default, or `playOutDoubles` — keep
+      dealing until no doubles remain; a table setting in the CLI, server and web app.)
+      What happens when the **last** hand of a game is passed out, and
       to doubles still queued when the game ends, must be a configurable game
       setting (decided by the maintainer), tied to the all-pass resolution of 4.2:
       some tables play a Leaster when everyone passes. Current behaviour, until it
@@ -130,8 +135,8 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 - [x] **5.1** Picker takes the blind and buries `buryCount` cards (config). *Done when:*
       picker's hand returns to the correct size and buried cards leave play but are recorded
       for scoring.
-- [ ] **5.2** Bury legality rules (e.g., restrictions per config). *Done when:* an illegal
-      bury is rejected with a typed error.
+- [x] **5.2** Bury legality rules. Maintainer confirmed: no restrictions beyond the J♦
+      announcement (already enforced). Revisit only if another variant needs them.
 
 ## Epic 6 — Partner determination (Jack of Diamonds calling)
 
@@ -215,13 +220,19 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 - [x] **9.2** Determine picker side vs defenders, accounting for alone (chop), steal, and
       partner-via-J♦ (Epic 6). *Done when:* win/loss thresholds resolve correctly for
       alone, partnered, and stolen cases.
-- [x] **9.3** Picker-no-trick penalty: if picker takes zero tricks, apply configurable
-      multiplier (default ~4× base). *Done when:* toggling the multiplier changes the
-      settlement as specified.
-- [x] **9.4** Apply doubles multiplier(s) from Epic 4 to the hand's settlement. *Done when:*
-      a doubled hand pays out at the right multiple.
-- [ ] **9.5** "Cut card triggers doubles" optional rule as an injected hook. *Done when:*
-      with the rule on and the trigger card cut, the *next* hand is flagged doubled.
+- [x] **9.3** No-trick-pick penalty: a picker (or stealer) who personally takes no trick
+      pays `noTrickPenalty` (default 4) to every other player, win or lose, never doubled;
+      on a stolen hand only the stealer. *Done when:* the acceptance spec "a lone picker
+      swept without a trick" settles 22 / −66.
+- [x] **9.4** Apply doubles (×2 on the base payout only) to the hand's settlement.
+- [x] **9.5** Round of doubles: the dealer's last-dealt card (the cut) being K♦ queues 4
+      doubles hands including this one; a 60/60 hand queues 4 starting with the next.
+      Triggers stack on the doubles queue. Both configurable. Announced in the view
+      (`isCutCardDoubles`, `queuedDoublesHands`, `isTiedHand`).
+- [x] **9.6** House payout table: per defender, 2v2 — sweep 3, 91+ 2, 61–90 1, 31–60 −2,
+      ≤30 −4, no trick −6 (picker and partner paid alike); alone ×3 per defender
+      (`loneMultiplier`). Sweep is by tricks only. *Done when:* every row has a unit test
+      and the API specs agree.
 
 ## Epic 10 — Bounded multi-hand session
 
@@ -357,7 +368,35 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 - [x] **S.10** CLI remote client: the presenter talks to an `IGameClient` (async
       `submit`), with a local and a remote (WebSocket) implementation; flags `--server`,
       `--join`, `--name`, `--ai`. *Done when:* two terminals play a game.
-- [ ] **S.11** Deploy the server where friends can reach it.
+- [x] **S.11** Deploy the server where friends can reach it: https://api.sheephead.club
+      (Fly.io; `tool/check_image.sh` plays a hand against the image before deploy).
+- [x] **S.12** Reconnect: a dropped player reconnects to their seat with its token and
+      sees the game as it stands; a new connection replaces the old one; the CLI
+      retries by itself and rerunning `--join` takes back the same seat.
+- [x] **S.13** Server hygiene: tables idle for 6 hours are forgotten; at most 1000
+      tables; CORS open to any origin (no cookies, seats need their token).
+- [x] **S.14** Persist tables so a deploy or restart doesn't end games in progress:
+      each table's request (with its seed), seats and accepted commands are saved as
+      JSON (`--data-dir`, a Fly volume at `/data`) and replayed on start.
+- [x] **S.16** Stalled tables: every view says whose turn it is; the server pushes the
+      seat list (who is connected); clients show "Waiting for …"; any seated player can
+      put a computer player into an empty or disconnected seat (`/ai <seat>` in the
+      terminal, a button in the web app). Saved, so it survives restarts.
+- [ ] **S.15** Accounts and named, persistent players.
+
+## Epic W — Web app (Flutter, play.sheephead.club)
+
+- [x] **W.1** Offline play against the rules AI, entirely in the browser.
+- [x] **W.2** Online: open a table (with 0–3 AIs) or join by code; seat remembered in
+      the browser; reconnects by itself.
+- [x] **W.3** Same pacing as the terminal (result frames held until Continue), legal
+      cards highlighted, bury by tapping two cards, hints.
+- [ ] **W.4** Deploy to Netlify at play.sheephead.club.
+- [x] **W.5** Polish: card faces (corner indices, centre pip, gold edge on trump),
+      played cards animate in, your own card shown on the table, the hand fits a phone
+      screen, trick history sheet (history button).
+- [ ] **W.6** Further polish: sound, deal/collect animations, real card art.
+
 
 ## Epic A — Acceptance tests (Dave Farley's four layers)
 

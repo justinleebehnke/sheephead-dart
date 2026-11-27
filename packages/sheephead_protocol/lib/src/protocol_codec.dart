@@ -1,6 +1,7 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
 
 import 'protocol_codec.interface.dart';
+import 'table_seat.dto.dart';
 
 /// Thrown internally when input does not have the expected shape; always
 /// caught and turned into a null decode.
@@ -98,6 +99,32 @@ class ProtocolCodec implements IProtocolCodec {
     };
   });
 
+  // --- seats -------------------------------------------------------------
+
+  @override
+  List<Map<String, Object?>> encodeSeats(List<TableSeatDto> seats) => [
+    for (final s in seats)
+      {
+        'seat': s.seat,
+        'kind': s.kind.name,
+        'name': s.name,
+        'isConnected': s.isConnected,
+      },
+  ];
+
+  @override
+  List<TableSeatDto>? decodeSeats(Object? json) => _read(
+    () => [
+      for (final entry in _list(json))
+        TableSeatDto(
+          seat: _int(_map(entry)['seat']),
+          kind: _enum(TableSeatKind.values, _map(entry)['kind']),
+          name: _string(_map(entry)['name']),
+          isConnected: _bool(_map(entry)['isConnected']),
+        ),
+    ],
+  );
+
   // --- views -------------------------------------------------------------
 
   @override
@@ -108,6 +135,9 @@ class ProtocolCodec implements IProtocolCodec {
     'isMyTurnToAct': view.isMyTurnToAct,
     'phase': _encodePhase(view.phase),
     'isDoublesHand': view.isDoublesHand,
+    'isCutCardDoubles': view.isCutCardDoubles,
+    'queuedDoublesHands': view.queuedDoublesHands,
+    'isLeaster': view.isLeaster,
     'isIDealer': view.isIDealer,
     'isIPicker': view.isIPicker,
     'isIGoingAlone': view.isIGoingAlone,
@@ -126,6 +156,9 @@ class ProtocolCodec implements IProtocolCodec {
       isMyTurnToAct: _bool(map['isMyTurnToAct']),
       phase: _decodePhase(map['phase']),
       isDoublesHand: _bool(map['isDoublesHand']),
+      isCutCardDoubles: _bool(map['isCutCardDoubles']),
+      queuedDoublesHands: _int(map['queuedDoublesHands']),
+      isLeaster: _bool(map['isLeaster']),
       isIDealer: _bool(map['isIDealer']),
       isIPicker: _bool(map['isIPicker']),
       isIGoingAlone: _bool(map['isIGoingAlone']),
@@ -148,6 +181,7 @@ class ProtocolCodec implements IProtocolCodec {
     'isPartner': p.isPartner,
     'isPartnerCardBuried': p.isPartnerCardBuried,
     'cardPlayed': p.cardPlayed == null ? null : encodeCard(p.cardPlayed!),
+    'isToAct': p.isToAct,
   };
 
   SeatedPlayer _decodeSeated(Object? json) {
@@ -166,12 +200,16 @@ class ProtocolCodec implements IProtocolCodec {
       isPartner: _bool(map['isPartner']),
       isPartnerCardBuried: _bool(map['isPartnerCardBuried']),
       cardPlayed: cardPlayed == null ? null : _card(cardPlayed),
+      isToAct: _bool(map['isToAct']),
     );
   }
 
   Map<String, Object?> _encodePhase(PhaseViewDto phase) => switch (phase) {
     PickPhaseViewDto() => {'type': 'pick'},
-    AllPassPhaseViewDto() => {'type': 'allPass'},
+    AllPassPhaseViewDto p => {
+      'type': 'allPass',
+      'isRedealDoubles': p.isRedealDoubles,
+    },
     BuryPhaseViewDto p => {
       'type': 'bury',
       'isChopAllowed': p.isChopAllowed,
@@ -202,6 +240,13 @@ class ProtocolCodec implements IProtocolCodec {
       'results': [for (final s in p.results) _encodeScore(s)],
       'pickingSideCardPoints': p.pickingSideCardPoints,
       'isNoTrickPenalty': p.isNoTrickPenalty,
+      'isTiedHand': p.isTiedHand,
+    },
+    LeasterResultPhaseViewDto p => {
+      'type': 'leasterResult',
+      'results': [for (final s in p.results) _encodeScore(s)],
+      'blind': _encodeCards(p.blind),
+      'winnerId': p.winnerId?.value,
     },
     GameResultPhaseViewDto p => {
       'type': 'gameResult',
@@ -214,7 +259,9 @@ class ProtocolCodec implements IProtocolCodec {
     final map = _map(json);
     return switch (map['type']) {
       'pick' => const PickPhaseViewDto(),
-      'allPass' => const AllPassPhaseViewDto(),
+      'allPass' => AllPassPhaseViewDto(
+        isRedealDoubles: _bool(map['isRedealDoubles']),
+      ),
       'bury' => BuryPhaseViewDto(
         isChopAllowed: _bool(map['isChopAllowed']),
         announcedBuryCards: _cards(map['announcedBuryCards']),
@@ -243,6 +290,12 @@ class ProtocolCodec implements IProtocolCodec {
         results: [for (final s in _list(map['results'])) _decodeScore(s)],
         pickingSideCardPoints: _int(map['pickingSideCardPoints']),
         isNoTrickPenalty: _bool(map['isNoTrickPenalty']),
+        isTiedHand: _bool(map['isTiedHand']),
+      ),
+      'leasterResult' => LeasterResultPhaseViewDto(
+        results: [for (final s in _list(map['results'])) _decodeScore(s)],
+        blind: _cards(map['blind']),
+        winnerId: map['winnerId'] == null ? null : _player(map['winnerId']),
       ),
       'gameResult' => GameResultPhaseViewDto(
         standings: [for (final s in _list(map['standings'])) _decodeScore(s)],

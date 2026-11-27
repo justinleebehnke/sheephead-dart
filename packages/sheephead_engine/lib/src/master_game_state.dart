@@ -10,6 +10,7 @@ enum InternalPhase {
   trickPlay,
   trickResult,
   handResult,
+  leasterResult,
   gameResult,
 }
 
@@ -47,11 +48,15 @@ class MasterGameState {
     this.handPoints = const [],
     this.pickingSideCardPoints = 0,
     this.isNoTrickPenalty = false,
+    this.isTiedHand = false,
     this.totals = const [],
     this.handsPlayed = 0,
     this.pendingDoubles = 0,
     this.isDoublesHand = false,
+    this.isCutCardDoubles = false,
     this.isEndedOnPassedOutHand = false,
+    this.isLeaster = false,
+    this.leasterWinnerIndex,
   });
 
   final InternalPhase phase;
@@ -81,6 +86,9 @@ class MasterGameState {
   final int pickingSideCardPoints;
   final bool isNoTrickPenalty;
 
+  /// The hand that just finished ended 60/60.
+  final bool isTiedHand;
+
   /// By seat: the running tally across the session.
   final List<int> totals;
 
@@ -90,5 +98,14 @@ class MasterGameState {
   /// How many upcoming played hands (this one included) pay double.
   final int pendingDoubles;
   final bool isDoublesHand;
+
+  /// This hand's cut card started a round of doubles.
+  final bool isCutCardDoubles;
   final bool isEndedOnPassedOutHand;
+
+  /// Everyone passed and this hand is played as a Leaster.
+  final bool isLeaster;
+
+  /// The Leaster just settled was won by this seat; null for a tie.
+  final int? leasterWinnerIndex;
 }

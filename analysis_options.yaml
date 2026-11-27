@@ -1,0 +1,5 @@
+# The Flutter app has its own analysis (flutter analyze, in CI's web job);
+# plain `dart analyze` at the root cannot resolve Flutter, so it skips it.
+analyzer:
+  exclude:
+    - apps/**

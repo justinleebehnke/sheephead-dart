@@ -1,0 +1,9 @@
+.dart_tool/
+**/.dart_tool/
+build/
+**/build/
+mutation-test-report/
+.git/
+.github/
+.idea/
+.vscode/
