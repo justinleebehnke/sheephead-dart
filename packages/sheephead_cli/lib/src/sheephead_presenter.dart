@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:sheephead_engine/sheephead_engine.dart';
 
+import 'game_client.interface.dart';
 import 'game_phase.interface.dart';
 import 'game_phase_factory.interface.dart';
 import 'parse_result.dart';
@@ -14,20 +15,14 @@ import 'terminal_presenter.interface.dart';
 /// hand, a passed-out deal), holds that on screen, and buffers everything
 /// behind it until the player presses Enter.
 class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
-  SheepheadPresenter(
-    this._session,
-    this._playerId,
-    this._frame,
-    this._phases,
-    this._advisor,
-  ) : _shown = _session.viewFor(_playerId) {
+  SheepheadPresenter(this._game, this._frame, this._phases, this._advisor)
+    : _shown = _game.view {
     _phase = _phases.create(_shown);
-    _session.addObserver(this);
+    _game.addObserver(this);
     _emit();
   }
 
-  final IGameSession _session;
-  final PlayerId _playerId;
+  final IGameClient _game;
   final IScreenFrame _frame;
   final IGamePhaseFactory _phases;
   final IAdvisor _advisor;
@@ -42,7 +37,7 @@ class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
 
   @override
   void onChanged() {
-    final view = _session.viewFor(_playerId);
+    final view = _game.view;
     if (_isResultFrame(_shown)) {
       _buffered.add(view);
     } else {
@@ -52,7 +47,7 @@ class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
 
   @override
   void dispose() {
-    _session.removeObserver(this);
+    _game.removeObserver(this);
     _controller.close();
   }
 
@@ -71,10 +66,10 @@ class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
         _advance();
       case Submit(:final command):
         // An accepted command needs no handling here: the snapshots it
-        // causes arrive through onChanged before submit returns.
-        if (_session.submit(command) case Rejected(:final reason)) {
-          _emit(message: reason);
-        }
+        // causes arrive through onChanged.
+        _game.submit(command).then((result) {
+          if (result case Rejected(:final reason)) _emit(message: reason);
+        });
     }
   }
 
@@ -118,6 +113,7 @@ class SheepheadPresenter implements ITerminalPresenter, IGameObserver {
   }
 
   void _emit({String? message}) {
+    if (_controller.isClosed) return;
     _controller.add(
       _frame.render(content: _phase.buildContent(_shown), error: message),
     );

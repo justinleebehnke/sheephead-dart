@@ -4,18 +4,20 @@ import 'cli_factory.dart';
 import 'cli_options.dto.dart';
 import 'terminal.dart';
 
-/// The composition root: builds a table, connects it to [input] and
-/// [output], and starts play. It holds no logic of its own — everything it
-/// does is wiring, proven by the end-to-end tests.
-void runSheephead(
+/// The composition root: builds a table — in this process, or on a server —
+/// connects it to [input] and [output], and starts play. It holds no logic of
+/// its own; the end-to-end tests prove the wiring.
+Future<void> runSheephead(
   CliOptionsDto options, {
   required Stream<String> input,
   required void Function(String) output,
-}) {
-  final table = const CliFactory(
-    EngineFactory(),
-    AiFactory(),
-  ).createTable(options);
+}) async {
+  const factory = CliFactory(EngineFactory(), AiFactory());
+  if (options.server != null) {
+    Terminal(await factory.createRemote(options), output: output, input: input);
+    return;
+  }
+  final table = factory.createTable(options);
   Terminal(table.presenter, output: output, input: input);
   // The presenter is listening now. Prompt the opponents so any of them due
   // to act on the opening deal does so; the game then runs on its own until

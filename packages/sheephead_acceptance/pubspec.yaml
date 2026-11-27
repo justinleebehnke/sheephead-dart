@@ -1,0 +1,23 @@
+name: sheephead_acceptance
+description: >-
+  End-to-end acceptance specs. They drive the real Sheephead server over HTTP
+  and WebSockets, with the test suite playing every seat.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+resolution: workspace
+
+dependencies:
+  http: ^1.2.0
+  sheephead_cli: any
+  sheephead_engine: any
+  sheephead_protocol: any
+  sheephead_server: any
+  web_socket_channel: ^3.0.0
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.24.0

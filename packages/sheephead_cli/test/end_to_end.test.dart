@@ -9,7 +9,7 @@ import 'package:test/test.dart';
 Future<String> play(CliOptionsDto options, List<String> lines) async {
   final output = StringBuffer();
   final input = StreamController<String>();
-  runSheephead(options, input: input.stream, output: output.write);
+  await runSheephead(options, input: input.stream, output: output.write);
   for (final line in lines) {
     await Future<void>.delayed(Duration.zero);
     input.add(line);

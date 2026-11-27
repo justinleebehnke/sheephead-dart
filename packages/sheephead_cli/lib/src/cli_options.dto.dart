@@ -8,6 +8,10 @@ class CliOptionsDto {
     this.opponents = AiKind.rules,
     this.isPlain = false,
     this.statedDeal,
+    this.server,
+    this.joinCode,
+    this.name = 'Player',
+    this.aiSeats = 0,
   });
 
   /// Seeds the shuffles and any random opponents: the same seed and the
@@ -22,4 +26,17 @@ class CliOptionsDto {
   /// The whole deck in dealing order for the first hand only: each seat's
   /// cards in turn (you first), then the blind. Null to shuffle.
   final List<Card>? statedDeal;
+
+  /// Play at a table on this server instead of in this process.
+  final Uri? server;
+
+  /// Join this table on [server]; without it, open a new one.
+  final String? joinCode;
+
+  /// The name other players see.
+  final String name;
+
+  /// When opening a table on [server]: how many seats an AI takes (the
+  /// last seats), the rest left for friends.
+  final int aiSeats;
 }

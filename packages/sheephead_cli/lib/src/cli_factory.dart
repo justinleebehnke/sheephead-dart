@@ -1,4 +1,5 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 import 'ansi_screen_frame.dart';
 import 'bury_selection.dart';
@@ -6,9 +7,12 @@ import 'cli_factory.interface.dart';
 import 'cli_options.dto.dart';
 import 'cli_table.dart';
 import 'game_phase_factory.dart';
+import 'http_server_lobby.dart';
+import 'local_game_client.dart';
 import 'plain_screen_frame.dart';
+import 'screen_frame.interface.dart';
 import 'sheephead_presenter.dart';
-import 'stated_deal_shuffler.dart';
+import 'terminal_presenter.interface.dart';
 
 /// Builds the CLI's object graph: one human in seat 0 against three AIs.
 class CliFactory implements ICliFactory {
@@ -40,13 +44,39 @@ class CliFactory implements ICliFactory {
 
     return CliTable(
       presenter: SheepheadPresenter(
-        session,
-        human,
-        options.isPlain ? PlainScreenFrame() : AnsiScreenFrame(),
+        LocalGameClient(session, human),
+        _frame(options),
         GamePhaseFactory(BurySelection()),
         _ais.createAdvisor(config),
       ),
       opponents: opponents,
     );
   }
+
+  @override
+  Future<ITerminalPresenter> createRemote(CliOptionsDto options) async {
+    final lobby = HttpServerLobby(
+      options.server!,
+      const ProtocolCodec(),
+      aiKind: options.opponents.name,
+    );
+    final code =
+        options.joinCode ??
+        await lobby.openTable(
+          rounds: options.rounds,
+          aiSeats: [for (var i = 0; i < options.aiSeats; i++) 3 - i],
+        );
+    final ticket = await lobby.join(code, options.name);
+    final client = await lobby.connect(code, ticket.token);
+    return SheepheadPresenter(
+      client,
+      _frame(options, note: 'Table $code'),
+      GamePhaseFactory(BurySelection()),
+      _ais.createAdvisor(GameConfig.spitzer4(roundsPerGame: options.rounds)),
+    );
+  }
+
+  IScreenFrame _frame(CliOptionsDto options, {String? note}) => options.isPlain
+      ? PlainScreenFrame(note: note)
+      : AnsiScreenFrame(note: note);
 }

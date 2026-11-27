@@ -7,9 +7,13 @@ const plainScreenSeparator = '=====';
 /// Prints each screen below the last, with no escape codes: stable text for
 /// logs, pipes and test drivers.
 class PlainScreenFrame implements IScreenFrame {
+  PlainScreenFrame({String? note}) : _note = note == null ? '' : '$note\n';
+
+  final String _note;
+
   @override
   String render({required String content, String? error}) {
     final message = error == null ? '' : '\n\n! $error';
-    return '$content$message\n$plainScreenSeparator\n';
+    return '$content$message\n$_note$plainScreenSeparator\n';
   }
 }

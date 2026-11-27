@@ -1,0 +1,29 @@
+import 'package:sheephead_acceptance/sheephead_acceptance.dart';
+import 'package:sheephead_server/sheephead_server.dart';
+import 'package:test/test.dart';
+
+/// Starts a real server for each test — in this process, but listening on a
+/// real port (chosen by the OS) — and hands the spec a [Game] that reaches it
+/// over HTTP and WebSockets only.
+Game Function() useServer({bool testMode = true}) {
+  late IRunningServer server;
+  late Game game;
+  setUp(() async {
+    server = await startServer(port: 0, testMode: testMode);
+    game = Game(server.baseUri);
+  });
+  tearDown(() async {
+    game.close();
+    await server.close();
+  });
+  return () => game;
+}
+
+/// Alice (seat 0) deals. Bob, first to pick, holds the top trump; Carol
+/// holds the J♦; the blind is 9♦ 8♦.
+const stackedDeal =
+    '9C KC 9S KS 9H KH '
+    'QC 7D QS QH AC AS '
+    'JD QD JC 10C 10S 10H '
+    'JS JH AD 10D KD AH '
+    '9D 8D';

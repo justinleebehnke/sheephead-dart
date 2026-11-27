@@ -1,0 +1,16 @@
+name: sheephead_protocol
+description: The JSON wire format between Sheephead clients and the server.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+resolution: workspace
+
+dependencies:
+  sheephead_engine: any
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.24.0

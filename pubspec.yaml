@@ -5,3 +5,6 @@ environment:
 workspace:
   - packages/sheephead_engine
   - packages/sheephead_cli
+  - packages/sheephead_protocol
+  - packages/sheephead_server
+  - packages/sheephead_acceptance

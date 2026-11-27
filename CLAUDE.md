@@ -25,8 +25,11 @@ and run on-device.
 
 ```
 packages/
-  sheephead_engine/   # pure Dart: cards, deal, rules, scoring, AI. No UI/IO/network.
-  sheephead_cli/      # terminal harness (play + manual testing)
+  sheephead_engine/      # pure Dart: cards, deal, rules, scoring, AI. No UI/IO/network.
+  sheephead_protocol/    # pure Dart: the JSON wire format for commands, results, views
+  sheephead_server/      # HTTP + WebSocket server hosting tables (shelf)
+  sheephead_cli/         # terminal harness: local play, or a client of the server
+  sheephead_acceptance/  # end-to-end specs driving the real server over HTTP/WS
 tool/                 # scripts: test_all.sh, mutation.sh, hooks/, install-hooks.sh
 .github/workflows/    # CI
 ```
@@ -96,7 +99,8 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
 ## Architecture invariants (do not violate)
 
 - **The engine depends on nothing.** Dependency direction is strictly
-  `cli → engine` (and later `app → engine`, `server → engine`). The engine must
+  `cli → protocol → engine`, `server → protocol → engine` (and later
+  `app → protocol → engine`). The server never depends on the CLI. The engine must
   never import Flutter, dart:io, networking, or any sibling package. If you feel
   the urge to import UI/IO into the engine, the design is wrong — stop and ask.
 - **Config is the domain model.** Everything that varies between Sheephead

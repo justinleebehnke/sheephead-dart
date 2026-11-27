@@ -323,6 +323,42 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 
 ---
 
+## Epic S — Online play (engine behind an HTTP + WebSocket API)
+
+> Milestone: friends play together from their own machines; empty seats can be
+> filled by an AI. The outer loop is a suite of **end-to-end acceptance specs that
+> drive the real server over real HTTP and WebSocket connections**. In those specs the
+> test suite itself plays every seat — four connections, each a player it fully
+> controls — so every hand is scripted (stated deal + stated actions) and nothing
+> depends on AI judgement. AI seats appear only in specs about AI seat-filling.
+> Most specs start the server in-process on port 0; a few smoke specs launch the
+> real `bin/server.dart` as a separate process. Deal/seed hooks are accepted only
+> when the server runs in test mode. No sleeps: the driver waits for a matching
+> view, with a timeout that reports the last view seen.
+
+- [x] **S.1** `packages/sheephead_acceptance` (specs / DSL / server driver), wired into
+      `tool/test_all.sh` and CI. *Done when:* the walking-skeleton spec runs and fails
+      for want of a server.
+- [x] **S.2** Wire format (`packages/sheephead_protocol`): lossless JSON for commands,
+      results and player views. *Done when:* every boundary type round-trips in tests,
+      and malformed input decodes to an error, never a crash.
+- [x] **S.3** Walking skeleton: create a table over HTTP, four players join, connect by
+      WebSocket and play one full hand to its result. *Done when:* the spec passes.
+- [x] **S.4** Hidden information on the wire: no message sent to a player carries
+      another player's concealed cards, the blind or the bury.
+- [x] **S.5** Rejections go back to the player who sent the command, and only them.
+- [x] **S.6** Every player receives every snapshot, in order, including result frames.
+- [x] **S.7** AI seat-filling: a table can be created with AI seats, which act on their
+      own and never pause.
+- [x] **S.8** Robustness: unknown table code, full table, bad token, malformed JSON
+      all get clean errors; tables are isolated from each other.
+- [x] **S.9** Process smoke spec: the real `bin/server.dart` starts, binds a port and
+      plays a hand. Test hooks are refused when not in test mode.
+- [x] **S.10** CLI remote client: the presenter talks to an `IGameClient` (async
+      `submit`), with a local and a remote (WebSocket) implementation; flags `--server`,
+      `--join`, `--name`, `--ai`. *Done when:* two terminals play a game.
+- [ ] **S.11** Deploy the server where friends can reach it.
+
 ## Epic A — Acceptance tests (Dave Farley's four layers)
 
 > One spec suite in domain language → one DSL → a protocol driver per channel

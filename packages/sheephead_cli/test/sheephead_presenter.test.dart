@@ -36,13 +36,7 @@ void main() {
   });
 
   Future<SheepheadPresenter> start() async {
-    final presenter = SheepheadPresenter(
-      session,
-      const PlayerId(0),
-      frame,
-      phases,
-      advisor,
-    );
+    final presenter = SheepheadPresenter(session, frame, phases, advisor);
     presenter.display.listen(screens.add);
     await Future<void>.delayed(Duration.zero);
     return presenter;
@@ -155,13 +149,7 @@ void main() {
     });
 
     test('quit stops observing and closes the display', () async {
-      final presenter = SheepheadPresenter(
-        session,
-        const PlayerId(0),
-        frame,
-        phases,
-        advisor,
-      );
+      final presenter = SheepheadPresenter(session, frame, phases, advisor);
       final closed = Completer<void>();
       presenter.display.listen((_) {}, onDone: closed.complete);
       phases.result = const Quit();
@@ -170,6 +158,18 @@ void main() {
       await closed.future;
       expect(session.observers, isNot(contains(presenter)));
     });
+  });
+
+  test('a rejection arriving after the player quit is ignored', () async {
+    final presenter = await start();
+    phases.result = const Submit(PassCommandDto(PlayerId(0)));
+    session.result = const Rejected('too late');
+
+    presenter.submitLine('n');
+    presenter.dispose();
+    await settle();
+
+    expect(screens, ['Pick']);
   });
 
   group('hints', () {
@@ -196,7 +196,8 @@ void main() {
   });
 }
 
-class _FakeSession implements IGameSession {
+class _FakeSession implements IGameClient {
+  @override
   PlayerViewDto view = _view(_pick);
   CommandResultDto result = const Accepted();
   final submitted = <CommandDto>[];
@@ -209,10 +210,7 @@ class _FakeSession implements IGameSession {
   void removeObserver(IGameObserver observer) => observers.remove(observer);
 
   @override
-  PlayerViewDto viewFor(PlayerId id) => view;
-
-  @override
-  CommandResultDto submit(CommandDto command) {
+  Future<CommandResultDto> submit(CommandDto command) async {
     submitted.add(command);
     return result;
   }

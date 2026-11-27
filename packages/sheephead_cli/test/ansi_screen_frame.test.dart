@@ -21,7 +21,21 @@ void main() {
     );
   });
 
+  test('a note goes into the footer', () {
+    expect(
+      AnsiScreenFrame(note: 'Table ABCD').render(content: 'Hi'),
+      endsWith('Table ABCD · (type ? for a hint)\n'),
+    );
+  });
+
   group('PlainScreenFrame', () {
+    test('puts a note above the separator', () {
+      expect(
+        PlainScreenFrame(note: 'Table ABCD').render(content: 'Hi'),
+        'Hi\nTable ABCD\n=====\n',
+      );
+    });
+
     final plain = PlainScreenFrame();
 
     test('has no escape codes and ends with the separator', () {

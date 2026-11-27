@@ -1,0 +1,20 @@
+name: sheephead_server
+description: HTTP + WebSocket server that hosts Sheephead tables.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+resolution: workspace
+
+dependencies:
+  sheephead_engine: any
+  sheephead_protocol: any
+  shelf: ^1.4.0
+  shelf_web_socket: ^3.0.0
+  web_socket_channel: ^3.0.0
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.24.0

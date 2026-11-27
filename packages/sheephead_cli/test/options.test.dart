@@ -59,6 +59,42 @@ void main() {
       ]);
     });
 
+    test('reads the online options', () {
+      final options = valid([
+        '--server',
+        'http://example.com:8080',
+        '--join',
+        'abcd',
+        '--name',
+        ' Bob ',
+        '--ai',
+        '2',
+      ]);
+      expect(options.server, Uri.parse('http://example.com:8080'));
+      expect(options.joinCode, 'ABCD');
+      expect(options.name, 'Bob');
+      expect(options.aiSeats, 2);
+    });
+
+    test('online defaults: a new table, no AI, called Player', () {
+      final options = valid(['--server', 'http://localhost:8080']);
+      expect(options.joinCode, isNull);
+      expect(options.aiSeats, 0);
+      expect(options.name, 'Player');
+      expect(valid([]).server, isNull);
+    });
+
+    test('explains bad online options', () {
+      expect(invalid(['--server', 'nonsense']), contains('URL'));
+      expect(invalid(['--join', 'ABCD']), contains('--server'));
+      expect(invalid(['--name', ' ']), contains('empty'));
+      expect(invalid(['--ai', '4']), contains('0, 1, 2 or 3'));
+      expect(
+        invalid(['--server', 'http://h:1', '--deal', 'QC']),
+        contains('--deal'),
+      );
+    });
+
     test('help', () {
       expect(parser.parse(['--help'], defaultSeed: 0), isA<HelpRequested>());
     });

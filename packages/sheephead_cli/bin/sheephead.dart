@@ -4,7 +4,7 @@ import 'dart:math';
 
 import 'package:sheephead_cli/sheephead_cli.dart';
 
-void main(List<String> arguments) {
+Future<void> main(List<String> arguments) async {
   final parsed = const CliOptionsParser(
     CardParser(),
   ).parse(arguments, defaultSeed: Random().nextInt(1 << 31));
@@ -16,7 +16,7 @@ void main(List<String> arguments) {
       exitCode = 64;
     case ValidOptions(:final options):
       try {
-        runSheephead(
+        await runSheephead(
           options,
           input: stdin.transform(utf8.decoder).transform(const LineSplitter()),
           output: stdout.write,
@@ -24,6 +24,9 @@ void main(List<String> arguments) {
       } on ArgumentError catch (error) {
         stderr.writeln('${error.message}\n\n$cliUsage');
         exitCode = 64;
+      } on LobbyException catch (error) {
+        stderr.writeln(error.message);
+        exitCode = 69;
       }
   }
 }

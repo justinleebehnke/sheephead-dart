@@ -1,4 +1,5 @@
-import 'package:sheephead_engine/sheephead_engine.dart';
+import 'card.dart';
+import 'shuffler.interface.dart';
 
 /// A deliberate test hook at the edge: the first "shuffle" returns a stated
 /// order, so a scenario can say exactly who holds what. Every later shuffle

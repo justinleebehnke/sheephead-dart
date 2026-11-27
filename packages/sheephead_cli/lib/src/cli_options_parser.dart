@@ -13,6 +13,13 @@ Usage: sheephead [options]
   --plain            No screen clearing; print each screen below the last
   --deal "<cards>"   Stack the first deal: all cards in dealing order, e.g.
                      "QC 7D ..." — your six, then each opponent's, then the blind
+
+  Online (against a server started with `dart run sheephead_server:server`):
+  --server <url>     Play on this server, e.g. http://localhost:8080
+  --join <code>      Join a friend's table; without it you open a new one
+  --name <name>      The name others see (default Player)
+  --ai <n>           Opening a table: seats for AI opponents, 0-3 (default 0)
+
   --help             Show this help''';
 
 class CliOptionsParser implements ICliOptionsParser {
@@ -27,6 +34,10 @@ class CliOptionsParser implements ICliOptionsParser {
     var opponents = AiKind.rules;
     var isPlain = false;
     List<Card>? statedDeal;
+    Uri? server;
+    String? joinCode;
+    var name = 'Player';
+    var aiSeats = 0;
 
     for (var i = 0; i < arguments.length; i++) {
       final flag = arguments[i];
@@ -40,6 +51,10 @@ class CliOptionsParser implements ICliOptionsParser {
         '--rounds',
         '--opponents',
         '--deal',
+        '--server',
+        '--join',
+        '--name',
+        '--ai',
       ].contains(flag)) {
         return InvalidOptions('Unknown option "$flag".');
       }
@@ -80,9 +95,38 @@ class CliOptionsParser implements ICliOptionsParser {
             cards.add(card);
           }
           statedDeal = cards;
+        case '--server':
+          final uri = Uri.tryParse(value);
+          if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+            return InvalidOptions(
+              '--server must be a URL like http://host:8080.',
+            );
+          }
+          server = uri;
+        case '--join':
+          joinCode = value.toUpperCase();
+        case '--name':
+          if (value.trim().isEmpty) {
+            return InvalidOptions('--name cannot be empty.');
+          }
+          name = value.trim();
+        case '--ai':
+          final parsed = int.tryParse(value);
+          if (parsed == null || parsed < 0 || parsed > 3) {
+            return InvalidOptions('--ai must be 0, 1, 2 or 3.');
+          }
+          aiSeats = parsed;
       }
     }
 
+    if (joinCode != null && server == null) {
+      return const InvalidOptions('--join needs --server.');
+    }
+    if (server != null && statedDeal != null) {
+      return const InvalidOptions(
+        '--deal only works for a game in this process.',
+      );
+    }
     return ValidOptions(
       CliOptionsDto(
         seed: seed,
@@ -90,6 +134,10 @@ class CliOptionsParser implements ICliOptionsParser {
         opponents: opponents,
         isPlain: isPlain,
         statedDeal: statedDeal,
+        server: server,
+        joinCode: joinCode,
+        name: name,
+        aiSeats: aiSeats,
       ),
     );
   }

@@ -51,6 +51,7 @@ export 'src/random_shuffler.dart';
 export 'src/relative_seat.dart';
 export 'src/seated_player.dart';
 export 'src/shuffler.interface.dart';
+export 'src/stated_deal_shuffler.dart';
 export 'src/taken_trick.dto.dart';
 export 'src/trick_play.dart';
 export 'src/trick_resolver.dart';
