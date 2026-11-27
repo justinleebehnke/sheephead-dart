@@ -110,9 +110,12 @@ class EventReducer implements IEventReducer {
       }
     }
 
+    // A chop blocks the steal. Burying the partner card, announced, does
+    // not: the picker is alone, but the table may still try to steal.
+    final isChop = event.isGoingAlone && !event.isPartnerCardBuried;
     final isStealOffered =
         _config.isStealTheBlindEnabled &&
-        !event.isGoingAlone &&
+        !isChop &&
         event.playerIndex != state.dealerIndex;
 
     return _copy(
@@ -124,6 +127,7 @@ class EventReducer implements IEventReducer {
       hands: hands,
       buriedCards: List.unmodifiable(event.cards),
       isPickerGoingAlone: event.isGoingAlone,
+      isPartnerCardBuried: event.isPartnerCardBuried,
       partnerIndex: partnerIndex,
     );
   }
@@ -233,6 +237,7 @@ class EventReducer implements IEventReducer {
     int? pickerIndex,
     List<Card>? buriedCards,
     bool? isPickerGoingAlone,
+    bool? isPartnerCardBuried,
     int? partnerIndex,
     bool? isPartnerRevealed,
     Set<int>? stealDeclinedIndices,
@@ -257,6 +262,7 @@ class EventReducer implements IEventReducer {
       pickerIndex: pickerIndex ?? state.pickerIndex,
       buriedCards: buriedCards ?? state.buriedCards,
       isPickerGoingAlone: isPickerGoingAlone ?? state.isPickerGoingAlone,
+      isPartnerCardBuried: isPartnerCardBuried ?? state.isPartnerCardBuried,
       partnerIndex: partnerIndex ?? state.partnerIndex,
       isPartnerRevealed: isPartnerRevealed ?? state.isPartnerRevealed,
       stealDeclinedIndices: stealDeclinedIndices ?? state.stealDeclinedIndices,

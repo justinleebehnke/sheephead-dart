@@ -118,10 +118,12 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       sequence of all-pass hands produces the documented escalation, redeal-during-streak is
       honored, and a credit queued during one dealer's deal is correctly spent on a
       later, normally-rotated dealer's hand.
-- [ ] **4.4** *(open question)* Doubles' queued multiplier credit may not be fully spent when
-      the session reaches its final hand. Resolution policy undecided — candidates: forfeit
-      the unspent credit, or carry it forward to a subsequent session via the (parked)
-      `Session` concept. See `Notes / parking lot`.
+- [ ] **4.4** What happens when the **last** hand of a game is passed out, and
+      to doubles still queued when the game ends, must be a configurable game
+      setting (decided by the maintainer), tied to the all-pass resolution of 4.2:
+      some tables play a Leaster when everyone passes. Current behaviour, until it
+      is configurable: the game ends on a passed-out last hand and unspent doubles
+      are dropped.
 
 ## Epic 5 — Bury
 
@@ -153,16 +155,18 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       also removes any possible partner, since the card leaves every active hand). *Done
       when:* burying J♦ without the announcement flag is rejected; with it, the bury
       succeeds and is recorded as partner-less.
-- [ ] **6.5** *(open question)* Does an announced J♦ bury block the steal-the-blind offer
-      the same way an explicit chop does (Epic 7)? Not yet decided — flag for the maintainer.
+- [x] **6.5** An announced J♦ bury does **not** block the steal (decided by the
+      maintainer). The announcement is part of the bury itself, so the table knows
+      before anyone is offered a choice; the steal is then offered as usual to the
+      players after the picker. Only an explicit chop blocks it. The table shows
+      the picker as `picked (buried J♦)`, distinct from `picked (chop)`.
 
 ## Epic 7 — Steal the blind
 
 > Offered only to players who never got a chance to pick — i.e., whoever comes after the
 > picker in the pick/pass turn order (left of dealer → ... → dealer last); if the dealer
 > picked, no one is offered a steal at all. Never offered if the picker declared chop
-> (Epic 6.2) — see Epic 6.5 for the still-open question of whether an announced J♦ bury
-> also blocks it. Offered only after the bury concludes, in turn order starting left of the
+> (Epic 6.2); still offered after an announced J♦ bury (Epic 6.5). Offered only after the bury concludes, in turn order starting left of the
 > picker and ending at the dealer; default is decline (no prompt friction — skip via a
 > single keypress); the first player to accept gets it and no one else is asked. A picker
 > who secretly holds J♦ (and so cannot legally chop, per 6.3) has no way to block the offer

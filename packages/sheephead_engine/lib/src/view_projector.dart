@@ -59,6 +59,8 @@ class ViewProjector implements IViewProjector {
       isDealer: seat == state.dealerIndex,
       isPicker: seat == state.pickerIndex,
       isGoingAlone: seat == state.pickerIndex && state.isPickerGoingAlone,
+      isPartnerCardBuried:
+          seat == state.pickerIndex && state.isPartnerCardBuried,
       isDeclinedSteal: state.stealDeclinedIndices.contains(seat),
       isStealer: seat == state.stealerIndex,
       isRobbed: isStolen && seat == state.pickerIndex,

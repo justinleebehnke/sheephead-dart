@@ -140,6 +140,24 @@ void main() {
       expect(content, contains('Player 2 stole the blind'));
     });
 
+    test('labels a picker who buried the J♦', () {
+      final content = phase.buildContent(
+        viewWithAcross(
+          const SeatedPlayer(
+            id: PlayerId(2),
+            seat: RelativeSeat.across,
+            isPassed: false,
+            isDealer: false,
+            isPicker: true,
+            isGoingAlone: true,
+            isPartnerCardBuried: true,
+          ),
+        ),
+      );
+
+      expect(content, contains('Player 2 picked (buried J♦)'));
+    });
+
     test('labels the robbed picker as blind stolen', () {
       final content = phase.buildContent(
         viewWithAcross(

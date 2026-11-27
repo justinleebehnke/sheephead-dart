@@ -9,7 +9,9 @@ mixin PickPhaseLabel {
     } else if (p.isRobbed) {
       buf.write(' picked (blind stolen)');
     } else if (p.isPicker) {
-      if (p.isGoingAlone) {
+      if (p.isPartnerCardBuried) {
+        buf.write(' picked (buried J♦)');
+      } else if (p.isGoingAlone) {
         buf.write(' picked (chop)');
       } else {
         buf.write(' picked');

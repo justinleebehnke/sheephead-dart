@@ -147,6 +147,7 @@ void main() {
     test('a chop is announced to the table', () {
       table.bury(1, cards('AC AS'), chop: true);
       expect(table.seen(1, by: 0).isGoingAlone, isTrue);
+      expect(table.seen(1, by: 0).isPartnerCardBuried, isFalse);
       expect(table.view(1).isIGoingAlone, isTrue);
     });
 
@@ -192,7 +193,24 @@ void main() {
     test('goes alone, announced, by burying it', () {
       table.bury(1, cards('JD 8D'), chop: true);
       expect(table.seen(1, by: 0).isGoingAlone, isTrue);
-      expect(table.phase, isA<TrickPlayPhaseViewDto>());
+    });
+
+    test('the table is told the J♦ was buried, not that it was a chop', () {
+      table.bury(1, cards('JD 8D'), chop: true);
+      expect(table.seen(1, by: 0).isPartnerCardBuried, isTrue);
+    });
+
+    test('burying it announced still offers the steal, unlike a chop', () {
+      table.bury(1, cards('JD 8D'), chop: true);
+      expect(table.phase, isA<StealPhaseViewDto>());
+      expect(table.acting, 2);
+    });
+
+    test('a stealer then plays alone against the picker too', () {
+      table.bury(1, cards('JD 8D'), chop: true);
+      expect(table.steal(2), isA<Accepted>());
+      expect(table.seen(2, by: 0).isStealer, isTrue);
+      expect(table.seen(1, by: 0).isRobbed, isTrue);
     });
   });
 

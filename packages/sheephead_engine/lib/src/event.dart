@@ -33,10 +33,12 @@ final class CardsBuriedEvent extends Event {
     required this.playerIndex,
     required this.cards,
     required this.isGoingAlone,
+    required this.isPartnerCardBuried,
   });
   final int playerIndex;
   final List<Card> cards;
   final bool isGoingAlone;
+  final bool isPartnerCardBuried;
 }
 
 final class StealDeclinedEvent extends Event {

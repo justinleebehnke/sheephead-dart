@@ -84,6 +84,7 @@ class CommandInterpreter implements ICommandInterpreter {
         playerIndex: seat,
         cards: command.cards,
         isGoingAlone: command.chop,
+        isPartnerCardBuried: isBuryingPartnerCard,
       ),
     );
   }

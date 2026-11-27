@@ -14,6 +14,7 @@ class SeatedPlayer {
     this.isStealer = false,
     this.isRobbed = false,
     this.isPartner = false,
+    this.isPartnerCardBuried = false,
     this.cardPlayed,
   });
 
@@ -27,6 +28,9 @@ class SeatedPlayer {
   final bool isStealer;
   final bool isRobbed;
   final bool isPartner;
+
+  /// This picker went alone by burying the partner card, announced.
+  final bool isPartnerCardBuried;
   final Card? cardPlayed;
 
   @override
@@ -42,6 +46,7 @@ class SeatedPlayer {
       other.isStealer == isStealer &&
       other.isRobbed == isRobbed &&
       other.isPartner == isPartner &&
+      other.isPartnerCardBuried == isPartnerCardBuried &&
       other.cardPlayed == cardPlayed;
 
   @override
@@ -56,6 +61,7 @@ class SeatedPlayer {
     isStealer,
     isRobbed,
     isPartner,
+    isPartnerCardBuried,
     cardPlayed,
   );
 }

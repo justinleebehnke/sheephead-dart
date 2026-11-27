@@ -37,6 +37,7 @@ class MasterGameState {
     this.pickerIndex,
     this.buriedCards = const [],
     this.isPickerGoingAlone = false,
+    this.isPartnerCardBuried = false,
     this.partnerIndex,
     this.isPartnerRevealed = false,
     this.stealDeclinedIndices = const {},
@@ -67,6 +68,7 @@ class MasterGameState {
   final int? pickerIndex;
   final List<Card> buriedCards;
   final bool isPickerGoingAlone;
+  final bool isPartnerCardBuried;
   final int? partnerIndex;
   final bool isPartnerRevealed;
   final Set<int> stealDeclinedIndices;
