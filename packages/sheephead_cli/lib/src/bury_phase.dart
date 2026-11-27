@@ -13,11 +13,14 @@ class BuryPhase with TableLayout, PickPhaseLabel implements IGamePhase {
   final PlayerId _playerId;
   List<Card> _hand = [];
   bool _chopAllowed = false;
+  List<Card> _announced = const [];
 
   @override
   String buildContent(PlayerViewDto view) {
     _hand = view.hand;
-    _chopAllowed = (view.phase as BuryPhaseViewDto).isChopAllowed;
+    final phase = view.phase as BuryPhaseViewDto;
+    _chopAllowed = phase.isChopAllowed;
+    _announced = phase.announcedBuryCards;
 
     final buffer = StringBuffer();
 
@@ -53,7 +56,9 @@ class BuryPhase with TableLayout, PickPhaseLabel implements IGamePhase {
 
     final cards = [_hand[a - 1], _hand[b - 1]];
 
-    if (_chopAllowed) {
+    // Going alone needs its own question: either the picker may chop, or a
+    // chosen card can only be buried with the announcement.
+    if (_chopAllowed || cards.any(_announced.contains)) {
       _selection.cards = cards;
       return const Advance();
     }

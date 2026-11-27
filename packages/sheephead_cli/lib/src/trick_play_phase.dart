@@ -30,6 +30,12 @@ class TrickPlayPhase with TableLayout, TrickPhaseLabel implements IGamePhase {
       buffer.writeln();
     }
 
+    final status = selfStatus(view);
+    if (status.isNotEmpty) {
+      buffer.writeln(center(status));
+      buffer.writeln();
+    }
+
     buffer.write(center('Play a card (1-${view.hand.length}):'));
 
     return buffer.toString();

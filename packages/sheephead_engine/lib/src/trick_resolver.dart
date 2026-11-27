@@ -1,51 +1,37 @@
 import 'card.dart';
-import 'trump_evaluator.dart';
+import 'trick_play.dart';
+import 'trick_resolver.interface.dart';
+import 'trump_evaluator.interface.dart';
 
-class TrickPlay {
-  const TrickPlay({required this.playerIndex, required this.card});
-  final int playerIndex;
-  final Card card;
-}
+class TrickResolver implements ITrickResolver {
+  const TrickResolver(this._trump);
 
-class TrickResolver {
-  static int winner(List<TrickPlay> trick) {
-    assert(trick.isNotEmpty);
-    final leadCard = trick.first.card;
-    final trumpLed = TrumpEvaluator.isTrump(leadCard);
-    final failLeadSuit = trumpLed ? null : leadCard.suit;
+  final ITrumpEvaluator _trump;
 
-    var bestIdx = 0;
-    for (var i = 1; i < trick.length; i++) {
-      if (_beats(trick[i].card, trick[bestIdx].card, trumpLed, failLeadSuit)) {
-        bestIdx = i;
-      }
+  @override
+  int winner(List<TrickPlay> trick) {
+    final lead = trick.first.card;
+    var best = trick.first;
+    for (final play in trick.skip(1)) {
+      if (beats(play.card, best.card, lead)) best = play;
     }
-    return trick[bestIdx].playerIndex;
+    return best.playerIndex;
   }
 
-  static bool _beats(
-    Card challenger,
-    Card defender,
-    bool trumpLed,
-    Suit? failLeadSuit,
-  ) {
-    final cTrump = TrumpEvaluator.isTrump(challenger);
-    final dTrump = TrumpEvaluator.isTrump(defender);
+  @override
+  bool beats(Card challenger, Card defender, Card lead) {
+    final challengerRank = _trump.trumpRank(challenger);
+    final defenderRank = _trump.trumpRank(defender);
 
-    if (cTrump && dTrump) {
-      return TrumpEvaluator.trumpRank(challenger)! >
-          TrumpEvaluator.trumpRank(defender)!;
+    if (challengerRank != null && defenderRank != null) {
+      return challengerRank > defenderRank;
     }
-    if (cTrump) return true;
-    if (dTrump) return false;
+    if (challengerRank != null) return true;
+    if (defenderRank != null) return false;
 
-    if (trumpLed) return false;
-
-    if (challenger.suit == failLeadSuit && defender.suit != failLeadSuit) {
-      return true;
-    }
-    if (challenger.suit != failLeadSuit) return false;
-    return TrumpEvaluator.failRank(challenger) >
-        TrumpEvaluator.failRank(defender);
+    if (_trump.isTrump(lead)) return false;
+    if (challenger.suit != lead.suit) return false;
+    if (defender.suit != lead.suit) return true;
+    return _trump.failRank(challenger) > _trump.failRank(defender);
   }
 }

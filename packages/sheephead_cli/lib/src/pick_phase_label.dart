@@ -7,7 +7,7 @@ mixin PickPhaseLabel {
     if (p.isStealer) {
       buf.write(' stole the blind');
     } else if (p.isRobbed) {
-      buf.write(' picked (ally)');
+      buf.write(' picked (blind stolen)');
     } else if (p.isPicker) {
       if (p.isGoingAlone) {
         buf.write(' picked (chop)');

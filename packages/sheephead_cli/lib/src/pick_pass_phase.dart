@@ -22,6 +22,12 @@ class PickPassPhase with TableLayout, PickPhaseLabel implements IGamePhase {
       buffer.writeln();
     }
 
+    final status = selfStatus(view);
+    if (status.isNotEmpty) {
+      buffer.writeln(center(status));
+      buffer.writeln();
+    }
+
     buffer.write(center('Would you like to pick? [y/N]'));
 
     return buffer.toString();

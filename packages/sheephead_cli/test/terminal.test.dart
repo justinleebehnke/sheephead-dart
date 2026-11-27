@@ -24,7 +24,7 @@ class FakePresenter implements ITerminalPresenter {
 
 void main() {
   test(
-    'clears and reprints the output whenever the presenter publishes new content',
+    'writes the output whenever the presenter publishes new content',
     () async {
       final presenter = FakePresenter();
       final outputs = <String>[];
@@ -34,10 +34,7 @@ void main() {
       presenter.emitContent('Your hand:\n1. Seven of Diamonds');
       await Future<void>.delayed(Duration.zero);
 
-      expect(outputs, [
-        '\x1B[2J\x1B[H'
-            'Your hand:\n1. Seven of Diamonds',
-      ]);
+      expect(outputs, ['Your hand:\n1. Seven of Diamonds']);
     },
   );
 

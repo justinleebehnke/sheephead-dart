@@ -22,18 +22,15 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 
 - [x] **1.1** `Suit` and `Rank` enums; `Card` immutable value object with value equality.
       *Done when:* `Card(clubs, queen) == Card(clubs, queen)` and they hash equal.
-- [ ] **1.2** `DeckComposition` in `GameConfig`: build a full 32-card deck OR the Spitzer
+- [x] **1.2** `DeckComposition` in `GameConfig`: build a full 32-card deck OR the Spitzer
       26-card deck (remove 7♣ 7♠ 7♥ 8♣ 8♠ 8♥; keep 7♦ 8♦ as diamonds/trump). *Done when:*
       Spitzer deck has exactly 26 cards and contains 7♦ + 8♦ but not 7♣/8♣ etc.
-      *Partial:* Spitzer 26-card deck done; full 32-card deck not yet.
-- [ ] **1.3** `TrumpOrder` strategy: a comparator over trump cards. Provide `standard`
+- [x] **1.3** `TrumpOrder` strategy: a comparator over trump cards. Provide `standard`
       and `spitzer` (7♦ ranked second, immediately behind Q♣). *Done when:* in spitzer
       order, 7♦ beats every trump except Q♣.
-      *Partial:* Spitzer order done; `standard` order and a swappable strategy not yet.
-- [ ] **1.4** `isTrump(card, config)` and full power-ranking of any two cards for trick
+- [x] **1.4** `isTrump(card, config)` and full power-ranking of any two cards for trick
       resolution. *Done when:* a parameterized table of (cardA, cardB, leadSuit) → winner
       passes for both variants.
-      *Partial:* Spitzer only; `isTrump` does not yet take the config.
 
 ## Epic 2 — Deal (and the engine's command/event contract)
 
@@ -83,9 +80,8 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       table cards visible, blind hidden unless rules say otherwise. *Done when:* a player's
       view never contains another player's concealed cards (assert at the type/serialization
       boundary, not just in UI).
-- [ ] **3.3** Pure `deriveView(master, playerId)` function. *Done when:* a mutation that
+- [x] **3.3** Pure `deriveView(master, playerId)` function. *Done when:* a mutation that
       leaks a hidden card is caught by a test.
-      *Partial:* Views are derived from master state; no test yet proves a leak would be caught.
 
 ## Epic 4 — Picking phase + all-pass resolution
 
@@ -114,7 +110,7 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       at least misdeal-counts, redeal-doesn't-count, Leaster (with a configurable tie-break),
       dealer-must-pick, and Doubles. *Done when:* each of the five behaves per the note above
       and is swappable via `GameConfig` alone.
-- [ ] **4.3** Escalating doubles tracker: pass again → next *two* hands doubled, and so on.
+- [x] **4.3** Escalating doubles tracker: pass again → next *two* hands doubled, and so on.
       Same dealer redeals *while the misdeal streak continues*; the moment any hand has a
       picker, dealer rotation resumes normally and the queued multiplier credit travels by
       **hand-count, not dealer identity** (confirmed design intent — a dealer is never locked
@@ -173,22 +169,22 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 > — stealing proceeds normally in that case; this is an accepted asymmetry in the house
 > rules, not a bug. Stealing = going alone; the stealer does not see the blind.
 
-- [ ] **7.1** `StealDeclaration` window: opens once the bury concludes (and only if the
+- [x] **7.1** `StealDeclaration` window: opens once the bury concludes (and only if the
       picker didn't chop), offered in turn order to eligible players only (those after the
       picker, up to and including the dealer), first acceptance wins and ends the offering;
       default is decline. *Done when:* a sequence of declines followed by one acceptance
       grants the steal to exactly that player and stops offering the rest; a chopped hand
       never opens the window at all.
-- [ ] **7.2** Eligibility rule: only players who never got a chance to pick (those whose
+- [x] **7.2** Eligibility rule: only players who never got a chance to pick (those whose
       pick/pass turn would have come after the picker) are offered a steal — players who
       already passed are not re-offered. *Done when:* if the dealer is the picker, no one
       is offered; otherwise exactly the players after the picker through the dealer are
       offered, in that order.
-- [ ] **7.3** Steal sets the stealer to "alone" and emits a notification event before the
+- [x] **7.3** Steal sets the stealer to "alone" and emits a notification event before the
       first lead. *Done when:* defenders' views show the steal before any card is played.
-- [ ] **7.4** Stealer never receives blind contents in their view. *Done when:* a test
+- [x] **7.4** Stealer never receives blind contents in their view. *Done when:* a test
       asserts the blind is absent from the stealer's `PlayerView`.
-- [ ] **7.5** Feature flag in config: `stealTheBlind: on/off`. *Done when:* with it off,
+- [x] **7.5** Feature flag in config: `stealTheBlind: on/off`. *Done when:* with it off,
       the declaration option never appears.
 
 ## Epic 8 — Trick play
@@ -200,10 +196,9 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 > *display* pacing is the presenter's job (buffering the snapshot stream), not the
 > engine's; AI never pauses. See also Epic 11 / 13.8.
 
-- [ ] **8.1** Legal-move validation: follow led suit; trump rules; using the variant's
+- [x] **8.1** Legal-move validation: follow led suit; trump rules; using the variant's
       trump definition. *Done when:* illegal plays rejected, legal plays accepted, across
       both variants.
-      *Partial:* Follow-suit is enforced for Spitzer; standard variant not yet.
 - [x] **8.2** Trick-winner resolution using the trump comparator + lead suit. *Done when:*
       table-driven cases pass, including 7♦ winning under spitzer order.
 - [x] **8.3** Play a full hand of tricks; collect won cards per player/team. *Done when:*
@@ -213,14 +208,13 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 
 - [x] **9.1** Point values per card; sum tricks; include buried cards for the picker side.
       *Done when:* total points across both sides equal the deck's fixed point total.
-- [ ] **9.2** Determine picker side vs defenders, accounting for alone (chop), steal, and
+- [x] **9.2** Determine picker side vs defenders, accounting for alone (chop), steal, and
       partner-via-J♦ (Epic 6). *Done when:* win/loss thresholds resolve correctly for
       alone, partnered, and stolen cases.
-      *Partial:* Alone (chop/J♦ bury) and partnered done; steal not yet.
-- [ ] **9.3** Picker-no-trick penalty: if picker takes zero tricks, apply configurable
+- [x] **9.3** Picker-no-trick penalty: if picker takes zero tricks, apply configurable
       multiplier (default ~4× base). *Done when:* toggling the multiplier changes the
       settlement as specified.
-- [ ] **9.4** Apply doubles multiplier(s) from Epic 4 to the hand's settlement. *Done when:*
+- [x] **9.4** Apply doubles multiplier(s) from Epic 4 to the hand's settlement. *Done when:*
       a doubled hand pays out at the right multiple.
 - [ ] **9.5** "Cut card triggers doubles" optional rule as an injected hook. *Done when:*
       with the rule on and the trigger card cut, the *next* hand is flagged doubled.
@@ -232,17 +226,17 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 > deals exactly once — so `roundsPerGame * playerCount = handsPerGame`. There is no
 > separate `Game` class; `GameSession` owns all of this tracking internally.
 
-- [ ] **10.1** `GameConfig` requires `roundsPerGame`; the session derives total hands as
+- [x] **10.1** `GameConfig` requires `roundsPerGame`; the session derives total hands as
       `roundsPerGame * playerCount`. *Done when:* a 4-player session with
       `roundsPerGame: 20` tracks a budget of 80 hands.
-- [ ] **10.2** The hand budget is fixed at construction time via the immutable `GameConfig`
+- [x] **10.2** The hand budget is fixed at construction time via the immutable `GameConfig`
       — no operation extends or shortens it afterward. *Done when:* there is no API that
       mutates the session's hand count after construction.
-- [ ] **10.3** The session aggregates the running tally and doubles/penalty escalation state
+- [x] **10.3** The session aggregates the running tally and doubles/penalty escalation state
       across its hands (carrying forward what Epic 4's escalation tracker and Epic 9's
       scoring produce, hand to hand). *Done when:* playing every hand in a session produces
       one final settlement reflecting every hand's contribution.
-- [ ] **10.4** The session auto-deals the next hand after each `HandResult`; once
+- [x] **10.4** The session auto-deals the next hand after each `HandResult`; once
       `handsPerGame` hands have been played it emits `GameResultPhaseView` and halts —
       no further commands are accepted. *Done when:* a session configured for N rounds
       plays exactly `N * playerCount` hands and ends.
@@ -260,7 +254,7 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 - [x] **11.3** Drive a complete hand end-to-end (deal → pick → bury → [steal] → tricks →
       score) against placeholder AI. *Done when:* one full Spitzer hand plays to settlement
       in the terminal.
-- [ ] **11.4** Play a full session (the round count fixed in `GameConfig`) hand-by-hand in
+- [x] **11.4** Play a full session (the round count fixed in `GameConfig`) hand-by-hand in
       the terminal; the engine carries tally and doubles/penalty state internally (Epic 10)
       and emits `GameResultPhaseView` once the agreed rounds are complete.
       *Done when:* a session configured for N rounds plays to completion and the CLI reports
@@ -276,17 +270,17 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 > engine internals. This is what makes "every seat is an AI" trivial for large-scale
 > rule-impact experiments.
 
-- [ ] **12.1** `SheepheadAi` interface: `decidePick`, `decideBury`, `decidePlay`,
+- [x] **12.1** `SheepheadAi` interface: `decidePick`, `decideBury`, `decidePlay`,
       (later) `declareSteal`. Separate decision trees for picker-role vs defender-role.
       *Done when:* the terminal game runs with an AI implementing the interface.
 - [x] **12.2** `RandomAi` — 50/50 legal choices. *Done when:* it can fill all three
       opponent seats and complete hands.
-- [ ] **12.3** Headless simulation runner: construct N `GameSession`s among given AIs with a
+- [x] **12.3** Headless simulation runner: construct N `GameSession`s among given AIs with a
       seeded RNG, collect win rates. *Done when:* 4× `RandomAi` over a large N converges to
       near-equal win rates (your control baseline), and the runner can compare two
       `GameConfig` variants (e.g., a rule toggled on vs off) over large N to measure the
       rule's impact.
-- [ ] **12.4** First rules-based decision (e.g., "Keep Stopper" for defenders) behind the
+- [x] **12.4** First rules-based decision (e.g., "Keep Stopper" for defenders) behind the
       `SheepheadAi` interface, with an `explain()` hint string. *Done when:* the rules AI
       beats the random baseline by a statistically clear margin in the sim, AND the same
       rule object can emit a coaching hint in the terminal.
@@ -309,7 +303,7 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       pick shows the rejection reason and re-prompts against the same full hand listing.
 - [x] **13.6** No coaching/hints in the CLI MVP. Parked for later, alongside Epic 12.4's
       `explain()` hint string.
-- [ ] **13.7** End-of-hand screen shows both this hand's point swing and the cumulative
+- [x] **13.7** End-of-hand screen shows both this hand's point swing and the cumulative
       running tally across the session. Settlement is zero-sum across players.
 - [x] **13.8** After each trick completes, hold the screen showing all four played
       cards and who won, waiting for the human to press Enter before advancing to the
@@ -317,10 +311,10 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       not an engine pause. AI players do not pause. *Done when:* the trick result is
       visible after every trick and input is required before the next lead prompt
       appears.
-- [ ] **13.9** Advance to the next hand via Enter after the settlement screen (not
+- [x] **13.9** Advance to the next hand via Enter after the settlement screen (not
       literal spacebar/raw-mode input, to avoid needing raw terminal mode in Dart).
       *Done when:* pressing Enter after a settlement screen starts the next hand.
-- [ ] **13.10** When the session completes (Epic 10.4), the CLI prints the final settlement
+- [x] **13.10** When the session completes (Epic 10.4), the CLI prints the final settlement
       and exits — no offer to start a new session automatically.
 
 ---
@@ -332,18 +326,18 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 > `CLAUDE.md` "Acceptance tests". Each later story begins with its failing spec
 > (outer loop) and is driven green by inner AAID unit-test cycles.
 
-- [ ] **A.1** Configurable composition root: extract the wiring in
+- [x] **A.1** Configurable composition root: extract the wiring in
       `bin/sheephead.dart` into a function taking seed, round count, input and
       output; `main()` parses flags (`--seed`, `--rounds`). *Done when:* two runs with
       the same `--seed` and the same input produce identical output.
-- [ ] **A.2** Stated deal: a `Shuffler` variant that returns a given order, selectable
+- [x] **A.2** Stated deal: a `Shuffler` variant that returns a given order, selectable
       on the deployed program (e.g. `--deal <file>`). A deliberate test hook at the
       edge, not a back door into engine state. *Done when:* a spec can say "Alice holds
       Q♣ 7♦ …" and the CLI deals exactly that.
 - [ ] **A.3** Test-controlled seats: a mode where the driver controls every seat
       (hot-seat / scripted) instead of three `RandomAi`s. *Done when:* a spec can say
       "Bob passes, Carol picks."
-- [ ] **A.4** Plain output mode (`--plain`): no ANSI clear-screen, stable labels, so the
+- [x] **A.4** Plain output mode (`--plain`): no ANSI clear-screen, stable labels, so the
       driver parses text, not screen paint. *Done when:* the driver reads a phase and
       hand from plain output without stripping escape codes.
 - [ ] **A.5** `packages/sheephead_acceptance` with `specs/`, `dsl/`, `drivers/`; wired into
@@ -367,19 +361,19 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 > exist. New collaborators are driven out test-first against fakes.
 
 **Safety net first**
-- [ ] **D.1** Do **A.1** (composition root, `--seed`), then add an end-to-end smoke
+- [x] **D.1** Do **A.1** (composition root, `--seed`), then add an end-to-end smoke
       test that runs the real `main` with a fixed seed and scripted input.
       *Done when:* the smoke test plays one full hand and fails if the wiring in
       `main` breaks.
 
 **Engine leaves**
-- [ ] **D.2** `ITrumpEvaluator` replaces the static `TrumpEvaluator` methods
+- [x] **D.2** `ITrumpEvaluator` replaces the static `TrumpEvaluator` methods
       (Spitzer implementation, behavior unchanged). *Done when:* no code calls
       `TrumpEvaluator.` statically. Making the evaluator config-aware stays in
       Epic 1.
-- [ ] **D.3** `ITrickResolver` replaces static `TrickResolver.winner` and takes an
+- [x] **D.3** `ITrickResolver` replaces static `TrickResolver.winner` and takes an
       `ITrumpEvaluator`.
-- [ ] **D.4** `IHandScorer` takes over `_computeScores` from the session.
+- [x] **D.4** `IHandScorer` takes over `_computeScores` from the session.
 - [ ] **D.5** `IDeckProvider` replaces `DeckComposition.spitzer()`.
       *Done when:* `DeckComposition` is pure data.
 - [ ] **D.6** Strip `==`, `hashCode` and `label` from `Card`, `PlayerId`,
@@ -387,32 +381,32 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       (`ICardFormatter` in the CLI, a card-equality contract wherever
       `contains`/`remove` relied on `==`) and with test matchers.
       *Done when:* every DTO passes the pure-data definition.
-- [ ] **D.7** `IDealer` (uses `IShuffler` and `IDeckProvider`) takes over `_deal`.
+- [x] **D.7** `IDealer` (uses `IShuffler` and `IDeckProvider`) takes over `_deal`.
 
 **Engine core**
-- [ ] **D.8** `IEventReducer`: the pure `apply(state, event)` and its four helpers
+- [x] **D.8** `IEventReducer`: the pure `apply(state, event)` and its four helpers
       move out of the session.
-- [ ] **D.9** `IViewProjector` takes over `viewFor`, `_phaseFor`, `_opponent` and
+- [x] **D.9** `IViewProjector` takes over `viewFor`, `_phaseFor`, `_opponent` and
       `_isMyTurnToAct`. `deriveViewDto` leaves `player_view.dto.dart`.
       *Done when:* that file imports no engine internals.
-- [ ] **D.10** One validator per command (pass, pick, bury, play card, steal,
+- [x] **D.10** One validator per command (pass, pick, bury, play card, steal,
       decline steal) behind contracts (`ICardPlayRules` holds follow-suit,
       `IBuryRules` holds the chop/J♦ rules), plus an `ICommandRouter` that
       switches over `CommandDto`.
-- [ ] **D.11** `IGameStateStore` is the single owner of `MasterGameState`: it folds
+- [x] **D.11** `IGameStateStore` is the single owner of `MasterGameState`: it folds
       events and notifies observers.
-- [ ] **D.12** `SheepheadGameSession` becomes a thin coordinator (router, store,
+- [x] **D.12** `SheepheadGameSession` becomes a thin coordinator (router, store,
       projector), and an `EngineFactory` builds the object graph.
       *Done when:* the session constructs nothing.
 
 **CLI**
 - [ ] **D.13** Replace the `TableLayout`, `PickPhaseLabel` and `TrickPhaseLabel`
       mixins with injected `ITableRenderer` and `IPhaseLabel` delegates.
-- [ ] **D.14** `IGamePhaseFactory` replaces `selectPhase` and is injected into the
+- [x] **D.14** `IGamePhaseFactory` replaces `selectPhase` and is injected into the
       presenter.
 - [ ] **D.15** `IBurySelection`: one owner gates the pending bury choice, replacing
       the mutable `BurySelection` bag shared through `main`.
-- [ ] **D.16** `CliFactory` builds the CLI graph. `main` shrinks to parsing flags,
+- [x] **D.16** `CliFactory` builds the CLI graph. `main` shrinks to parsing flags,
       calling the factories and starting the terminal, kept humble and covered
       by D.1. *Done when:* the class map shows no concrete dependencies outside
       factories and `main`.

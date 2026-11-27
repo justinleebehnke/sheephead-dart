@@ -6,7 +6,7 @@ void main() {
   late StealPhase phase;
 
   setUp(() {
-    phase = StealPhase();
+    phase = StealPhase(const PlayerId(0));
   });
 
   PlayerViewDto makeView({List<Card> hand = const []}) => PlayerViewDto(
@@ -140,7 +140,7 @@ void main() {
       expect(content, contains('Player 2 stole the blind'));
     });
 
-    test('labels the robbed picker as ally', () {
+    test('labels the robbed picker as blind stolen', () {
       final content = phase.buildContent(
         viewWithAcross(
           const SeatedPlayer(
@@ -155,7 +155,7 @@ void main() {
         ),
       );
 
-      expect(content, contains('Player 2 picked (ally)'));
+      expect(content, contains('Player 2 picked (blind stolen)'));
     });
 
     test('labels the picker going alone as chop', () {

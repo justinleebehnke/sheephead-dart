@@ -230,7 +230,7 @@ void main() {
       expect(content, contains('Player 2 picked (chop)'));
     });
 
-    test('labels the robbed picker as ally', () {
+    test('labels the robbed picker as blind stolen', () {
       final content = phase.buildContent(
         viewWithOpponents(
           across: const SeatedPlayer(
@@ -245,7 +245,7 @@ void main() {
         ),
       );
 
-      expect(content, contains('Player 2 picked (ally)'));
+      expect(content, contains('Player 2 picked (blind stolen)'));
     });
 
     test('labels the revealed partner', () {

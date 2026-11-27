@@ -24,7 +24,22 @@ class ChopPhase with TableLayout, PickPhaseLabel implements IGamePhase {
       buffer.writeln();
     }
 
-    buffer.write(center('Would you like to chop (go alone)? [y/N]'));
+    final announced = (view.phase as BuryPhaseViewDto).announcedBuryCards;
+    final needsAnnouncing = [
+      for (final card in _selection.cards ?? const <Card>[])
+        if (announced.contains(card)) card.label,
+    ];
+    if (needsAnnouncing.isEmpty) {
+      buffer.writeln(center('Would you like to chop (go alone)? [y/N]'));
+    } else {
+      buffer.writeln(
+        center(
+          'Burying ${needsAnnouncing.join(' and ')} means going alone. '
+          'Announce it? [y/N]',
+        ),
+      );
+    }
+    buffer.write(center('(b = choose different cards)'));
 
     return buffer.toString();
   }
@@ -33,6 +48,9 @@ class ChopPhase with TableLayout, PickPhaseLabel implements IGamePhase {
   ParseResult interpret(String input) {
     final cards = _selection.cards!;
     switch (input.trim().toLowerCase()) {
+      case 'b':
+        _selection.cards = null;
+        return const Advance();
       case 'y':
         return Submit(
           BuryCommandDto(playerId: _playerId, cards: cards, chop: true),

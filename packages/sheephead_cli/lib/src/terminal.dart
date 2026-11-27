@@ -1,7 +1,6 @@
 import 'terminal_presenter.interface.dart';
 
-const _clearScreen = '\x1B[2J\x1B[H';
-
+/// Connects a presenter to a line-based input and an output sink.
 class Terminal {
   Terminal(
     ITerminalPresenter presenter, {
@@ -9,9 +8,6 @@ class Terminal {
     required Stream<String> input,
   }) {
     final inputSubscription = input.listen(presenter.submitLine);
-    presenter.display.listen(
-      (content) => output('$_clearScreen$content'),
-      onDone: inputSubscription.cancel,
-    );
+    presenter.display.listen(output, onDone: inputSubscription.cancel);
   }
 }

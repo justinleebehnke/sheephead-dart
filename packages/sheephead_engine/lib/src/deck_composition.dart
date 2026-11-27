@@ -5,17 +5,25 @@ class DeckComposition {
 
   final List<Card> cards;
 
+  /// The full 32-card Sheephead deck: 7 through ace in every suit.
+  static DeckComposition full() {
+    return DeckComposition._(
+      List.unmodifiable([
+        for (final suit in Suit.values)
+          for (final rank in Rank.values) Card(suit, rank),
+      ]),
+    );
+  }
+
+  /// The 26-card Spitzer deck: the full deck without the fail 7s and 8s.
   static DeckComposition spitzer() {
-    final cards = <Card>[];
-    for (final suit in Suit.values) {
-      for (final rank in Rank.values) {
-        if (suit != Suit.diamonds &&
-            (rank == Rank.seven || rank == Rank.eight)) {
-          continue;
-        }
-        cards.add(Card(suit, rank));
-      }
-    }
-    return DeckComposition._(List.unmodifiable(cards));
+    return DeckComposition._(
+      List.unmodifiable([
+        for (final card in full().cards)
+          if (card.suit == Suit.diamonds ||
+              (card.rank != Rank.seven && card.rank != Rank.eight))
+            card,
+      ]),
+    );
   }
 }

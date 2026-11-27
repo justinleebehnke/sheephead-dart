@@ -17,24 +17,23 @@ void main() {
 
   test('PickPhaseViewDto selects PickPassPhase', () {
     expect(
-      selectPhase(viewFor(const PickPhaseViewDto()), selection),
+      GamePhaseFactory(selection).create(viewFor(const PickPhaseViewDto())),
       isA<PickPassPhase>(),
     );
   });
 
   test('AllPassPhaseViewDto selects AllPassPhase', () {
     expect(
-      selectPhase(viewFor(const AllPassPhaseViewDto()), selection),
+      GamePhaseFactory(selection).create(viewFor(const AllPassPhaseViewDto())),
       isA<AllPassPhase>(),
     );
   });
 
   test('BuryPhaseViewDto with no stored selection selects BuryPhase', () {
     expect(
-      selectPhase(
-        viewFor(const BuryPhaseViewDto(isChopAllowed: true)),
+      GamePhaseFactory(
         selection,
-      ),
+      ).create(viewFor(const BuryPhaseViewDto(isChopAllowed: true))),
       isA<BuryPhase>(),
     );
   });
@@ -45,38 +44,38 @@ void main() {
       const Card(Suit.spades, Rank.ace),
     ];
     expect(
-      selectPhase(
-        viewFor(const BuryPhaseViewDto(isChopAllowed: true)),
+      GamePhaseFactory(
         selection,
-      ),
+      ).create(viewFor(const BuryPhaseViewDto(isChopAllowed: true))),
       isA<ChopPhase>(),
     );
   });
 
   test('StealPhaseViewDto selects StealPhase', () {
     expect(
-      selectPhase(viewFor(const StealPhaseViewDto()), selection),
+      GamePhaseFactory(selection).create(viewFor(const StealPhaseViewDto())),
       isA<StealPhase>(),
     );
   });
 
   test('TrickPlayPhaseViewDto selects TrickPlayPhase', () {
     expect(
-      selectPhase(viewFor(const TrickPlayPhaseViewDto()), selection),
+      GamePhaseFactory(
+        selection,
+      ).create(viewFor(const TrickPlayPhaseViewDto())),
       isA<TrickPlayPhase>(),
     );
   });
 
   test('TrickResultPhaseViewDto selects TrickResultPhase', () {
     expect(
-      selectPhase(
+      GamePhaseFactory(selection).create(
         viewFor(
           const TrickResultPhaseViewDto(
             cardPlayed: Card(Suit.clubs, Rank.queen),
             trickWinnerId: PlayerId(2),
           ),
         ),
-        selection,
       ),
       isA<TrickResultPhase>(),
     );
@@ -84,20 +83,18 @@ void main() {
 
   test('HandResultPhaseViewDto selects HandResultPhase', () {
     expect(
-      selectPhase(
-        viewFor(const HandResultPhaseViewDto(results: [])),
+      GamePhaseFactory(
         selection,
-      ),
+      ).create(viewFor(const HandResultPhaseViewDto(results: []))),
       isA<HandResultPhase>(),
     );
   });
 
   test('GameResultPhaseViewDto selects GameResultPhase', () {
     expect(
-      selectPhase(
-        viewFor(const GameResultPhaseViewDto(standings: [])),
+      GamePhaseFactory(
         selection,
-      ),
+      ).create(viewFor(const GameResultPhaseViewDto(standings: []))),
       isA<GameResultPhase>(),
     );
   });
@@ -107,10 +104,9 @@ void main() {
       const Card(Suit.clubs, Rank.queen),
       const Card(Suit.spades, Rank.ace),
     ];
-    selectPhase(
-      viewFor(const GameResultPhaseViewDto(standings: [])),
+    GamePhaseFactory(
       selection,
-    );
+    ).create(viewFor(const GameResultPhaseViewDto(standings: [])));
     expect(selection.cards, isNull);
   });
 
@@ -119,7 +115,15 @@ void main() {
       const Card(Suit.clubs, Rank.queen),
       const Card(Suit.spades, Rank.ace),
     ];
-    selectPhase(viewFor(const HandResultPhaseViewDto(results: [])), selection);
+    GamePhaseFactory(
+      selection,
+    ).create(viewFor(const HandResultPhaseViewDto(results: [])));
+    expect(selection.cards, isNull);
+  });
+
+  test('entering the pick phase clears a stale bury selection', () {
+    selection.cards = [const Card(Suit.clubs, Rank.queen)];
+    GamePhaseFactory(selection).create(viewFor(const PickPhaseViewDto()));
     expect(selection.cards, isNull);
   });
 }

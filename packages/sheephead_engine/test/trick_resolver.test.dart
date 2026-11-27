@@ -1,6 +1,8 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:test/test.dart';
 
+const resolver = TrickResolver(TrumpEvaluator(TrumpOrders.spitzer));
+
 void main() {
   group('TrickResolver.winner', () {
     test('highest trump wins a trump-led trick', () {
@@ -11,7 +13,7 @@ void main() {
         TrickPlay(playerIndex: 2, card: const Card(Suit.hearts, Rank.jack)),
         TrickPlay(playerIndex: 3, card: const Card(Suit.diamonds, Rank.eight)),
       ];
-      expect(TrickResolver.winner(trick), equals(1));
+      expect(resolver.winner(trick), equals(1));
     });
 
     test('any trump beats a fail-led trick', () {
@@ -22,7 +24,7 @@ void main() {
         TrickPlay(playerIndex: 2, card: const Card(Suit.diamonds, Rank.eight)),
         TrickPlay(playerIndex: 3, card: const Card(Suit.clubs, Rank.nine)),
       ];
-      expect(TrickResolver.winner(trick), equals(2));
+      expect(resolver.winner(trick), equals(2));
     });
 
     test('highest trump wins when multiple trump played on fail lead', () {
@@ -33,7 +35,7 @@ void main() {
         TrickPlay(playerIndex: 2, card: const Card(Suit.clubs, Rank.queen)),
         TrickPlay(playerIndex: 3, card: const Card(Suit.spades, Rank.king)),
       ];
-      expect(TrickResolver.winner(trick), equals(2));
+      expect(resolver.winner(trick), equals(2));
     });
 
     test('highest fail card of led suit wins when no trump played', () {
@@ -44,7 +46,7 @@ void main() {
         TrickPlay(playerIndex: 2, card: const Card(Suit.clubs, Rank.ace)),
         TrickPlay(playerIndex: 3, card: const Card(Suit.hearts, Rank.nine)),
       ];
-      expect(TrickResolver.winner(trick), equals(1));
+      expect(resolver.winner(trick), equals(1));
     });
 
     test('lead card wins when everyone else sloughs', () {
@@ -55,7 +57,7 @@ void main() {
         TrickPlay(playerIndex: 2, card: const Card(Suit.spades, Rank.ten)),
         TrickPlay(playerIndex: 3, card: const Card(Suit.clubs, Rank.king)),
       ];
-      expect(TrickResolver.winner(trick), equals(0));
+      expect(resolver.winner(trick), equals(0));
     });
 
     test('7♦ beats all queens except Q♣', () {
@@ -66,7 +68,7 @@ void main() {
         TrickPlay(playerIndex: 2, card: const Card(Suit.hearts, Rank.queen)),
         TrickPlay(playerIndex: 3, card: const Card(Suit.diamonds, Rank.ace)),
       ];
-      expect(TrickResolver.winner(trick), equals(1));
+      expect(resolver.winner(trick), equals(1));
     });
   });
 }

@@ -1,0 +1,278 @@
+import 'card.dart';
+import 'event.dart';
+import 'event_reducer.interface.dart';
+import 'game_config.dart';
+import 'hand_scorer.interface.dart';
+import 'master_game_state.dart';
+import 'trick_play.dart';
+import 'trick_resolver.interface.dart';
+import 'trump_evaluator.interface.dart';
+
+class EventReducer implements IEventReducer {
+  const EventReducer(this._config, this._resolver, this._trump, this._scorer);
+
+  final GameConfig _config;
+  final ITrickResolver _resolver;
+  final ITrumpEvaluator _trump;
+  final IHandScorer _scorer;
+
+  @override
+  MasterGameState apply(MasterGameState state, Event event) {
+    return switch (event) {
+      HandDealtEvent e => _dealt(state, e),
+      PlayerPassedEvent e => _passed(state, e),
+      PlayerPickedEvent e => _picked(state, e),
+      CardsBuriedEvent e => _buried(state, e),
+      StealDeclinedEvent e => _stealDeclined(state, e),
+      BlindStolenEvent e => _copy(
+        state,
+        phase: InternalPhase.trickPlay,
+        actingIndex: _leftOf(state.dealerIndex),
+        stealerIndex: e.playerIndex,
+      ),
+      CardPlayedEvent e => _played(state, e),
+      TrickCollectedEvent() => _collected(state),
+      GameEndedEvent() => _copy(
+        state,
+        phase: InternalPhase.gameResult,
+        clearActing: true,
+      ),
+    };
+  }
+
+  int _leftOf(int seat) => (seat + 1) % _config.playerCount;
+
+  /// A fresh hand: everything about the previous hand is dropped; only the
+  /// session-long tallies carry over.
+  MasterGameState _dealt(MasterGameState state, HandDealtEvent event) {
+    return MasterGameState(
+      phase: InternalPhase.pick,
+      hands: event.hands,
+      blind: event.blind,
+      dealerIndex: event.dealerIndex,
+      actingIndex: _leftOf(event.dealerIndex),
+      totals: state.totals.isEmpty
+          ? List.filled(_config.playerCount, 0)
+          : state.totals,
+      handsPlayed: state.handsPlayed,
+      pendingDoubles: state.pendingDoubles,
+      isDoublesHand: state.pendingDoubles > 0,
+    );
+  }
+
+  MasterGameState _passed(MasterGameState state, PlayerPassedEvent event) {
+    final passed = {...state.passedIndices, event.playerIndex};
+    if (passed.length < _config.playerCount) {
+      return _copy(
+        state,
+        passedIndices: passed,
+        actingIndex: _leftOf(event.playerIndex),
+      );
+    }
+    final handsPerGame = _config.roundsPerGame * _config.playerCount;
+    final isFinalHand = state.handsPlayed + 1 >= handsPerGame;
+    return _copy(
+      state,
+      phase: isFinalHand ? InternalPhase.gameResult : InternalPhase.allPass,
+      passedIndices: passed,
+      clearActing: true,
+      pendingDoubles: state.pendingDoubles + 1,
+      isEndedOnPassedOutHand: isFinalHand,
+    );
+  }
+
+  MasterGameState _picked(MasterGameState state, PlayerPickedEvent event) {
+    return _copy(
+      state,
+      phase: InternalPhase.bury,
+      actingIndex: event.playerIndex,
+      pickerIndex: event.playerIndex,
+      hands: _withHand(state, event.playerIndex, [
+        ...state.hands[event.playerIndex],
+        ...state.blind,
+      ]),
+    );
+  }
+
+  MasterGameState _buried(MasterGameState state, CardsBuriedEvent event) {
+    final hands = _withHand(state, event.playerIndex, [
+      for (final card in state.hands[event.playerIndex])
+        if (!event.cards.contains(card)) card,
+    ]);
+
+    int? partnerIndex;
+    if (!event.isGoingAlone) {
+      for (var seat = 0; seat < _config.playerCount; seat++) {
+        if (seat != event.playerIndex &&
+            hands[seat].contains(_config.partnerCard)) {
+          partnerIndex = seat;
+        }
+      }
+    }
+
+    final isStealOffered =
+        _config.isStealTheBlindEnabled &&
+        !event.isGoingAlone &&
+        event.playerIndex != state.dealerIndex;
+
+    return _copy(
+      state,
+      phase: isStealOffered ? InternalPhase.steal : InternalPhase.trickPlay,
+      actingIndex: _leftOf(
+        isStealOffered ? event.playerIndex : state.dealerIndex,
+      ),
+      hands: hands,
+      buriedCards: List.unmodifiable(event.cards),
+      isPickerGoingAlone: event.isGoingAlone,
+      partnerIndex: partnerIndex,
+    );
+  }
+
+  MasterGameState _stealDeclined(
+    MasterGameState state,
+    StealDeclinedEvent event,
+  ) {
+    final isLastOffer = event.playerIndex == state.dealerIndex;
+    return _copy(
+      state,
+      phase: isLastOffer ? InternalPhase.trickPlay : InternalPhase.steal,
+      actingIndex: _leftOf(event.playerIndex),
+      stealDeclinedIndices: {...state.stealDeclinedIndices, event.playerIndex},
+    );
+  }
+
+  MasterGameState _played(MasterGameState state, CardPlayedEvent event) {
+    final hands = _withHand(state, event.playerIndex, [
+      for (final card in state.hands[event.playerIndex])
+        if (card != event.card) card,
+    ]);
+    final trick = List<TrickPlay>.unmodifiable([
+      ...state.currentTrick,
+      TrickPlay(playerIndex: event.playerIndex, card: event.card),
+    ]);
+    final isPartnerRevealed =
+        state.isPartnerRevealed ||
+        (event.card == _config.partnerCard &&
+            event.playerIndex == state.partnerIndex);
+
+    if (trick.length < _config.playerCount) {
+      return _copy(
+        state,
+        hands: hands,
+        currentTrick: trick,
+        actingIndex: _leftOf(event.playerIndex),
+        isPartnerRevealed: isPartnerRevealed,
+      );
+    }
+
+    var points = 0;
+    for (final play in trick) {
+      points += _trump.cardPoints(play.card);
+    }
+    return _copy(
+      state,
+      phase: InternalPhase.trickResult,
+      hands: hands,
+      currentTrick: trick,
+      clearActing: true,
+      isPartnerRevealed: isPartnerRevealed,
+      completedTricks: List.unmodifiable([
+        ...state.completedTricks,
+        CompletedTrick(
+          plays: trick,
+          winnerIndex: _resolver.winner(trick),
+          points: points,
+        ),
+      ]),
+    );
+  }
+
+  MasterGameState _collected(MasterGameState state) {
+    if (state.completedTricks.length < _config.handSize) {
+      return _copy(
+        state,
+        phase: InternalPhase.trickPlay,
+        currentTrick: const [],
+        actingIndex: state.completedTricks.last.winnerIndex,
+      );
+    }
+    final outcome = _scorer.score(state);
+    return _copy(
+      state,
+      phase: InternalPhase.handResult,
+      currentTrick: const [],
+      clearActing: true,
+      handPoints: outcome.points,
+      pickingSideCardPoints: outcome.pickingSideCardPoints,
+      isNoTrickPenalty: outcome.isNoTrickPenalty,
+      totals: List.unmodifiable([
+        for (var seat = 0; seat < _config.playerCount; seat++)
+          state.totals[seat] + outcome.points[seat],
+      ]),
+      handsPlayed: state.handsPlayed + 1,
+      pendingDoubles: state.isDoublesHand
+          ? state.pendingDoubles - 1
+          : state.pendingDoubles,
+    );
+  }
+
+  List<List<Card>> _withHand(MasterGameState state, int seat, List<Card> hand) {
+    return List.unmodifiable([
+      for (var i = 0; i < state.hands.length; i++)
+        i == seat ? List<Card>.unmodifiable(hand) : state.hands[i],
+    ]);
+  }
+
+  MasterGameState _copy(
+    MasterGameState state, {
+    InternalPhase? phase,
+    List<List<Card>>? hands,
+    int? actingIndex,
+    bool clearActing = false,
+    Set<int>? passedIndices,
+    int? pickerIndex,
+    List<Card>? buriedCards,
+    bool? isPickerGoingAlone,
+    int? partnerIndex,
+    bool? isPartnerRevealed,
+    Set<int>? stealDeclinedIndices,
+    int? stealerIndex,
+    List<TrickPlay>? currentTrick,
+    List<CompletedTrick>? completedTricks,
+    List<int>? handPoints,
+    int? pickingSideCardPoints,
+    bool? isNoTrickPenalty,
+    List<int>? totals,
+    int? handsPlayed,
+    int? pendingDoubles,
+    bool? isEndedOnPassedOutHand,
+  }) {
+    return MasterGameState(
+      phase: phase ?? state.phase,
+      hands: hands ?? state.hands,
+      blind: state.blind,
+      dealerIndex: state.dealerIndex,
+      actingIndex: clearActing ? null : actingIndex ?? state.actingIndex,
+      passedIndices: passedIndices ?? state.passedIndices,
+      pickerIndex: pickerIndex ?? state.pickerIndex,
+      buriedCards: buriedCards ?? state.buriedCards,
+      isPickerGoingAlone: isPickerGoingAlone ?? state.isPickerGoingAlone,
+      partnerIndex: partnerIndex ?? state.partnerIndex,
+      isPartnerRevealed: isPartnerRevealed ?? state.isPartnerRevealed,
+      stealDeclinedIndices: stealDeclinedIndices ?? state.stealDeclinedIndices,
+      stealerIndex: stealerIndex ?? state.stealerIndex,
+      currentTrick: currentTrick ?? state.currentTrick,
+      completedTricks: completedTricks ?? state.completedTricks,
+      handPoints: handPoints ?? state.handPoints,
+      pickingSideCardPoints:
+          pickingSideCardPoints ?? state.pickingSideCardPoints,
+      isNoTrickPenalty: isNoTrickPenalty ?? state.isNoTrickPenalty,
+      totals: totals ?? state.totals,
+      handsPlayed: handsPlayed ?? state.handsPlayed,
+      pendingDoubles: pendingDoubles ?? state.pendingDoubles,
+      isDoublesHand: state.isDoublesHand,
+      isEndedOnPassedOutHand:
+          isEndedOnPassedOutHand ?? state.isEndedOnPassedOutHand,
+    );
+  }
+}

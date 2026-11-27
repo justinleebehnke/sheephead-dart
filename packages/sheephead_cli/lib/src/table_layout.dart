@@ -30,6 +30,22 @@ mixin TableLayout {
     return buf.toString();
   }
 
+  /// What the table knows about the viewer, or an empty string.
+  String selfStatus(PlayerViewDto view) {
+    final notes = [
+      if (view.isIDealer) 'you deal',
+      if (view.isIStealer)
+        'you stole the blind'
+      else if (view.isIRobbed)
+        'your blind was stolen'
+      else if (view.isIPicker)
+        view.isIGoingAlone ? 'you picked (chop)' : 'you picked'
+      else if (view.isIPartner)
+        'you are the partner',
+    ];
+    return notes.isEmpty ? '' : '(${notes.join(', ')})';
+  }
+
   String handLine(List<Card> hand) => hand.map((c) => c.label).join(', ');
 
   String label(SeatedPlayer p);

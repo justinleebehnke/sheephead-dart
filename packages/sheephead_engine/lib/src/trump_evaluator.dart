@@ -1,52 +1,34 @@
 import 'card.dart';
+import 'trump_evaluator.interface.dart';
 
-class TrumpEvaluator {
-  static bool isTrump(Card card) =>
-      card.rank == Rank.queen ||
-      card.rank == Rank.jack ||
-      card.suit == Suit.diamonds;
+/// Evaluates cards against a trump order given as data (strongest first), so
+/// a new variant is a new list rather than a new class.
+class TrumpEvaluator implements ITrumpEvaluator {
+  const TrumpEvaluator(this._trumpOrder);
 
-  // Higher rank = stronger trump. Returns null for non-trump.
-  static int? trumpRank(Card card) {
-    if (!isTrump(card)) return null;
-    if (card.rank == Rank.queen) {
-      return switch (card.suit) {
-        Suit.clubs => 13,
-        Suit.spades => 11,
-        Suit.hearts => 10,
-        Suit.diamonds => 9,
-      };
-    }
-    if (card.rank == Rank.jack) {
-      return switch (card.suit) {
-        Suit.clubs => 8,
-        Suit.spades => 7,
-        Suit.hearts => 6,
-        Suit.diamonds => 5,
-      };
-    }
-    // Diamond pip cards. 7♦ is rank 12 in Spitzer (2nd highest trump).
-    return switch (card.rank) {
-      Rank.seven => 12,
-      Rank.ace => 4,
-      Rank.ten => 3,
-      Rank.king => 2,
-      Rank.nine => 1,
-      Rank.eight => 0,
-      _ => null,
-    };
+  final List<Card> _trumpOrder;
+
+  @override
+  bool isTrump(Card card) => _trumpOrder.contains(card);
+
+  @override
+  int? trumpRank(Card card) {
+    final index = _trumpOrder.indexOf(card);
+    return index < 0 ? null : _trumpOrder.length - 1 - index;
   }
 
-  // Higher rank = stronger within a fail suit.
-  static int failRank(Card card) => switch (card.rank) {
-    Rank.ace => 4,
-    Rank.ten => 3,
-    Rank.king => 2,
-    Rank.nine => 1,
+  @override
+  int failRank(Card card) => switch (card.rank) {
+    Rank.ace => 5,
+    Rank.ten => 4,
+    Rank.king => 3,
+    Rank.nine => 2,
+    Rank.eight => 1,
     _ => 0,
   };
 
-  static int cardPoints(Card card) => switch (card.rank) {
+  @override
+  int cardPoints(Card card) => switch (card.rank) {
     Rank.ace => 11,
     Rank.ten => 10,
     Rank.king => 4,

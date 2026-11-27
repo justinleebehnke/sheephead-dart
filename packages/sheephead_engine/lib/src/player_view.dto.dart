@@ -1,20 +1,7 @@
 import 'card.dart';
-import 'master_game_state.dart';
 import 'phase_view.dto.dart';
 import 'player_id.dart';
 import 'seated_player.dart';
-
-PlayerViewDto deriveViewDto(MasterGameState state, PlayerId viewerId) {
-  final hand = state.hands[viewerId] ?? const <Card>[];
-
-  return PlayerViewDto(
-    id: viewerId,
-    hand: List<Card>.unmodifiable(hand),
-    opponents: const [],
-    isMyTurnToAct: false,
-    phase: const PickPhaseViewDto(),
-  );
-}
 
 class PlayerViewDto {
   const PlayerViewDto({
@@ -28,6 +15,8 @@ class PlayerViewDto {
     this.isIPicker = false,
     this.isIGoingAlone = false,
     this.isIPartner = false,
+    this.isIStealer = false,
+    this.isIRobbed = false,
   });
 
   final PlayerId id;
@@ -42,4 +31,6 @@ class PlayerViewDto {
   final bool isIPicker;
   final bool isIGoingAlone;
   final bool isIPartner;
+  final bool isIStealer;
+  final bool isIRobbed;
 }

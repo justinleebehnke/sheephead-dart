@@ -3,40 +3,27 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:sheephead_cli/sheephead_cli.dart';
-import 'package:sheephead_engine/sheephead_engine.dart';
 
-void main() {
-  const me = PlayerId(0);
-  final burySelection = BurySelection();
-
-  final session = SheepheadGameSession(
-    GameConfig.spitzer4(),
-    RandomShuffler(Random()),
-  );
-
-  final ais = [
-    for (var i = 1; i < 4; i++) RandomAi(PlayerId(i), session, Random()),
-  ];
-  for (final ai in ais) {
-    session.addObserver(ai);
-  }
-
-  Terminal(
-    SheepheadPresenter(
-      session,
-      me,
-      AnsiScreenFrame(),
-      initialPhase: PickPassPhase(me),
-      selector: (view) => selectPhase(view, burySelection),
-    ),
-    output: stdout.write,
-    input: stdin.transform(utf8.decoder).transform(const LineSplitter()),
-  );
-
-  // Presenter is now observing — kick AIs so they act on the initial deal.
-  // The cascade runs synchronously and settles on Player 0's turn before
-  // any input is read.
-  for (final ai in ais) {
-    ai.onChanged();
+void main(List<String> arguments) {
+  final parsed = const CliOptionsParser(
+    CardParser(),
+  ).parse(arguments, defaultSeed: Random().nextInt(1 << 31));
+  switch (parsed) {
+    case HelpRequested():
+      stdout.writeln(cliUsage);
+    case InvalidOptions(:final message):
+      stderr.writeln('$message\n\n$cliUsage');
+      exitCode = 64;
+    case ValidOptions(:final options):
+      try {
+        runSheephead(
+          options,
+          input: stdin.transform(utf8.decoder).transform(const LineSplitter()),
+          output: stdout.write,
+        );
+      } on ArgumentError catch (error) {
+        stderr.writeln('${error.message}\n\n$cliUsage');
+        exitCode = 64;
+      }
   }
 }

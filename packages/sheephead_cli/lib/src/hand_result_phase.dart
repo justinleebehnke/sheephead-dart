@@ -13,7 +13,8 @@ class HandResultPhase with TableLayout, TrickPhaseLabel implements IGamePhase {
     buffer.writeln(center('Hand Result'));
     buffer.writeln();
 
-    final results = (view.phase as HandResultPhaseViewDto).results;
+    final phase = view.phase as HandResultPhaseViewDto;
+    final results = phase.results;
     if (results.isNotEmpty) {
       final labels = results
           .map(
@@ -33,6 +34,19 @@ class HandResultPhase with TableLayout, TrickPhaseLabel implements IGamePhase {
         buffer.writeln(center(row));
       }
       buffer.writeln();
+
+      buffer.writeln(
+        center(
+          'The picking side took ${phase.pickingSideCardPoints} card points.',
+        ),
+      );
+      if (view.isDoublesHand) {
+        buffer.writeln(center('Doubles hand: everything paid double.'));
+      }
+      if (phase.isNoTrickPenalty) {
+        buffer.writeln(center('No tricks taken: the penalty applies.'));
+      }
+      buffer.writeln();
     }
 
     buffer.write(center('Press Enter to continue'));
@@ -49,7 +63,11 @@ class HandResultPhase with TableLayout, TrickPhaseLabel implements IGamePhase {
   String _selfLabel(PlayerViewDto view) {
     final buf = StringBuffer('Player ${view.id.value}');
     if (view.isIDealer) buf.write(' (D)');
-    if (view.isIPicker) {
+    if (view.isIStealer) {
+      buf.write(' stole the blind');
+    } else if (view.isIRobbed) {
+      buf.write(' picked (blind stolen)');
+    } else if (view.isIPicker) {
       if (view.isIGoingAlone) {
         buf.write(' picked (chop)');
       } else {

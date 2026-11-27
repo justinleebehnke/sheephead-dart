@@ -1,6 +1,6 @@
 import 'card.dart';
-import 'player_id.dart';
 
+/// Engine-private. Events never cross the engine boundary.
 sealed class Event {
   const Event();
 }
@@ -12,34 +12,53 @@ final class HandDealtEvent extends Event {
     required this.dealerIndex,
   });
 
-  final Map<PlayerId, List<Card>> hands;
+  /// By seat.
+  final List<List<Card>> hands;
   final List<Card> blind;
   final int dealerIndex;
 }
 
 final class PlayerPassedEvent extends Event {
-  const PlayerPassedEvent(this.playerId);
-  final PlayerId playerId;
+  const PlayerPassedEvent(this.playerIndex);
+  final int playerIndex;
 }
 
 final class PlayerPickedEvent extends Event {
-  const PlayerPickedEvent(this.playerId);
-  final PlayerId playerId;
-}
-
-final class CardPlayedEvent extends Event {
-  const CardPlayedEvent({required this.playerId, required this.card});
-  final PlayerId playerId;
-  final Card card;
+  const PlayerPickedEvent(this.playerIndex);
+  final int playerIndex;
 }
 
 final class CardsBuriedEvent extends Event {
   const CardsBuriedEvent({
-    required this.playerId,
+    required this.playerIndex,
     required this.cards,
     required this.isGoingAlone,
   });
-  final PlayerId playerId;
+  final int playerIndex;
   final List<Card> cards;
   final bool isGoingAlone;
+}
+
+final class StealDeclinedEvent extends Event {
+  const StealDeclinedEvent(this.playerIndex);
+  final int playerIndex;
+}
+
+final class BlindStolenEvent extends Event {
+  const BlindStolenEvent(this.playerIndex);
+  final int playerIndex;
+}
+
+final class CardPlayedEvent extends Event {
+  const CardPlayedEvent({required this.playerIndex, required this.card});
+  final int playerIndex;
+  final Card card;
+}
+
+final class TrickCollectedEvent extends Event {
+  const TrickCollectedEvent();
+}
+
+final class GameEndedEvent extends Event {
+  const GameEndedEvent();
 }
