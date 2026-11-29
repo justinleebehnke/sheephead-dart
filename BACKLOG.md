@@ -299,6 +299,21 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       `SheepheadAi` interface, with an `explain()` hint string. *Done when:* the rules AI
       beats the random baseline by a statistically clear margin in the sim, AND the same
       rule object can emit a coaching hint in the terminal.
+- [x] **12.5** Principled AI ("v6"), now what `AiKind.rules` builds: the default
+      opponent, every server computer seat, and the hint advisor. Found by simulation
+      (see `AI_PRINCIPLES.md`): a Monte Carlo look-ahead player was the teacher, and
+      each principle was kept only if it won seeded duels. Pick: the beginner-guide
+      patterns weighed by seat, plus later seats pick lighter, and a J♦ hand (forced
+      alone) needs strength 11 (dealer 9). Bury and chop: the guide's (fewest fail suits,
+      most points; chop on 4 sure tricks or strength 12). Play: an ordered list of
+      principles over everything the player knows (every card played, friends and foes,
+      outstanding and boss trump, suits led, the picker's voids), each explaining itself.
+      Results (12k games): +11.5 points a game against 3× the guide AI, +180 against 3×
+      random, level with look-ahead (−0.4).
+- [x] **12.6** Make the better AI the default (done by 12.5).
+- [ ] **12.7** A stronger teacher to find the next principles: look-ahead for picking and
+      burying too, more imagined deals, beliefs for signalling/deception; or train a bot
+      on seeded self-play (maintainer, 2026-11-27). Re-check v6 against human games.
 
 ## Epic 13 — Terminal CLI experience details
 

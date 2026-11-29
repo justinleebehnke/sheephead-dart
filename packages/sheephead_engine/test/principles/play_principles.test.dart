@@ -1,0 +1,838 @@
+import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:test/test.dart';
+
+import '../support/cards.dart';
+
+const _me = PlayerId(0);
+const _left = PlayerId(1);
+const _across = PlayerId(2);
+const _right = PlayerId(3);
+
+const _trump = TrumpEvaluator(TrumpOrders.spitzer);
+const _values = CardValues(_trump, TrickResolver(_trump));
+
+PlayedCardDto _p(PlayerId id, String c) =>
+    PlayedCardDto(playerId: id, card: card(c));
+
+/// A read with sensible defaults: a defender leading a 2v2 hand.
+TableReadDto _read({
+  String hand = '',
+  String? legal,
+  List<PlayedCardDto> trick = const [],
+  bool isLeaster = false,
+  PlayRole role = PlayRole.defender,
+  bool isGoingAlone = false,
+  bool isPartnerRevealed = false,
+  List<PlayerId> friends = const [],
+  List<PlayerId>? playersAfter,
+  bool isPickerLast = false,
+  String outstanding = 'QC 7D QS QH QD JC JS JH JD AD 10D KD 9D 8D',
+  String? boss,
+  List<Suit> ledSuits = const [],
+  bool isWinnerUnbeatable = false,
+}) {
+  final legalCards = cards(legal ?? hand);
+  PlayedCardDto? winning;
+  for (final p in trick) {
+    if (winning == null ||
+        _values.beats(p.card, winning.card, trick.first.card)) {
+      winning = p;
+    }
+  }
+  return TableReadDto(
+    playerId: _me,
+    hand: cards(hand),
+    legalCards: legalCards,
+    trick: trick,
+    isLeaster: isLeaster,
+    role: role,
+    isGoingAlone: isGoingAlone,
+    isPartnerRevealed: isPartnerRevealed,
+    friends: friends,
+    playersAfter:
+        playersAfter ?? [_left, _across, _right].skip(trick.length).toList(),
+    isPickerLast: isPickerLast,
+    outstandingTrump: cards(outstanding),
+    bossTrump: boss == null ? null : card(boss),
+    ledSuits: ledSuits,
+    pickerVoidSuits: const [],
+    winning: winning,
+    trickPoints: trick.fold(0, (s, p) => s + _values.points(p.card)),
+    winningCards: winning == null
+        ? const []
+        : [
+            for (final c in legalCards)
+              if (_values.beats(c, winning.card, trick.first.card)) c,
+          ],
+    isWinnerUnbeatable: isWinnerUnbeatable,
+  );
+}
+
+Card? _played(AdviceDto? advice) => switch (advice?.command) {
+  PlayCardCommandDto(:final card) => card,
+  _ => null,
+};
+
+void main() {
+  group('OnlyCard', () {
+    test('plays a forced card and says it is forced', () {
+      // Given
+      final read = _read(hand: '9D AS', legal: '9D', trick: [_p(_right, 'QC')]);
+
+      // When
+      final advice = const OnlyCard().advise(read);
+
+      // Then
+      expect(_played(advice), card('9D'));
+      expect(advice!.reasons.single, contains('only card'));
+    });
+
+    test('a last card is just played', () {
+      // Given
+      final read = _read(hand: '9D');
+
+      // When
+      final advice = const OnlyCard().advise(read);
+
+      // Then
+      expect(advice!.reasons.single, 'It is your last card.');
+    });
+
+    test('has nothing to say with a choice', () {
+      // When
+      final advice = const OnlyCard().advise(_read(hand: '9D AS'));
+
+      // Then
+      expect(advice, isNull);
+    });
+  });
+
+  group('guards: each principle stays in its own situations', () {
+    test('leading principles say nothing when following', () {
+      // Given
+      final following = _read(
+        hand: 'QC 7D 9D',
+        role: PlayRole.picker,
+        boss: 'QC',
+        trick: [_p(_right, '9S')],
+      );
+      final partner = _read(
+        hand: 'QH 9D',
+        role: PlayRole.partner,
+        trick: [_p(_right, '9S')],
+      );
+      final defender = _read(hand: 'QH 9D', trick: [_p(_right, '9S')]);
+
+      // Then
+      expect(const PickerLeadsHighTrump(_values).advise(following), isNull);
+      expect(const PickerCashesBoss(_values).advise(following), isNull);
+      expect(const PartnerLeadsTrump(_values).advise(partner), isNull);
+      expect(const DefenderLeadsTrump(_values).advise(defender), isNull);
+      expect(const DefenderLeadsFail(_values).advise(defender), isNull);
+      expect(const LeadCheapest(_values).advise(defender), isNull);
+    });
+
+    test('role principles say nothing for another role', () {
+      // Given
+      final defender = _read(hand: 'QH 9D 8D');
+      final picker = _read(hand: 'QH 9D', role: PlayRole.picker);
+
+      // Then
+      expect(const PickerLeadsHighTrump(_values).advise(defender), isNull);
+      expect(const PartnerLeadsTrump(_values).advise(defender), isNull);
+      expect(const DefenderLeadsTrump(_values).advise(picker), isNull);
+    });
+
+    test('following principles say nothing when leading', () {
+      // Given
+      final leading = _read(hand: 'JD KD');
+
+      // Then
+      expect(const KeepHighTrump(_values).advise(leading), isNull);
+      expect(const ThrowCheapest(_values).advise(leading), isNull);
+      expect(const SafeSchmear(_values).advise(leading), isNull);
+      expect(const CoverFriend(_values).advise(leading), isNull);
+      expect(const GiveLittleToFriend(_values).advise(leading), isNull);
+    });
+
+    test('friend principles say nothing when an enemy is winning', () {
+      // Given
+      final read = _read(hand: 'QS 10H', trick: [_p(_right, '10S')]);
+
+      // Then
+      expect(const SafeSchmear(_values).advise(read), isNull);
+      expect(const CoverFriend(_values).advise(read), isNull);
+      expect(const GiveLittleToFriend(_values).advise(read), isNull);
+    });
+  });
+
+  group('explanations', () {
+    test('every principle explains itself', () {
+      // Given
+      final cases = <(IPlayPrinciple, TableReadDto)>[
+        (
+          const CoverFriend(_values),
+          _read(
+            hand: 'QS 9D',
+            trick: [_p(_right, '10H')],
+            friends: const [_right],
+          ),
+        ),
+        (
+          const GiveLittleToFriend(_values),
+          _read(
+            hand: '10H 9D',
+            trick: [_p(_right, 'KH')],
+            friends: const [_right],
+          ),
+        ),
+        (const LeadCheapest(_values), _read(hand: 'KS 9H')),
+        (const LeadFailAce(_values), _read(hand: 'AS 9H')),
+        (
+          const PartnerLeadsTrump(_values),
+          _read(hand: '7D 9D', role: PlayRole.partner, boss: '7D'),
+        ),
+        (
+          const ThrowCheapest(_values),
+          _read(hand: 'AH 9H', trick: [_p(_right, 'QC')]),
+        ),
+      ];
+
+      // Then
+      for (final (principle, read) in cases) {
+        expect(principle.advise(read)!.reasons, isNotEmpty);
+      }
+    });
+
+    test(
+      'a defender is reminded that fail leads keep trump for the defense',
+      () {
+        // When
+        final defender = const LeadFailAce(
+          _values,
+        ).advise(_read(hand: 'AS 9H'));
+        final picker = const LeadFailAce(
+          _values,
+        ).advise(_read(hand: 'AS 9H', role: PlayRole.picker));
+
+        // Then
+        expect(defender!.reasons.last, contains('precious few trump'));
+        expect(picker!.reasons.last, isNot(contains('precious few trump')));
+      },
+    );
+
+    test(
+      'a defender leading points through the picker says what they carry',
+      () {
+        // When
+        final through = const DefenderLeadsFail(
+          _values,
+        ).advise(_read(hand: 'KS 9H'));
+        final pickerLast = const DefenderLeadsFail(
+          _values,
+        ).advise(_read(hand: 'KS 9H', isPickerLast: true));
+
+        // Then
+        expect(through!.reasons.last, contains('carries 4 points'));
+        expect(pickerLast!.reasons.join(' '), isNot(contains('carries')));
+      },
+    );
+
+    test('only a defender is told the picker is the enemy', () {
+      // Given
+      final trick = [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')];
+
+      // When
+      final defender = const SafeSchmear(
+        _values,
+      ).advise(_read(hand: 'AS 9S', trick: trick, friends: const [_across]));
+      final partner = const SafeSchmear(_values).advise(
+        _read(
+          hand: 'AS 9S',
+          trick: trick,
+          friends: const [_across],
+          role: PlayRole.partner,
+        ),
+      );
+      final revealed = const SafeSchmear(_values).advise(
+        _read(
+          hand: 'AS 9S',
+          trick: trick,
+          friends: const [_across],
+          isPartnerRevealed: true,
+        ),
+      );
+
+      // Then
+      expect(defender!.reasons.last, contains('The picker is your enemy'));
+      expect(partner!.reasons.last, isNot(contains('enemy')));
+      expect(revealed!.reasons.last, isNot(contains('enemy')));
+    });
+
+    test('throwing a point card says it gives away the fewest', () {
+      // When
+      final advice = const ThrowCheapest(
+        _values,
+      ).advise(_read(hand: 'AH AS', trick: [_p(_right, 'QC')]));
+
+      // Then
+      expect(advice!.reasons.last, contains('gives away the fewest (11)'));
+    });
+
+    test('winning on the suit led is taking, not trumping in', () {
+      // When
+      final advice = const WinCheaply(
+        _values,
+      ).advise(_read(hand: 'AH 9S', legal: 'AH', trick: [_p(_right, 'KH')]));
+      final overtrump = const WinCheaply(
+        _values,
+      ).advise(_read(hand: 'QC', trick: [_p(_right, '7D')]));
+
+      // Then
+      expect(advice!.summary, 'Take it with the A♥');
+      expect(overtrump!.summary, 'Take it with the Q♣');
+    });
+  });
+
+  group('PartnerLeadsTrump with more trump', () {
+    test('a revealed partner with three trump still leads low', () {
+      // When
+      final advice = const PartnerLeadsTrump(_values).advise(
+        _read(
+          hand: 'QH JS 9D AS',
+          role: PlayRole.partner,
+          isPartnerRevealed: true,
+        ),
+      );
+
+      // Then
+      expect(_played(advice), card('9D'));
+    });
+  });
+
+  group('PickerCashesBoss', () {
+    const principle = PickerCashesBoss(_values);
+
+    test('cashes the boss trump once few trump are out', () {
+      // Given
+      final read = _read(
+        hand: 'QC JD 9S',
+        role: PlayRole.picker,
+        boss: 'QC',
+        outstanding: '7D QS QH QD JC JS JH JD',
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('QC'));
+      expect(advice!.reasons.join(' '), contains('highest trump left'));
+    });
+
+    test('waits while many trump are still out', () {
+      // Given
+      final read = _read(hand: 'QC JD 9S', role: PlayRole.picker, boss: 'QC');
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(advice, isNull);
+    });
+
+    test('is only for the picker on lead', () {
+      // Given
+      final read = _read(hand: 'QC JD 9S', boss: 'QC', outstanding: '7D QS');
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(advice, isNull);
+    });
+  });
+
+  group('PickerLeadsHighTrump', () {
+    const principle = PickerLeadsHighTrump(_values);
+
+    test('leads the highest of two or more trump', () {
+      // Given
+      final read = _read(hand: '8D QH JS 9S', role: PlayRole.picker);
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('QH'));
+    });
+
+    test('a single trump is not enough unless it is the boss', () {
+      // Given
+      final single = _read(hand: 'QH 9S AC', role: PlayRole.picker);
+      final boss = _read(hand: 'QC 9S AC', role: PlayRole.picker, boss: 'QC');
+
+      // When
+      final withSingle = principle.advise(single);
+      final withBoss = principle.advise(boss);
+
+      // Then
+      expect(withSingle, isNull);
+      expect(_played(withBoss), card('QC'));
+    });
+  });
+
+  group('PartnerLeadsTrump', () {
+    const principle = PartnerLeadsTrump(_values);
+
+    test('leads the boss trump when holding it', () {
+      // Given
+      final read = _read(hand: '7D 9D AS', role: PlayRole.partner, boss: '7D');
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('7D'));
+    });
+
+    test('otherwise leads low trump through to the picker', () {
+      // Given
+      final read = _read(hand: 'QH 9D AS', role: PlayRole.partner);
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('9D'));
+      expect(advice!.reasons.join(' '), contains('lead trump to the picker'));
+    });
+
+    test('a revealed partner with one trump leads something else', () {
+      // Given
+      final read = _read(
+        hand: 'QH AS',
+        role: PlayRole.partner,
+        isPartnerRevealed: true,
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(advice, isNull);
+    });
+  });
+
+  group('LeadFailAce', () {
+    const principle = LeadFailAce(_values);
+
+    test('leads an ace, preferring a suit not yet led', () {
+      // Given
+      final read = _read(hand: 'AS AH 9D', ledSuits: const [Suit.spades]);
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('AH'));
+    });
+
+    test('has nothing to say without a fail ace, or when following', () {
+      // Given
+      final noAce = _read(hand: '10S 9H');
+      final following = _read(hand: 'AS', trick: [_p(_right, '9S')]);
+
+      // When
+      final a = principle.advise(noAce);
+      final b = principle.advise(following);
+
+      // Then
+      expect(a, isNull);
+      expect(b, isNull);
+    });
+  });
+
+  group('DefenderLeadsFail', () {
+    const principle = DefenderLeadsFail(_values);
+
+    test('leads the richest card of the longest suit through the picker', () {
+      // Given
+      final read = _read(hand: '10S KS 9S AH QD');
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('10S'));
+      expect(advice!.reasons.join(' '), contains('longest suit'));
+    });
+
+    test('with the picker last, leads cheap from the shortest suit', () {
+      // Given
+      final read = _read(hand: '10S KS 9S KH', isPickerLast: true);
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('KH'));
+      expect(advice!.reasons.join(' '), contains('shortest'));
+    });
+
+    test('prefers a suit that has been led before', () {
+      // Given
+      final read = _read(hand: 'KS 9H', ledSuits: const [Suit.hearts]);
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('9H'));
+    });
+
+    test('never leads trump while holding fail, and is only for defenders', () {
+      // Given
+      final onlyTrump = _read(hand: 'QC 9D');
+      final picker = _read(hand: '9S', role: PlayRole.picker);
+
+      // When
+      final a = principle.advise(onlyTrump);
+      final b = principle.advise(picker);
+
+      // Then
+      expect(a, isNull);
+      expect(b, isNull);
+    });
+  });
+
+  group('DefenderLeadsTrump', () {
+    const principle = DefenderLeadsTrump(_values);
+
+    test('with only trump, leads the boss or else the lowest', () {
+      // Given
+      final withBoss = _read(hand: 'QC 9D', boss: 'QC');
+      final without = _read(hand: 'QH 9D');
+
+      // When
+      final a = principle.advise(withBoss);
+      final b = principle.advise(without);
+
+      // Then
+      expect(_played(a), card('QC'));
+      expect(_played(b), card('9D'));
+    });
+  });
+
+  group('LeadCheapest', () {
+    test('leads the cheapest card', () {
+      // Given
+      final read = _read(hand: 'KS 9H', role: PlayRole.picker);
+
+      // When
+      final advice = const LeadCheapest(_values).advise(read);
+
+      // Then
+      expect(_played(advice), card('9H'));
+    });
+  });
+
+  group('SafeSchmear', () {
+    const principle = SafeSchmear(_values);
+
+    test('schmears the richest card when last behind a friend', () {
+      // Given
+      final read = _read(
+        hand: 'AS 9S',
+        legal: 'AS 9S',
+        trick: [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')],
+        friends: const [_across],
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('AS'));
+      expect(advice!.reasons.join(' '), contains('Get points home'));
+    });
+
+    test('schmears when the winner cannot be beaten', () {
+      // Given
+      final read = _read(
+        hand: '10H 9S',
+        trick: [_p(_right, 'QC')],
+        friends: const [_right],
+        isWinnerUnbeatable: true,
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('10H'));
+    });
+
+    test('schmears when only friends play after', () {
+      // Given
+      final read = _read(
+        hand: '10H 9S',
+        trick: [_p(_across, 'KH'), _p(_right, 'QD')],
+        playersAfter: const [_left],
+        friends: const [_left, _right],
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('10H'));
+    });
+
+    test('holds back when an enemy may still beat the friend', () {
+      // Given
+      final read = _read(
+        hand: '10H 9S',
+        trick: [_p(_right, 'KH')],
+        friends: const [_right],
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(advice, isNull);
+    });
+  });
+
+  group('CoverFriend', () {
+    const principle = CoverFriend(_values);
+
+    test('covers a friend\'s rich trick with a top trump', () {
+      // Given
+      final read = _read(
+        hand: 'QS 9D',
+        trick: [_p(_right, '10H')],
+        friends: const [_right],
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('QS'));
+    });
+
+    test('doesn\'t cover a cheap trick or with a lesser trump', () {
+      // Given
+      final cheap = _read(
+        hand: 'QS 9D',
+        trick: [_p(_right, '9H')],
+        friends: const [_right],
+      );
+      final lesser = _read(
+        hand: 'JS 9D',
+        trick: [_p(_right, '10H')],
+        friends: const [_right],
+      );
+
+      // When
+      final a = principle.advise(cheap);
+      final b = principle.advise(lesser);
+
+      // Then
+      expect(a, isNull);
+      expect(b, isNull);
+    });
+  });
+
+  group('GiveLittleToFriend', () {
+    test('plays the cheapest card under a friend', () {
+      // Given
+      final read = _read(
+        hand: '10H 9D',
+        trick: [_p(_right, 'KH')],
+        friends: const [_right],
+      );
+
+      // When
+      final advice = const GiveLittleToFriend(_values).advise(read);
+
+      // Then
+      expect(_played(advice), card('9D'));
+    });
+  });
+
+  group('WinCheaply', () {
+    const principle = WinCheaply(_values);
+
+    test('beats an enemy with the cheapest winning card', () {
+      // Given
+      final read = _read(
+        hand: 'QC JH 8D 9S',
+        legal: 'QC JH 8D',
+        trick: [_p(_right, 'KH')],
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('8D'));
+      expect(advice!.summary, 'Trump in with the 8♦');
+    });
+
+    test('has nothing to say when nothing wins', () {
+      // Given
+      final read = _read(hand: '9S', trick: [_p(_right, 'AS')]);
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(advice, isNull);
+    });
+  });
+
+  group('KeepHighTrump', () {
+    test(
+      'follows a trump lead with the lowest trump, not the fewest points',
+      () {
+        // Given
+        final read = _read(hand: 'JD KD', trick: [_p(_right, 'QC')]);
+
+        // When
+        final advice = const KeepHighTrump(_values).advise(read);
+
+        // Then
+        expect(_played(advice), card('KD'));
+      },
+    );
+  });
+
+  group('ThrowCheapest', () {
+    test('throws the cheapest card it cannot win with', () {
+      // Given
+      final read = _read(
+        hand: 'AH 9H',
+        trick: [_p(_right, 'QC')],
+        legal: 'AH 9H',
+      );
+
+      // When
+      final advice = const ThrowCheapest(_values).advise(read);
+
+      // Then
+      expect(_played(advice), card('9H'));
+    });
+  });
+
+  group('LeasterPlay', () {
+    const principle = LeasterPlay(_values);
+
+    test('stays out of other hands', () {
+      // Given
+      final read = _read(hand: '9S');
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(advice, isNull);
+    });
+
+    test('leads the weakest card', () {
+      // Given
+      final read = _read(hand: 'QC 9S', isLeaster: true);
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('9S'));
+    });
+
+    test('ducks with its richest losing card', () {
+      // Given
+      final read = _read(
+        hand: '10H KH',
+        trick: [_p(_right, 'AH')],
+        isLeaster: true,
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('10H'));
+    });
+
+    test('forced to win, wins with the fewest points', () {
+      // Given
+      final read = _read(
+        hand: 'QC 9D',
+        trick: [_p(_right, '9S')],
+        isLeaster: true,
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(_played(advice), card('9D'));
+    });
+  });
+
+  group('PrincipledPlayAdvisor', () {
+    test('the first principle that applies decides', () {
+      // Given
+      final advisor = PrincipledPlayAdvisor(
+        _FixedReader(_read(hand: 'AS 9S')),
+        [_Never(), const LeadFailAce(_values), const LeadCheapest(_values)],
+      );
+
+      // When
+      final advice = advisor.advise(_view());
+
+      // Then
+      expect(_played(advice), card('AS'));
+    });
+
+    test('has nothing to say outside trick play', () {
+      // Given
+      final advisor = PrincipledPlayAdvisor(
+        _FixedReader(_read(hand: 'AS')),
+        const [LeadCheapest(_values)],
+      );
+
+      // When
+      final advice = advisor.advise(_view(phase: const PickPhaseViewDto()));
+
+      // Then
+      expect(advice, isNull);
+    });
+  });
+}
+
+PlayerViewDto _view({PhaseViewDto phase = const TrickPlayPhaseViewDto()}) =>
+    PlayerViewDto(
+      id: _me,
+      hand: const [],
+      opponents: const [],
+      isMyTurnToAct: true,
+      phase: phase,
+    );
+
+class _FixedReader implements ITableReader {
+  _FixedReader(this._read);
+
+  final TableReadDto _read;
+
+  @override
+  TableReadDto read(PlayerViewDto view, TrickPlayPhaseViewDto phase) => _read;
+}
+
+class _Never implements IPlayPrinciple {
+  @override
+  AdviceDto? advise(TableReadDto read) => null;
+}

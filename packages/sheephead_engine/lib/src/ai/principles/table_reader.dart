@@ -1,0 +1,145 @@
+import '../../card.dart';
+import '../../game_config.dart';
+import '../../phase_view.dto.dart';
+import '../../played_card.dto.dart';
+import '../../player_view.dto.dart';
+import '../../relative_seat.dart';
+import 'card_values.interface.dart';
+import 'table_read.dto.dart';
+import 'table_reader.interface.dart';
+
+/// Reads a trick-play view the way a player who remembers every card would.
+class TableReader implements ITableReader {
+  const TableReader(this._config, this._values);
+
+  final GameConfig _config;
+  final ICardValues _values;
+
+  @override
+  TableReadDto read(PlayerViewDto view, TrickPlayPhaseViewDto phase) {
+    final me = view.id;
+    final stealer = view.isIStealer
+        ? me
+        : view.opponents.where((o) => o.isStealer).firstOrNull?.id;
+    final picker = view.isIPicker
+        ? me
+        : view.opponents.where((o) => o.isPicker).firstOrNull?.id;
+    final declarer = stealer ?? picker;
+    final isGoingAlone =
+        stealer != null ||
+        view.isIGoingAlone ||
+        view.opponents.any((o) => o.isPicker && o.isGoingAlone);
+
+    final plays = [
+      for (final taken in phase.history) ...taken.plays,
+      ...phase.trick,
+    ];
+    final played = {for (final p in plays) p.card};
+    final revealedPartner = plays
+        .where((p) => p.card == _config.partnerCard)
+        .firstOrNull
+        ?.playerId;
+
+    final role = me == declarer
+        ? PlayRole.picker
+        : view.isIPartner
+        ? PlayRole.partner
+        : PlayRole.defender;
+    final others = [for (final o in view.opponents) o.id];
+    final friends = switch (role) {
+      PlayRole.picker => [
+        if (!isGoingAlone && revealedPartner != null) revealedPartner,
+      ],
+      PlayRole.partner => [?declarer],
+      PlayRole.defender => [
+        for (final id in others)
+          if (id != declarer && id != revealedPartner) id,
+      ],
+    };
+
+    // Seats in playing order after the viewer: left, across, right.
+    final order = [
+      for (final seat in RelativeSeat.values)
+        for (final o in view.opponents)
+          if (o.seat == seat) o.id,
+    ];
+    final toPlay = _config.playerCount - 1 - phase.trick.length;
+    final playersAfter = order.take(toPlay).toList();
+
+    final outstanding = [
+      for (final c in _config.trumpOrder)
+        if (!played.contains(c) && !view.hand.contains(c)) c,
+    ];
+    final unplayed = _config.trumpOrder.where((c) => !played.contains(c));
+    final top = unplayed.firstOrNull;
+    final boss = top != null && view.hand.contains(top) ? top : null;
+
+    final ledSuits = <Suit>[];
+    final pickerVoid = <Suit>[];
+    for (final trick in [
+      for (final taken in phase.history) taken.plays,
+      phase.trick,
+    ]) {
+      if (trick.isEmpty) continue;
+      final lead = trick.first.card;
+      if (_values.isTrump(lead)) continue;
+      if (!identical(trick, phase.trick) && !ledSuits.contains(lead.suit)) {
+        ledSuits.add(lead.suit);
+      }
+      for (final p in trick) {
+        final showsOut = _values.isTrump(p.card) || p.card.suit != lead.suit;
+        if (p.playerId == declarer && showsOut) {
+          if (!pickerVoid.contains(lead.suit)) pickerVoid.add(lead.suit);
+        }
+      }
+    }
+
+    PlayedCardDto? winning;
+    for (final p in phase.trick) {
+      if (winning == null ||
+          _values.beats(p.card, winning.card, phase.trick.first.card)) {
+        winning = p;
+      }
+    }
+    final lead = phase.trick.firstOrNull?.card;
+    final winningCards = winning == null
+        ? <Card>[]
+        : [
+            for (final c in phase.legalCards)
+              if (_values.beats(c, winning.card, lead!)) c,
+          ];
+    final unseen = [
+      for (final c in _config.deckComposition.cards)
+        if (!played.contains(c) && !view.hand.contains(c)) c,
+    ];
+    final isUnbeatable =
+        winning != null &&
+        !unseen.any((c) => _values.beats(c, winning!.card, lead!));
+
+    return TableReadDto(
+      playerId: me,
+      hand: view.hand,
+      legalCards: phase.legalCards,
+      trick: phase.trick,
+      isLeaster: view.isLeaster,
+      role: role,
+      isGoingAlone: isGoingAlone,
+      isPartnerRevealed: revealedPartner != null,
+      friends: friends,
+      playersAfter: playersAfter,
+      isPickerLast:
+          phase.trick.isEmpty && declarer != null && order.last == declarer,
+      outstandingTrump: outstanding,
+      bossTrump: boss,
+      ledSuits: ledSuits,
+      pickerVoidSuits: pickerVoid,
+      winning: winning,
+      trickPoints: phase.trick.fold(
+        0,
+        (sum, p) => sum + _values.points(p.card),
+      ),
+      winningCards: winningCards,
+      isWinnerUnbeatable: isUnbeatable,
+    );
+  }
+}

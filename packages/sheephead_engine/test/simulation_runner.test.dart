@@ -118,6 +118,33 @@ void main() {
       expect(factory.createAi(AiKind.rules, config, seed: 1), isA<AdvisedAi>());
     });
 
+    test(
+      'the principled AI plays whole games, the same way for the same seed',
+      () {
+        SimulationResultDto run() => _runner.run(
+          SimulationRequestDto(
+            config: config,
+            seats: const [
+              AiKind.rules,
+              AiKind.random,
+              AiKind.rules,
+              AiKind.random,
+            ],
+            games: 20,
+            seed: 3,
+          ),
+        );
+
+        final first = run();
+        final second = run();
+
+        expect(
+          first.standings.map((s) => s.totalPoints),
+          second.standings.map((s) => s.totalPoints),
+        );
+      },
+    );
+
     test('the advisor recommends what the rules AI does', () {
       final session = const EngineFactory().createSession(
         config,

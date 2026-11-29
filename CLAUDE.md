@@ -336,12 +336,19 @@ resolution; crack/recrack doublers; bury-legality rules.
   Each method returns the `Command` to submit — the AI is an external
   command-producer against the same contract as any other client, with no
   privileged access to engine internals.
-- Implement strategic knowledge as **rule objects that both score a decision and
-  can explain themselves**, so the same rule powers AI play and the human coaching
-  hint. (Example concept: "keep stopper.")
+- Implement strategic knowledge as **rule objects that both decide and explain
+  themselves**, so the same rule powers AI play and the human coaching hint. Card
+  play is an ordered list of `IPlayPrinciple`s over a `TableReadDto` (everything
+  the player knows from every card played): the first principle that applies
+  decides. `AiKind.rules` is this principled AI; see `AI_PRINCIPLES.md` for each
+  principle and the simulation evidence behind it.
 - Provide a `RandomAi` baseline and a headless simulation runner (seeded) to
   benchmark any rules-based AI against random over large samples. AI changes
   should be validated by simulation, not vibes.
+- Benchmark a candidate principle as a seeded duel: one AI with the change
+  against three of the current best, 12,000 games. Keep it only if it wins
+  points. A Monte Carlo look-ahead player is the occasional final exam and a
+  source of ideas, never the routine test.
 
 ---
 

@@ -37,9 +37,18 @@ class _FixedAdvisor implements IAdvisor {
   );
 }
 
+class _CommandAdvisor implements IAdvisor {
+  _CommandAdvisor(this._command);
+
+  final CommandDto Function(PlayerId) _command;
+
+  @override
+  AdviceDto? advise(PlayerViewDto view) =>
+      AdviceDto(command: _command(view.id), summary: '', reasons: const []);
+}
+
 void main() {
   final config = GameConfig.spitzer4();
-  const trump = TrumpEvaluator(TrumpOrders.spitzer);
 
   group('HandEvaluator', () {
     final evaluator = HandEvaluator(config);
@@ -76,26 +85,6 @@ void main() {
     });
   });
 
-  group('PickAdvisor', () {
-    final advisor = PickAdvisor(_CountingEvaluator(), threshold: 3);
-
-    test('picks at the threshold', () {
-      final advice = advisor.advise(
-        _view('QC 7D QS', const PickPhaseViewDto()),
-      );
-      expect((advice.command as PickCommandDto).playerId, _id);
-      expect(advice.summary, 'Pick');
-    });
-
-    test('passes just below it, and says what was missing', () {
-      final advice = advisor.advise(_view('QC 7D', const PickPhaseViewDto()));
-      expect((advice.command as PassCommandDto).playerId, _id);
-      expect(advice.summary, 'Pass');
-      expect(advice.reasons.single, contains('strength of 2'));
-      expect(advice.reasons.single, contains('at least 3'));
-    });
-  });
-
   group('StealAdvisor', () {
     final advisor = StealAdvisor(_CountingEvaluator(), threshold: 3);
 
@@ -111,125 +100,6 @@ void main() {
       final advice = advisor.advise(_view('QC 7D', const StealPhaseViewDto()));
       expect((advice.command as DeclineStealCommandDto).playerId, _id);
       expect(advice.reasons.single, contains('strength of 2'));
-    });
-  });
-
-  group('BuryAdvisor', () {
-    BuryAdvisor advisor({int chopThreshold = 99}) => BuryAdvisor(
-      config,
-      trump,
-      _CountingEvaluator(),
-      chopThreshold: chopThreshold,
-    );
-
-    BuryCommandDto buryFor(
-      String hand, {
-      bool isChopAllowed = true,
-      List<Card> announced = const [],
-      int chopThreshold = 99,
-    }) =>
-        advisor(chopThreshold: chopThreshold)
-                .advise(
-                  _view(
-                    hand,
-                    BuryPhaseViewDto(
-                      isChopAllowed: isChopAllowed,
-                      announcedBuryCards: announced,
-                    ),
-                  ),
-                )
-                .command
-            as BuryCommandDto;
-
-    test('buries fail tens before anything else', () {
-      final bury = buryFor('QC 7D QS QH 10C 10S 9H KH');
-      expect(bury.cards.toSet(), cards('10C 10S').toSet());
-      expect(bury.playerId, _id);
-    });
-
-    test('never buries trump while fail is available', () {
-      final bury = buryFor('QC 7D QS QH JD 8D 9C 9S');
-      expect(bury.cards.toSet(), cards('9C 9S').toSet());
-    });
-
-    test('prefers a ten over an ace of a long suit', () {
-      final bury = buryFor('QC 7D QS AC KC 9C 10H 10S');
-      expect(bury.cards.toSet(), cards('10H 10S').toSet());
-    });
-
-    test('prefers a card that empties a suit over one that does not', () {
-      // K♥ is alone in its suit; the clubs are four deep.
-      final bury = buryFor('QC 7D QS KH KC 9C AC 10C');
-      expect(bury.cards, contains(card('KH')));
-    });
-
-    test('forced to bury trump, gives up the weakest and keeps the J♦', () {
-      final bury = buryFor(
-        'QC 7D QS QH JD 8D 9D KD',
-        isChopAllowed: false,
-        announced: cards('JD'),
-      );
-      expect(bury.cards.toSet(), cards('8D 9D').toSet());
-      expect(bury.chop, isFalse);
-    });
-
-    test('does not chop below the threshold', () {
-      expect(
-        buryFor('QC 7D QS QH 10C 10S 9H KH', chopThreshold: 7).chop,
-        isFalse,
-      );
-    });
-
-    test('chops when the kept cards reach the threshold', () {
-      expect(
-        buryFor('QC 7D QS QH 10C 10S 9H KH', chopThreshold: 6).chop,
-        isTrue,
-      );
-    });
-
-    test('does not chop when chopping is not allowed', () {
-      final bury = buryFor(
-        'QC 7D QS QH 10C 10S 9H KH',
-        isChopAllowed: false,
-        chopThreshold: 6,
-      );
-      expect(bury.chop, isFalse);
-    });
-
-    test('explains each buried card and the chop', () {
-      final advice = advisor(chopThreshold: 6).advise(
-        _view(
-          'QC 7D QS QH 10C 10S 9H KH',
-          const BuryPhaseViewDto(isChopAllowed: true),
-        ),
-      );
-      expect(advice.summary, 'Bury 10♣ and 10♠ and chop');
-      expect(advice.reasons, hasLength(3));
-      expect(advice.reasons.first, contains('banks 10 points'));
-      expect(advice.reasons.first, contains('run out of clubs'));
-      expect(advice.reasons.last, contains('alone'));
-    });
-
-    test('does not claim to void a suit that stays long', () {
-      final advice = advisor().advise(
-        _view(
-          'QC 7D QS 10C KC 9C AC 10S',
-          const BuryPhaseViewDto(isChopAllowed: true),
-        ),
-      );
-      final clubReason = advice.reasons.firstWhere((r) => r.contains('10♣'));
-      expect(clubReason, isNot(contains('run out')));
-      expect(advice.summary, isNot(contains('chop')));
-    });
-
-    test('says so when it has to bury trump', () {
-      final advice = advisor().advise(
-        _view(
-          'QC 7D QS QH JC 8D 9D KD',
-          const BuryPhaseViewDto(isChopAllowed: true),
-        ),
-      );
-      expect(advice.reasons.first, contains('weakest trump'));
     });
   });
 
@@ -273,13 +143,14 @@ void main() {
 
   group('AdvisedAi', () {
     final ai = AdvisedAi(
-      pick: PickAdvisor(_CountingEvaluator(), threshold: 1),
-      bury: BuryAdvisor(config, trump, _CountingEvaluator(), chopThreshold: 99),
-      steal: StealAdvisor(_CountingEvaluator(), threshold: 1),
-      play: PlayAdvisor(
-        const PlayAnalyst(TrickResolver(trump), trump),
-        const [],
-        const [],
+      pick: _CommandAdvisor((id) => PickCommandDto(id)),
+      bury: _CommandAdvisor(
+        (id) =>
+            BuryCommandDto(playerId: id, cards: cards('9C 9S'), chop: false),
+      ),
+      steal: _CommandAdvisor((id) => StealCommandDto(id)),
+      play: _CommandAdvisor(
+        (id) => PlayCardCommandDto(playerId: id, card: cards('QC').single),
       ),
     );
 
