@@ -2,6 +2,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 
 import 'protocol_codec.interface.dart';
 import 'table_seat.dto.dart';
+import 'turn_clock.dto.dart';
 
 /// Thrown internally when input does not have the expected shape; always
 /// caught and turned into a null decode.
@@ -109,6 +110,7 @@ class ProtocolCodec implements IProtocolCodec {
         'kind': s.kind.name,
         'name': s.name,
         'isConnected': s.isConnected,
+        'isAutopilot': s.isAutopilot,
       },
   ];
 
@@ -121,9 +123,34 @@ class ProtocolCodec implements IProtocolCodec {
           kind: _enum(TableSeatKind.values, _map(entry)['kind']),
           name: _string(_map(entry)['name']),
           isConnected: _bool(_map(entry)['isConnected']),
+          // Absent from older servers: nobody on autopilot.
+          isAutopilot: _map(entry)['isAutopilot'] == null
+              ? false
+              : _bool(_map(entry)['isAutopilot']),
         ),
     ],
   );
+
+  @override
+  Map<String, Object?>? encodeTurnClock(TurnClockDto? clock) => clock == null
+      ? null
+      : {
+          'seat': clock.seat,
+          'secondsLeft': clock.secondsLeft,
+          'canExtend': clock.canExtend,
+        };
+
+  @override
+  TurnClockDto? decodeTurnClock(Object? json) => json == null
+      ? null
+      : _read(() {
+          final map = _map(json);
+          return TurnClockDto(
+            seat: _int(map['seat']),
+            secondsLeft: _int(map['secondsLeft']),
+            canExtend: _bool(map['canExtend']),
+          );
+        });
 
   // --- views -------------------------------------------------------------
 
@@ -144,6 +171,25 @@ class ProtocolCodec implements IProtocolCodec {
     'isIPartner': view.isIPartner,
     'isIStealer': view.isIStealer,
     'isIRobbed': view.isIRobbed,
+    'partnerEstimates': [
+      for (final e in view.partnerEstimates)
+        {'id': e.playerId.value, 'percent': e.percent, 'evidence': e.evidence},
+    ],
+    'standings': [for (final s in view.standings) _encodeScore(s)],
+    'handsRemaining': view.handsRemaining,
+    'sittingOutId': ?view.sittingOutId?.value,
+    'isISittingOut': view.isISittingOut,
+    'isCountingAidAllowed': view.isCountingAidAllowed,
+    if (view.revealed case final r?)
+      'revealed': {
+        'hands': [
+          for (final h in r.hands)
+            {'id': h.playerId.value, 'cards': h.cards.map(encodeCard).toList()},
+        ],
+        'blind': r.blind.map(encodeCard).toList(),
+        'buried': r.buried.map(encodeCard).toList(),
+        'actingId': ?r.actingId?.value,
+      },
   };
 
   @override
@@ -165,8 +211,66 @@ class ProtocolCodec implements IProtocolCodec {
       isIPartner: _bool(map['isIPartner']),
       isIStealer: _bool(map['isIStealer']),
       isIRobbed: _bool(map['isIRobbed']),
+      // Absent from older servers: no estimates.
+      partnerEstimates: [
+        for (final e
+            in map['partnerEstimates'] == null
+                ? const <Object?>[]
+                : _list(map['partnerEstimates']))
+          _decodeEstimate(e),
+      ],
+      // Absent from older servers: no game progress.
+      standings: [
+        for (final s
+            in map['standings'] == null
+                ? const <Object?>[]
+                : _list(map['standings']))
+          _decodeScore(s),
+      ],
+      handsRemaining: map['handsRemaining'] == null
+          ? 0
+          : _int(map['handsRemaining']),
+      sittingOutId: map['sittingOutId'] == null
+          ? null
+          : _player(map['sittingOutId']),
+      // Absent from older servers: everyone plays.
+      isISittingOut: map['isISittingOut'] == null
+          ? false
+          : _bool(map['isISittingOut']),
+      // Absent from older servers, which had no such setting: allowed.
+      isCountingAidAllowed: map['isCountingAidAllowed'] == null
+          ? true
+          : _bool(map['isCountingAidAllowed']),
+      revealed: map['revealed'] == null
+          ? null
+          : _decodeRevealed(map['revealed']),
     );
   });
+
+  RevealedCardsDto _decodeRevealed(Object? json) {
+    final map = _map(json);
+    return RevealedCardsDto(
+      hands: [
+        for (final h in _list(map['hands']))
+          RevealedHandDto(
+            playerId: _player(_map(h)['id']),
+            cards: _cards(_map(h)['cards']),
+          ),
+      ],
+      blind: _cards(map['blind']),
+      buried: _cards(map['buried']),
+      actingId: map['actingId'] == null ? null : _player(map['actingId']),
+    );
+  }
+
+  PartnerEstimateDto _decodeEstimate(Object? json) {
+    final map = _map(json);
+    return PartnerEstimateDto(
+      playerId: _player(map['id']),
+      percent: _int(map['percent']),
+      evidence: [for (final line in _list(map['evidence'])) _string(line)],
+    );
+  }
 
   Map<String, Object?> _encodeSeated(SeatedPlayer p) => {
     'id': p.id.value,
@@ -234,6 +338,7 @@ class ProtocolCodec implements IProtocolCodec {
       'type': 'trickResult',
       'cardPlayed': encodeCard(p.cardPlayed),
       'trickWinnerId': p.trickWinnerId.value,
+      'layingDownId': ?p.layingDownId?.value,
     },
     HandResultPhaseViewDto p => {
       'type': 'handResult',
@@ -285,6 +390,9 @@ class ProtocolCodec implements IProtocolCodec {
       'trickResult' => TrickResultPhaseViewDto(
         cardPlayed: _card(map['cardPlayed']),
         trickWinnerId: _player(map['trickWinnerId']),
+        layingDownId: map['layingDownId'] == null
+            ? null
+            : _player(map['layingDownId']),
       ),
       'handResult' => HandResultPhaseViewDto(
         results: [for (final s in _list(map['results'])) _decodeScore(s)],

@@ -6,18 +6,28 @@ import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'game_table.interface.dart';
-import 'seat.dto.dart';
+import 'table_messages.dart';
 
 /// One player's live connection to a table. It pushes the player's own view
 /// on connect and after every state the game moves through, and turns the
 /// player's messages into commands for their seat — never anyone else's.
 class PlayerSocket implements IGameObserver {
-  PlayerSocket(this._channel, this._table, this._seat, this._codec) {
+  PlayerSocket(
+    this._channel,
+    this._table,
+    this._seat,
+    this._codec,
+    this._messages,
+  ) {
     _table.connect(_seat.value, _channel.sink.close);
     _table.session.addObserver(this);
     _sendView();
-    _seatWatch = _table.seatChanges.listen((_) => _sendSeats());
-    _sendSeats();
+    _seatWatch = _table.seatChanges.listen((_) => _sendTable());
+    _sendTable();
+    _clockWatch = _table.turnClockChanges.listen(
+      (_) => _send(_messages.turnClock(_table)),
+    );
+    _send(_messages.turnClock(_table));
     _channel.stream.listen(
       (message) => _receive(message),
       onDone: _closed,
@@ -29,30 +39,21 @@ class PlayerSocket implements IGameObserver {
   final IGameTable _table;
   final PlayerId _seat;
   final IProtocolCodec _codec;
+  final TableMessages _messages;
+  late final StreamSubscription<void> _clockWatch;
   late final StreamSubscription<void> _seatWatch;
 
   void _closed() {
     _table.session.removeObserver(this);
+    _clockWatch.cancel();
     _seatWatch.cancel();
     _table.disconnect(_seat.value, _channel.sink.close);
   }
 
-  void _sendSeats() => _send({
-    'type': 'seats',
-    'seats': _codec.encodeSeats([
-      for (final (index, seat) in _table.seats.indexed)
-        TableSeatDto(
-          seat: index,
-          kind: switch (seat.kind) {
-            SeatKind.open => TableSeatKind.open,
-            SeatKind.human => TableSeatKind.human,
-            SeatKind.ai => TableSeatKind.ai,
-          },
-          name: seat.name,
-          isConnected: seat.isConnected,
-        ),
-    ]),
-  });
+  void _sendTable() {
+    _send(_messages.seats(_table));
+    _send(_messages.observers(_table));
+  }
 
   @override
   void onChanged() => _sendView();
@@ -73,6 +74,23 @@ class PlayerSocket implements IGameObserver {
       final seat = json['seat'];
       if (seat is! int) return _error('seatAi needs a seat number.');
       final result = _table.seatAi(_seat.value, seat);
+      return _send({
+        'type': 'result',
+        'id': json['id'],
+        'result': _codec.encodeResult(result),
+      });
+    }
+    if (json is Map<String, Object?> && json['type'] == 'moreTime') {
+      return _send({
+        'type': 'result',
+        'id': json['id'],
+        'result': _codec.encodeResult(_table.extendTurn(_seat.value)),
+      });
+    }
+    if (json is Map<String, Object?> && json['type'] == 'autopilot') {
+      final on = json['on'];
+      if (on is! bool) return _error('autopilot needs on: true or false.');
+      final result = _table.setAutopilot(_seat.value, on: on);
       return _send({
         'type': 'result',
         'id': json['id'],

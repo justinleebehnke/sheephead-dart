@@ -25,6 +25,13 @@ class GameFactory {
     bool isLeasterTricklessWinAllowed = false,
     bool isRoundOfDoublesCutEnabled = true,
     bool isTiedHandRoundOfDoubles = true,
+    bool isPartnerOddsShown = false,
+    bool isLastTrickAutoPlayed = true,
+    bool isAutoLayDown = true,
+    bool isFaceUp = false,
+    int seatCount = 4,
+    AiKind opponentKind = AiKind.rules,
+    bool isCountingAidAllowed = true,
   }) {
     final config = GameConfig.spitzer4(
       roundsPerGame: rounds,
@@ -33,22 +40,36 @@ class GameFactory {
       isLeasterTricklessWinAllowed: isLeasterTricklessWinAllowed,
       isRoundOfDoublesCutEnabled: isRoundOfDoublesCutEnabled,
       isTiedHandRoundOfDoubles: isTiedHandRoundOfDoubles,
+      isPartnerOddsShown: isPartnerOddsShown,
+      isLastTrickAutoPlayed: isLastTrickAutoPlayed,
+      isAutoLayDown: isAutoLayDown,
+      isFaceUp: isFaceUp,
+      seatCount: seatCount,
+      isCountingAidAllowed: isCountingAidAllowed,
     );
     const engines = EngineFactory();
     const ais = AiFactory();
     final seed = Random().nextInt(1 << 31);
     final session = engines.createSession(config, engines.createShuffler(seed));
     final opponents = [
-      for (var seat = 1; seat < 4; seat++)
+      for (var seat = 1; seat < seatCount; seat++)
         ais.createPlayer(
           session,
           PlayerId(seat),
-          ais.createAi(AiKind.rules, config, seed: seed + seat),
+          ais.createAi(opponentKind, config, seed: seed + seat),
         ),
     ];
     opponents.forEach(session.addObserver);
     final controller = TableController(
-      LocalGameClient(session, const PlayerId(0)),
+      LocalGameClient(
+        session,
+        const PlayerId(0),
+        ais.createPlayer(
+          session,
+          const PlayerId(0),
+          ais.createAi(AiKind.rules, config, seed: seed),
+        ),
+      ),
       ais.createAdvisor(config),
     );
     for (final opponent in opponents) {
@@ -60,6 +81,17 @@ class GameFactory {
   IServerInfo serverInfo() => HttpServerInfo(server);
 
   ILobby lobby() => HttpLobby(server, const ProtocolCodec(), _seats);
+
+  /// Watches [code] as an observer: every card face up, nothing to play.
+  Future<TableController> watch(String code, String name) async {
+    final client = await lobby().watch(code, name);
+    return TableController(
+      client,
+      const AiFactory().createAdvisor(GameConfig.spitzer4()),
+      tableCode: code.trim().toUpperCase(),
+      isObserving: true,
+    );
+  }
 
   Future<TableController> online(String code, String name) async {
     final client = await lobby().sitDown(code, name);

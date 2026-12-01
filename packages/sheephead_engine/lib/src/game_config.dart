@@ -30,6 +30,7 @@ enum AllPassRule {
 class GameConfig {
   const GameConfig({
     required this.playerCount,
+    int? seatCount,
     required this.handSize,
     required this.blindSize,
     required this.roundsPerGame,
@@ -44,9 +45,19 @@ class GameConfig {
     this.gameEnd = GameEndRule.endOnSchedule,
     this.allPass = AllPassRule.doubles,
     this.isLeasterTricklessWinAllowed = false,
-  });
+    this.isPartnerOddsShown = false,
+    this.isLastTrickAutoPlayed = false,
+    this.isAutoLayDown = false,
+    this.isFaceUp = false,
+    this.isCountingAidAllowed = true,
+  }) : seatCount = seatCount ?? playerCount;
 
+  /// Players in each hand.
   final int playerCount;
+
+  /// Seats at the table. One more than [playerCount] means the dealer sits
+  /// each hand out ("dealer sits"); a round is still one deal per seat.
+  final int seatCount;
   final int handSize;
   final int blindSize;
 
@@ -85,6 +96,27 @@ class GameConfig {
   /// fewest points pay nothing.
   final bool isLeasterTricklessWinAllowed;
 
+  /// A table setting: every player's view carries each other player's chance
+  /// of being the hidden partner, with the evidence. Display only; it does
+  /// not change the rules.
+  final bool isPartnerOddsShown;
+
+  /// A table setting: once five tricks are taken, the engine plays the last
+  /// one itself (every player has one card, so nothing is left to decide).
+  final bool isLastTrickAutoPlayed;
+
+  /// A table setting: once a player is certain, from what they have seen, to
+  /// take every remaining trick, the engine plays the rest of the hand.
+  final bool isAutoLayDown;
+
+  /// A table setting for teaching: every player sees every hand, the blind
+  /// and the bury, so the table can talk each choice through.
+  final bool isFaceUp;
+
+  /// A table setting: players may switch on counting aids (a card tracker,
+  /// a trump count, points taken this hand). Display only.
+  final bool isCountingAidAllowed;
+
   static GameConfig spitzer4({
     int roundsPerGame = 4,
     bool isStealTheBlindEnabled = true,
@@ -94,8 +126,15 @@ class GameConfig {
     GameEndRule gameEnd = GameEndRule.endOnSchedule,
     AllPassRule allPass = AllPassRule.doubles,
     bool isLeasterTricklessWinAllowed = false,
+    bool isPartnerOddsShown = false,
+    bool isLastTrickAutoPlayed = false,
+    bool isAutoLayDown = false,
+    bool isFaceUp = false,
+    int seatCount = 4,
+    bool isCountingAidAllowed = true,
   }) => GameConfig(
     playerCount: 4,
+    seatCount: seatCount,
     handSize: 6,
     blindSize: 2,
     roundsPerGame: roundsPerGame,
@@ -110,5 +149,10 @@ class GameConfig {
     gameEnd: gameEnd,
     allPass: allPass,
     isLeasterTricklessWinAllowed: isLeasterTricklessWinAllowed,
+    isPartnerOddsShown: isPartnerOddsShown,
+    isLastTrickAutoPlayed: isLastTrickAutoPlayed,
+    isAutoLayDown: isAutoLayDown,
+    isFaceUp: isFaceUp,
+    isCountingAidAllowed: isCountingAidAllowed,
   );
 }

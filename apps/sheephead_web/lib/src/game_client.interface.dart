@@ -18,9 +18,24 @@ abstract interface class IGameClient {
   /// for a game in this browser.
   Stream<List<TableSeatDto>> get seats;
 
+  /// The names of everyone observing an online table, each time it
+  /// changes. Never fires for a game in this browser.
+  Stream<List<String>> get observers;
+
   /// Asks for a computer player in [seat]: an empty seat, or one whose
   /// player is disconnected.
   Future<CommandResultDto> seatAi(int seat);
+
+  /// The decision being timed at an online table with a turn timer, each
+  /// time it changes; null when none is. Never fires for an offline game.
+  Stream<TurnClockDto?> get turnClock;
+
+  /// Asks for more time on this player's current decision.
+  Future<CommandResultDto> askMoreTime();
+
+  /// The computer plays this seat while the player is away ([on]), or
+  /// stops when they are back.
+  Future<CommandResultDto> setAutopilot({required bool on});
 
   void close();
 }

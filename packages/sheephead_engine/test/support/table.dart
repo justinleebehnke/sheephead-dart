@@ -5,7 +5,7 @@ import 'stacked_shuffler.dart';
 /// Drives a real session through its public contract for tests, and records
 /// every snapshot seat 0 was shown.
 class Table implements IGameObserver {
-  Table(this.session) {
+  Table(this.session, {this.seats = 4}) {
     session.addObserver(this);
   }
 
@@ -14,9 +14,13 @@ class Table implements IGameObserver {
       config ?? GameConfig.spitzer4(),
       StackedShuffler(deals),
     ),
+    seats: config?.seatCount ?? 4,
   );
 
   final IGameSession session;
+
+  /// Seats at the table (five when the dealer sits).
+  final int seats;
   final List<PlayerViewDto> snapshots = [];
 
   @override
@@ -34,7 +38,7 @@ class Table implements IGameObserver {
 
   /// The seat the engine is waiting on, or null when the game is over.
   int? get acting {
-    for (var seat = 0; seat < 4; seat++) {
+    for (var seat = 0; seat < seats; seat++) {
       if (view(seat).isMyTurnToAct) return seat;
     }
     return null;

@@ -2,12 +2,11 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter/services.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 
+import 'card_guide.dart';
 import 'card_widget.dart';
+import 'counting.dart';
 
 import 'table_controller.dart';
-
-/// Marks trump on the cards in view (the house variant's trump order).
-const _trump = TrumpEvaluator(TrumpOrders.spitzer);
 
 class TableScreen extends StatelessWidget {
   const TableScreen({super.key, required this.controller});
@@ -20,77 +19,288 @@ class TableScreen extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final view = controller.view;
-        return Scaffold(
-          backgroundColor: const Color(0xFF1B5E20),
-          appBar: AppBar(
-            title: Text(
-              controller.tableCode == null
-                  ? 'Sheephead — vs computer'
-                  : 'Table ${controller.tableCode}',
-            ),
-            actions: [
-              if (controller.tableCode != null)
-                IconButton(
-                  tooltip: 'Copy table code',
-                  icon: const Icon(Icons.copy),
-                  onPressed: () => Clipboard.setData(
-                    ClipboardData(text: controller.tableCode!),
+        return CardGuideScope(
+          isOn: controller.isCardGuide,
+          child: Scaffold(
+            backgroundColor: const Color(0xFF1B5E20),
+            appBar: AppBar(
+              title: Text(
+                controller.tableCode == null
+                    ? 'Sheephead — vs computer'
+                    : controller.isObserving
+                    ? 'Watching table ${controller.tableCode}'
+                    : 'Table ${controller.tableCode}',
+              ),
+              actions: [
+                if (controller.tableCode != null)
+                  IconButton(
+                    tooltip: 'Copy table code',
+                    icon: const Icon(Icons.copy),
+                    onPressed: () => Clipboard.setData(
+                      ClipboardData(text: controller.tableCode!),
+                    ),
                   ),
+                IconButton(
+                  tooltip: 'Tricks taken this hand',
+                  icon: const Icon(Icons.history),
+                  onPressed: view.phase is TrickPlayPhaseViewDto
+                      ? () => _showHistory(
+                          context,
+                          controller.isWatching ? null : view.id,
+                          controller.nameOf,
+                          (view.phase as TrickPlayPhaseViewDto).history,
+                        )
+                      : null,
                 ),
-              IconButton(
-                tooltip: 'Tricks taken this hand',
-                icon: const Icon(Icons.history),
-                onPressed: view.phase is TrickPlayPhaseViewDto
-                    ? () => _showHistory(
-                        context,
-                        view,
-                        (view.phase as TrickPlayPhaseViewDto).history,
-                      )
-                    : null,
-              ),
-              TextButton.icon(
-                onPressed: controller.hint,
-                icon: const Icon(Icons.lightbulb_outline),
-                label: const Text('Hint'),
-              ),
-            ],
-          ),
-          body: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: Column(
-                  children: [
-                    if (controller.connection != null)
-                      _Banner(controller.connection!, Colors.orange),
-                    if (controller.waiting case final waiting?)
-                      _WaitingBanner(
-                        text: waiting.text,
-                        onSeatComputer: switch (waiting.openSeat) {
-                          final int seat => () => controller.seatComputer(seat),
-                          null => null,
-                        },
+                if (!controller.isWatching && !controller.isAutopilot)
+                  IconButton(
+                    tooltip: 'Play for me',
+                    icon: const Icon(Icons.directions_walk),
+                    onPressed: () => controller.setAutopilot(on: true),
+                  ),
+                if (!controller.isWatching)
+                  TextButton.icon(
+                    onPressed: controller.hint,
+                    icon: const Icon(Icons.lightbulb_outline),
+                    label: const Text('Hint'),
+                  ),
+                PopupMenuButton<VoidCallback>(
+                  tooltip: 'Help settings',
+                  onSelected: (toggle) => toggle(),
+                  itemBuilder: (context) => [
+                    CheckedPopupMenuItem(
+                      value: controller.toggleAutoHint,
+                      checked: controller.isAutoHint,
+                      child: const Text('Hint automatically'),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: controller.toggleCardGuide,
+                      checked: controller.isCardGuide,
+                      child: const Text('Card guide'),
+                    ),
+                    if (controller.isCountingAidAllowed) ...[
+                      CheckedPopupMenuItem(
+                        value: controller.toggleCardTracker,
+                        checked: controller.showsCardTracker,
+                        child: const Text('Card tracker'),
                       ),
-                    if (view.isLeaster)
-                      const _Banner(
-                        'Leaster: everyone passed. Fewest points wins.',
-                        Colors.lightBlueAccent,
+                      CheckedPopupMenuItem(
+                        value: controller.toggleTrumpCount,
+                        checked: controller.showsTrumpCount,
+                        child: const Text('Trump count'),
                       ),
-                    if (view.isDoublesHand)
-                      _Banner(_doublesText(view), Colors.amber),
-                    Expanded(child: _TableArea(view: view)),
-                    if (controller.message != null)
-                      _Banner(controller.message!, Colors.white),
-                    _ActionPanel(controller: controller),
-                    _Hand(controller: controller),
-                    const SizedBox(height: 12),
+                      CheckedPopupMenuItem(
+                        value: controller.toggleHandPoints,
+                        checked: controller.showsHandPoints,
+                        child: const Text('Points this hand'),
+                      ),
+                    ],
                   ],
+                ),
+              ],
+            ),
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      // Too short for everything: scroll, never squeeze.
+                      final isShort = box.maxHeight < _comfortableHeight;
+                      final table = _TableArea(
+                        view: view,
+                        nameOf: controller.nameOf,
+                        isObserving: controller.isWatching,
+                      );
+                      final column = Column(
+                        children: [
+                          if (controller.connection != null)
+                            _Banner(controller.connection!, Colors.orange),
+                          if (controller.isAutopilot)
+                            _AwayBanner(
+                              onBack: () => controller.setAutopilot(on: false),
+                            ),
+                          if (view.isISittingOut)
+                            const _Banner(
+                              'You deal this hand and sit out: watching it '
+                              'face up.',
+                              Colors.lightBlueAccent,
+                            )
+                          else if (view.sittingOutId case final sitter?)
+                            _Banner(
+                              '${controller.nameOf(sitter)} deals and sits '
+                              'out this hand.',
+                              Colors.white70,
+                            ),
+                          if (controller.observers.isNotEmpty)
+                            _Banner(
+                              observingText(controller.observers),
+                              Colors.purpleAccent.shade100,
+                            ),
+                          if (controller.waiting case final waiting?)
+                            _WaitingBanner(
+                              text: waiting.text,
+                              onSeatComputer: switch (waiting.openSeat) {
+                                final int seat => () => controller.seatComputer(
+                                  seat,
+                                ),
+                                null => null,
+                              },
+                            ),
+                          if (view.isLeaster)
+                            const _Banner(
+                              'Leaster: everyone passed. Fewest points wins.',
+                              Colors.lightBlueAccent,
+                            ),
+                          if (view.isDoublesHand)
+                            _Banner(_doublesText(view), Colors.amber),
+                          _InfoLine(
+                            view: view,
+                            showHighestOut: controller.isCardGuide,
+                          ),
+                          if (controller.showsCardTracker ||
+                              controller.showsTrumpCount ||
+                              controller.showsHandPoints)
+                            _CountingAids(controller: controller),
+                          if (controller.turnClock case final clock?)
+                            _TurnClockBar(
+                              text:
+                                  clock.seat == view.id.value &&
+                                      !controller.isWatching
+                                  ? 'Your turn: ${controller.secondsLeft}s left'
+                                  : '${controller.nameOf(PlayerId(clock.seat))}: '
+                                        '${controller.secondsLeft}s left',
+                              onMoreTime:
+                                  clock.seat == view.id.value &&
+                                      clock.canExtend &&
+                                      !controller.isWatching
+                                  ? controller.askMoreTime
+                                  : null,
+                            ),
+                          if (isShort)
+                            SizedBox(height: _tableHeight, child: table)
+                          else
+                            Expanded(child: table),
+                          _MessageBar(controller.message),
+                          _ActionPanel(controller: controller),
+                          if (view.revealed case final revealed?)
+                            _Revealed(
+                              revealed: revealed,
+                              nameOf: controller.nameOf,
+                              // A player's own hand is shown below as usual.
+                              hidden: controller.isWatching ? null : view.id,
+                            ),
+                          if (!controller.isWatching)
+                            _Hand(controller: controller),
+                          const SizedBox(height: 12),
+                        ],
+                      );
+                      return isShort
+                          ? SingleChildScrollView(child: column)
+                          : column;
+                    },
+                  ),
                 ),
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Hands left; with the card guide on, the highest card nobody has played
+/// yet. Scores sit by each player's name.
+class _InfoLine extends StatelessWidget {
+  const _InfoLine({required this.view, required this.showHighestOut});
+  final PlayerViewDto view;
+  final bool showHighestOut;
+
+  @override
+  Widget build(BuildContext context) {
+    final highest = showHighestOut ? highestCardOut(view) : null;
+    final parts = [
+      if (view.handsRemaining > 0)
+        view.handsRemaining == 1
+            ? 'Last hand'
+            : '${view.handsRemaining} hands left',
+      if (highest != null)
+        'Highest card still out: ${rankText(highest.rank)}'
+            '${suitText(highest.suit)}'
+            '${view.hand.contains(highest) ? ' (yours)' : ''}',
+    ];
+    if (parts.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+      child: Text(
+        parts.join('   |   '),
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white70, fontSize: 13),
+      ),
+    );
+  }
+}
+
+/// Below this height the table scrolls instead of squeezing.
+const _comfortableHeight = 640.0;
+
+/// The table's height when the screen scrolls.
+const _tableHeight = 320.0;
+
+/// A hint or refusal in one line of fixed height, so the table never jumps;
+/// tap it to read the whole thing.
+class _MessageBar extends StatelessWidget {
+  const _MessageBar(this.message);
+  final String? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = message;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      child: SizedBox(
+        height: 40,
+        child: text == null
+            ? null
+            : Material(
+                color: Colors.white.withValues(alpha: 0.9),
+                borderRadius: BorderRadius.circular(8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      content: Text(text),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('OK'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            text,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.black87),
+                          ),
+                        ),
+                        const Icon(Icons.open_in_full, size: 16),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+      ),
     );
   }
 }
@@ -136,6 +346,140 @@ class _WaitingBanner extends StatelessWidget {
   );
 }
 
+/// Counting aids the player switched on: the trump count, points taken
+/// this hand, and every card with the played ones crossed off. Shown in
+/// trick play, where the tricks to count from are known.
+class _CountingAids extends StatelessWidget {
+  const _CountingAids({required this.controller});
+  final TableController controller;
+
+  static const _failRanks = [Rank.ace, Rank.ten, Rank.king, Rank.nine];
+
+  @override
+  Widget build(BuildContext context) {
+    final view = controller.view;
+    final played = playedCards(view);
+    if (played == null) return const SizedBox.shrink();
+    const style = TextStyle(color: Colors.white, fontSize: 13);
+    Widget row(Key key, String label, List<Card> cards) => Padding(
+      key: key,
+      padding: const EdgeInsets.only(top: 2),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(text: '$label  ', style: style),
+            for (final c in cards)
+              TextSpan(
+                text: '${rankText(c.rank)}${suitText(c.suit)} ',
+                style: style.copyWith(
+                  color: played.contains(c) ? Colors.white38 : Colors.white,
+                  decoration: played.contains(c)
+                      ? TextDecoration.lineThrough
+                      : null,
+                  fontWeight: view.hand.contains(c)
+                      ? FontWeight.bold
+                      : FontWeight.normal,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    final points = handPoints(view) ?? const {};
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (controller.showsTrumpCount)
+            Text('Trump played: ${trumpPlayed(view)} of 14', style: style),
+          if (controller.showsHandPoints)
+            Text(
+              'Points this hand: ${[
+                for (final id in [view.id, for (final o in view.opponents) o.id]) '${id == view.id && !controller.isWatching ? 'You' : controller.nameOf(id)} ${points[id] ?? 0}',
+              ].join(' · ')}',
+              style: style,
+            ),
+          if (controller.showsCardTracker) ...[
+            row(const Key('tracker-trump'), 'Trump', TrumpOrders.spitzer),
+            for (final suit in const [Suit.clubs, Suit.spades, Suit.hearts])
+              row(Key('tracker-${suit.name}'), suitText(suit), [
+                for (final r in _failRanks) Card(suit, r),
+              ]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The countdown on the decision being timed; the player on the clock may
+/// ask once for more time.
+class _TurnClockBar extends StatelessWidget {
+  const _TurnClockBar({required this.text, required this.onMoreTime});
+  final String text;
+  final VoidCallback? onMoreTime;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Icons.timer_outlined, color: Colors.white70, size: 18),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white),
+          ),
+        ),
+        if (onMoreTime != null) ...[
+          const SizedBox(width: 8),
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              visualDensity: VisualDensity.compact,
+            ),
+            onPressed: onMoreTime,
+            child: const Text('More time'),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// The computer is playing for this player; one tap takes the seat back.
+class _AwayBanner extends StatelessWidget {
+  const _AwayBanner({required this.onBack});
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+    padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+    decoration: BoxDecoration(
+      color: Colors.lightGreenAccent.withValues(alpha: 0.9),
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Row(
+      children: [
+        const Expanded(
+          child: Text(
+            'The computer is playing for you while you are away.',
+            style: TextStyle(color: Colors.black87),
+          ),
+        ),
+        FilledButton(onPressed: onBack, child: const Text("I'm back")),
+      ],
+    ),
+  );
+}
+
 class _Banner extends StatelessWidget {
   const _Banner(this.text, this.color);
   final String text;
@@ -154,7 +498,38 @@ class _Banner extends StatelessWidget {
   );
 }
 
-String seatLabel(SeatedPlayer p) {
+/// Tells the table who can see every card, e.g. "Janice is observing".
+String observingText(List<String> names) {
+  final who = names.length == 1
+      ? '${names.single} is'
+      : '${names.sublist(0, names.length - 1).join(', ')} and '
+            '${names.last} are';
+  return '$who observing and can see every card.';
+}
+
+/// What seat 0 has done this hand, as an observer reads it.
+String watchedNotes(PlayerViewDto v) {
+  final notes = [
+    if (v.isIDealer) 'dealer',
+    if (v.isIStealer)
+      'stole the blind'
+    else if (v.isIRobbed)
+      'picked (blind stolen)'
+    else if (v.isIPicker)
+      v.isIGoingAlone ? 'picker (alone)' : 'picker'
+    else if (v.isIPartner)
+      'partner (J♦)',
+  ];
+  return notes.join(', ');
+}
+
+String seatLabel(SeatedPlayer p, String name) {
+  final notes = seatNotes(p);
+  return '$name${notes.isEmpty ? '' : ' · $notes'}';
+}
+
+/// What a player has done this hand, e.g. "dealer, picker".
+String seatNotes(SeatedPlayer p) {
   final notes = [
     if (p.isDealer) 'dealer',
     if (p.isStealer)
@@ -174,10 +549,16 @@ String seatLabel(SeatedPlayer p) {
     else if (p.isPassed)
       'passed',
   ];
-  return 'Player ${p.id.value}${notes.isEmpty ? '' : ' · ${notes.join(', ')}'}';
+  return notes.join(', ');
 }
 
 String selfLabel(PlayerViewDto v) {
+  final notes = selfNotes(v);
+  return 'You${notes.isEmpty ? '' : ' · $notes'}';
+}
+
+/// What the viewer has done this hand, e.g. "you deal, you picked".
+String selfNotes(PlayerViewDto v) {
   final notes = [
     if (v.isIDealer) 'you deal',
     if (v.isIStealer)
@@ -189,12 +570,20 @@ String selfLabel(PlayerViewDto v) {
     else if (v.isIPartner)
       'you are the partner (J♦)',
   ];
-  return 'You${notes.isEmpty ? '' : ' · ${notes.join(', ')}'}';
+  return notes.join(', ');
 }
 
 class _TableArea extends StatelessWidget {
-  const _TableArea({required this.view});
+  const _TableArea({
+    required this.view,
+    required this.nameOf,
+    this.isObserving = false,
+  });
   final PlayerViewDto view;
+  final String Function(PlayerId) nameOf;
+
+  /// Watching from seat 0's chair: that seat is a player, not "You".
+  final bool isObserving;
 
   SeatedPlayer _at(RelativeSeat seat) =>
       view.opponents.firstWhere((o) => o.seat == seat);
@@ -207,58 +596,189 @@ class _TableArea extends StatelessWidget {
     _ => null,
   };
 
+  int? _total(PlayerId id) =>
+      view.standings.where((s) => s.id == id).firstOrNull?.runningTotal;
+
+  Widget _seat(RelativeSeat seat) {
+    final p = _at(seat);
+    return _Seat(
+      name: nameOf(p.id),
+      total: _total(p.id),
+      notes: seatNotes(p),
+      card: p.cardPlayed,
+      estimate: view.partnerEstimates
+          .where((e) => e.playerId == p.id)
+          .firstOrNull,
+      oddsKey: Key('partner-odds-${p.id.value}'),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final phase = view.phase;
-    if (phase is HandResultPhaseViewDto) return _Scores(view: view);
-    if (phase is LeasterResultPhaseViewDto) return _Scores(view: view);
-    if (phase is GameResultPhaseViewDto) return _Scores(view: view);
+    if (phase is HandResultPhaseViewDto ||
+        phase is LeasterResultPhaseViewDto ||
+        phase is GameResultPhaseViewDto) {
+      return _Scores(view: view, nameOf: nameOf, isObserving: isObserving);
+    }
+    // Seats keep a fixed size; only the space between them grows.
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
       child: Column(
         children: [
-          _Seat(player: _at(RelativeSeat.across), view: view),
+          _seat(RelativeSeat.across),
           Expanded(
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                // Long labels wrap rather than push off a phone screen.
-                Flexible(
-                  child: _Seat(player: _at(RelativeSeat.left), view: view),
+                _seat(RelativeSeat.left),
+                Expanded(
+                  child: Center(child: _PlayedSlot(card: _myCard())),
                 ),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: _Seat(player: _at(RelativeSeat.right), view: view),
-                ),
+                _seat(RelativeSeat.right),
               ],
             ),
           ),
-          _PlayedSlot(card: _myCard()),
-          const SizedBox(height: 6),
-          Text(selfLabel(view), style: const TextStyle(color: Colors.white)),
+          _SeatName(
+            name: isObserving ? nameOf(view.id) : 'You',
+            total: _total(view.id),
+            notes: isObserving ? watchedNotes(view) : selfNotes(view),
+          ),
         ],
       ),
     );
   }
 }
 
-class _Seat extends StatelessWidget {
-  const _Seat({required this.player, required this.view});
-  final SeatedPlayer player;
-  final PlayerViewDto view;
+/// A name with its running total, and what the player did, small beneath.
+class _SeatName extends StatelessWidget {
+  const _SeatName({required this.name, required this.total, this.notes = ''});
+  final String name;
+  final int? total;
+  final String notes;
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Text(
-        seatLabel(player),
-        textAlign: TextAlign.center,
-        style: const TextStyle(color: Colors.white),
+  Widget build(BuildContext context) {
+    final t = total;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: name),
+              if (t != null)
+                TextSpan(
+                  text: '  ${t > 0 ? '+$t' : '$t'}',
+                  style: const TextStyle(
+                    color: Colors.amberAccent,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 15),
+        ),
+        if (notes.isNotEmpty)
+          Text(
+            notes,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+      ],
+    );
+  }
+}
+
+class _Seat extends StatelessWidget {
+  const _Seat({
+    required this.name,
+    required this.total,
+    required this.notes,
+    required this.card,
+    required this.estimate,
+    required this.oddsKey,
+  });
+  final String name;
+  final int? total;
+  final String notes;
+  final Card? card;
+  final PartnerEstimateDto? estimate;
+  final Key oddsKey;
+
+  /// Wide enough for a name and its notes; the same on every screen.
+  static const width = 128.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = estimate;
+    return SizedBox(
+      width: width,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _SeatName(name: name, total: total, notes: notes),
+          SizedBox(
+            height: 24,
+            child: e == null
+                ? null
+                : ActionChip(
+                    key: oddsKey,
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: EdgeInsets.zero,
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                    labelStyle: const TextStyle(fontSize: 11),
+                    label: Text(partnerOddsLabel(e)),
+                    onPressed: () => _showEvidence(context, name, e),
+                  ),
+          ),
+          const SizedBox(height: 4),
+          _PlayedSlot(card: card),
+        ],
       ),
-      const SizedBox(height: 6),
-      _PlayedSlot(card: player.cardPlayed),
-    ],
+    );
+  }
+}
+
+/// "Partner" once certain, otherwise the chance.
+String partnerOddsLabel(PartnerEstimateDto estimate) =>
+    switch (estimate.percent) {
+      100 => 'Partner',
+      0 => 'Not partner',
+      final p => 'Partner? $p%',
+    };
+
+void _showEvidence(
+  BuildContext context,
+  String who,
+  PartnerEstimateDto estimate,
+) {
+  showModalBottomSheet<void>(
+    context: context,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            '$who: ${partnerOddsLabel(estimate)}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+          for (final line in estimate.evidence)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.search),
+              title: Text(line),
+            ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -279,22 +799,18 @@ class _PlayedSlot extends StatelessWidget {
       ),
       child: card == null
           ? const SizedBox.shrink()
-          : CardWidget(
-              card!,
-              key: ValueKey(card!.label),
-              small: true,
-              isTrump: _trump.isTrump(card!),
-            ),
+          : CardWidget(card!, key: ValueKey(card!.label), small: true),
     ),
   );
 }
 
 void _showHistory(
   BuildContext context,
-  PlayerViewDto view,
+  PlayerId? me,
+  String Function(PlayerId) nameOf,
   List<TakenTrickDto> history,
 ) {
-  String who(PlayerId id) => id == view.id ? 'You' : 'Player ${id.value}';
+  String who(PlayerId id) => id == me ? 'You' : nameOf(id);
   showModalBottomSheet<void>(
     context: context,
     builder: (context) => SafeArea(
@@ -321,11 +837,7 @@ void _showHistory(
                           for (final play in trick.plays)
                             Column(
                               children: [
-                                CardWidget(
-                                  play.card,
-                                  small: true,
-                                  isTrump: _trump.isTrump(play.card),
-                                ),
+                                CardWidget(play.card, small: true),
                                 Text(
                                   who(play.playerId),
                                   style: const TextStyle(fontSize: 11),
@@ -343,8 +855,14 @@ void _showHistory(
 }
 
 class _Scores extends StatelessWidget {
-  const _Scores({required this.view});
+  const _Scores({
+    required this.view,
+    required this.nameOf,
+    required this.isObserving,
+  });
   final PlayerViewDto view;
+  final String Function(PlayerId) nameOf;
+  final bool isObserving;
 
   @override
   Widget build(BuildContext context) {
@@ -360,94 +878,107 @@ class _Scores extends StatelessWidget {
         ? 0
         : scores.map((s) => s.runningTotal).reduce((a, b) => a > b ? a : b);
     String name(PlayerScore s) => s.id == view.id
-        ? selfLabel(view)
-        : seatLabel(view.opponents.firstWhere((o) => o.id == s.id));
+        ? (isObserving
+              ? [
+                  nameOf(view.id),
+                  if (watchedNotes(view).isNotEmpty) watchedNotes(view),
+                ].join(' · ')
+              : selfLabel(view))
+        : switch (view.opponents.where((o) => o.id == s.id).firstOrNull) {
+            final seated? => seatLabel(seated, nameOf(s.id)),
+            // Not in this hand: the dealer sitting it out.
+            null => '${nameOf(s.id)} · sat out',
+          };
     String signed(int n) => n > 0 ? '+$n' : '$n';
+    // Scrolls rather than overflow when the screen is short.
     return Center(
-      child: Container(
-        margin: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                isGameOver
-                    ? 'Game over'
-                    : phase is LeasterResultPhaseViewDto
-                    ? 'Leaster result'
-                    : 'Hand result',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              if (phase is LeasterResultPhaseViewDto) ...[
-                const SizedBox(height: 4),
-                Text(switch (phase.winnerId) {
-                  null => 'Tied for fewest points: no payout.',
-                  final w when w == view.id => 'You win the Leaster!',
-                  final w => 'Player ${w.value} wins the Leaster.',
-                }),
-                const SizedBox(height: 8),
-                const Text('The blind was:'),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final card in phase.blind)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: CardWidget(
-                          card,
-                          small: true,
-                          isTrump: _trump.isTrump(card),
+      child: SingleChildScrollView(
+        child: Container(
+          margin: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isGameOver
+                      ? 'Game over'
+                      : phase is LeasterResultPhaseViewDto
+                      ? 'Leaster result'
+                      : 'Hand result',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                if (phase is LeasterResultPhaseViewDto) ...[
+                  const SizedBox(height: 4),
+                  Text(switch (phase.winnerId) {
+                    null => 'Tied for fewest points: no payout.',
+                    final w when w == view.id && !isObserving =>
+                      'You win the Leaster!',
+                    final w => '${nameOf(w)} wins the Leaster.',
+                  }),
+                  const SizedBox(height: 8),
+                  const Text('The blind was:'),
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final card in phase.blind)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: CardWidget(card, small: true),
                         ),
+                    ],
+                  ),
+                ],
+                if (phase is HandResultPhaseViewDto) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'The picking side took ${phase.pickingSideCardPoints} '
+                    'card points.',
+                  ),
+                  if (phase.isNoTrickPenalty)
+                    const Text(
+                      'The picker took no trick: they pay everyone the penalty.',
+                    ),
+                  if (phase.isTiedHand)
+                    const Text('60/60: a round of doubles follows.'),
+                ],
+                if (phase is GameResultPhaseViewDto &&
+                    phase.endedOnPassedOutHand)
+                  const Text('The final hand was passed out.'),
+                const SizedBox(height: 12),
+                DataTable(
+                  dataRowMinHeight: 36,
+                  dataRowMaxHeight: 40,
+                  headingRowHeight: 40,
+                  columns: [
+                    const DataColumn(label: Text('Player')),
+                    if (!isGameOver)
+                      const DataColumn(label: Text('Hand'), numeric: true),
+                    const DataColumn(label: Text('Total'), numeric: true),
+                  ],
+                  rows: [
+                    for (final s in scores)
+                      DataRow(
+                        cells: [
+                          DataCell(
+                            Text(
+                              '${name(s)}'
+                              '${isGameOver && s.runningTotal == top ? '  🏆' : ''}',
+                            ),
+                          ),
+                          if (!isGameOver) DataCell(Text(signed(s.handPoints))),
+                          DataCell(Text(signed(s.runningTotal))),
+                        ],
                       ),
                   ],
                 ),
               ],
-              if (phase is HandResultPhaseViewDto) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'The picking side took ${phase.pickingSideCardPoints} '
-                  'card points.',
-                ),
-                if (phase.isNoTrickPenalty)
-                  const Text(
-                    'The picker took no trick: they pay everyone the penalty.',
-                  ),
-                if (phase.isTiedHand)
-                  const Text('60/60: a round of doubles follows.'),
-              ],
-              if (phase is GameResultPhaseViewDto && phase.endedOnPassedOutHand)
-                const Text('The final hand was passed out.'),
-              const SizedBox(height: 12),
-              DataTable(
-                columns: [
-                  const DataColumn(label: Text('Player')),
-                  if (!isGameOver)
-                    const DataColumn(label: Text('Hand'), numeric: true),
-                  const DataColumn(label: Text('Total'), numeric: true),
-                ],
-                rows: [
-                  for (final s in scores)
-                    DataRow(
-                      cells: [
-                        DataCell(
-                          Text(
-                            '${name(s)}'
-                            '${isGameOver && s.runningTotal == top ? '  🏆' : ''}',
-                          ),
-                        ),
-                        if (!isGameOver) DataCell(Text(signed(s.handPoints))),
-                        DataCell(Text(signed(s.runningTotal))),
-                      ],
-                    ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -462,7 +993,9 @@ class _ActionPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final view = controller.view;
+    // An observer watches from seat 0's chair but is never that player.
     final id = view.id;
+    final me = controller.isWatching ? null : id;
     final myTurn = view.isMyTurnToAct;
     final (String prompt, List<Widget> buttons) = switch (view.phase) {
       PickPhaseViewDto() when myTurn => (
@@ -486,9 +1019,17 @@ class _ActionPanel extends StatelessWidget {
         <Widget>[],
       ),
       TrickResultPhaseViewDto p => (
-        p.trickWinnerId == id
-            ? 'You take the trick!'
-            : 'Player ${p.trickWinnerId.value} takes the trick.',
+        switch (p.layingDownId) {
+          final PlayerId down when down == me =>
+            'You lay down: you will win all remaining tricks.',
+          final PlayerId down =>
+            '${controller.nameOf(down)} lays down and will win all '
+                'remaining tricks.',
+          null =>
+            p.trickWinnerId == me
+                ? 'You take the trick!'
+                : '${controller.nameOf(p.trickWinnerId)} takes the trick.',
+        },
         [_button('Continue', controller.proceed)],
       ),
       AllPassPhaseViewDto p => (
@@ -561,6 +1102,72 @@ class _ActionPanel extends StatelessWidget {
       FilledButton(onPressed: onPressed, child: Text(label));
 }
 
+/// Every hand, the blind and the bury, face up: what an observer sees in
+/// place of a hand of their own.
+class _Revealed extends StatelessWidget {
+  const _Revealed({required this.revealed, required this.nameOf, this.hidden});
+  final RevealedCardsDto revealed;
+  final String Function(PlayerId) nameOf;
+
+  /// A hand to leave out: the viewer's own, shown as their hand instead.
+  final PlayerId? hidden;
+
+  Widget _row(Key key, String label, List<Card> cards, {bool toAct = false}) =>
+      Padding(
+        key: key,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 96,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: toAct ? Colors.amberAccent : Colors.white,
+                  fontWeight: toAct ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final c in cards)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 3),
+                        child: CardWidget(c, width: 30),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final hand in revealed.hands)
+        if (hand.playerId != hidden)
+          _row(
+            Key('revealed-hand-${hand.playerId.value}'),
+            nameOf(hand.playerId),
+            hand.cards,
+            toAct: hand.playerId == revealed.actingId,
+          ),
+      if (revealed.blind.isNotEmpty)
+        _row(const Key('revealed-blind'), 'Blind', revealed.blind),
+      if (revealed.buried.isNotEmpty)
+        _row(const Key('revealed-bury'), 'Buried', revealed.buried),
+    ],
+  );
+}
+
 class _Hand extends StatelessWidget {
   const _Hand({required this.controller});
   final TableController controller;
@@ -582,20 +1189,18 @@ class _Hand extends StatelessWidget {
           BuryPhaseViewDto() when myTurn => CardWidget(
             card,
             width: width,
-            isTrump: _trump.isTrump(card),
             selected: controller.burySelection.contains(card),
             onTap: () => controller.toggleBury(card),
           ),
           TrickPlayPhaseViewDto p when myTurn => CardWidget(
             card,
             width: width,
-            isTrump: _trump.isTrump(card),
             enabled: p.legalCards.contains(card),
             onTap: () => controller.act(
               PlayCardCommandDto(playerId: view.id, card: card),
             ),
           ),
-          _ => CardWidget(card, width: width, isTrump: _trump.isTrump(card)),
+          _ => CardWidget(card, width: width),
         };
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,

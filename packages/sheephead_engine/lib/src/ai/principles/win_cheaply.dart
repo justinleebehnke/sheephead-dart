@@ -23,9 +23,17 @@ class WinCheaply implements IPlayPrinciple {
       reasons: [
         'The ${winning.card.label} is winning for the other side, with '
             '${read.trickPoints} points on the table.',
-        'The ${card.label} is the cheapest card that beats it. Win as '
-            'cheaply as you can: a friend behind you may still help, and '
-            'your high trump is worth more later.',
+        if (read.playersAfter.any(read.friends.contains))
+          'The ${card.label} is the cheapest card that beats it. Win as '
+              'cheaply as you can: a friend behind you may still help, and '
+              'your high trump is worth more later.'
+        else if (read.playersAfter.isEmpty)
+          'You play last, so the ${card.label}, the cheapest card that beats '
+              'it, takes the trick for sure.'
+        else
+          'The ${card.label} is the cheapest card that beats it; your high '
+              'trump is worth more later. Players still to come could beat '
+              'it, so it may not hold.',
       ],
     );
   }

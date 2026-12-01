@@ -1,19 +1,32 @@
 import '../../card.dart';
 import '../../game_config.dart';
 import '../../phase_view.dto.dart';
+import '../../player_id.dart';
 import '../../played_card.dto.dart';
 import '../../player_view.dto.dart';
 import '../../relative_seat.dart';
 import 'card_values.interface.dart';
+import 'partner_reader.interface.dart';
 import 'table_read.dto.dart';
 import 'table_reader.interface.dart';
 
 /// Reads a trick-play view the way a player who remembers every card would.
 class TableReader implements ITableReader {
-  const TableReader(this._config, this._values);
+  const TableReader(
+    this._config,
+    this._values,
+    this._partners, {
+    this.partnerOddsToTrust = 90,
+  });
 
   final GameConfig _config;
   final ICardValues _values;
+  final IPartnerReader _partners;
+
+  /// A player whose chance of being the hidden partner (see
+  /// [IPartnerReader]) reaches this percentage is treated as the partner.
+  /// Chosen by simulation: trusting weaker reads cost points.
+  final int partnerOddsToTrust;
 
   @override
   TableReadDto read(PlayerViewDto view, TrickPlayPhaseViewDto phase) {
@@ -35,10 +48,13 @@ class TableReader implements ITableReader {
       ...phase.trick,
     ];
     final played = {for (final p in plays) p.card};
-    final revealedPartner = plays
-        .where((p) => p.card == _config.partnerCard)
-        .firstOrNull
-        ?.playerId;
+    // Against a lone picker (chop, steal), the J♦ is just a defender's card.
+    final revealedPartner = isGoingAlone
+        ? null
+        : plays
+              .where((p) => p.card == _config.partnerCard)
+              .firstOrNull
+              ?.playerId;
 
     final role = me == declarer
         ? PlayRole.picker
@@ -46,14 +62,27 @@ class TableReader implements ITableReader {
         ? PlayRole.partner
         : PlayRole.defender;
     final others = [for (final o in view.opponents) o.id];
+    final suspected = isGoingAlone || revealedPartner != null
+        ? null
+        : _partners
+              .estimate(view)
+              .where((e) => e.percent >= partnerOddsToTrust)
+              .firstOrNull
+              ?.playerId;
+    final partnerGuess =
+        revealedPartner ??
+        switch (role) {
+          PlayRole.partner => null,
+          _ => suspected,
+        };
     final friends = switch (role) {
       PlayRole.picker => [
-        if (!isGoingAlone && revealedPartner != null) revealedPartner,
+        if (!isGoingAlone && partnerGuess != null) partnerGuess,
       ],
       PlayRole.partner => [?declarer],
       PlayRole.defender => [
         for (final id in others)
-          if (id != declarer && id != revealedPartner) id,
+          if (id != declarer && id != partnerGuess) id,
       ],
     };
 
@@ -116,6 +145,39 @@ class TableReader implements ITableReader {
         winning != null &&
         !unseen.any((c) => _values.beats(c, winning!.card, lead!));
 
+    // Counting trump: whoever failed to follow a trump lead has none left.
+    final trumpVoids = <PlayerId>[];
+    for (final trick in [
+      for (final taken in phase.history) taken.plays,
+      phase.trick,
+    ]) {
+      if (trick.isEmpty || !_values.isTrump(trick.first.card)) continue;
+      for (final p in trick) {
+        if (!_values.isTrump(p.card) && !trumpVoids.contains(p.playerId)) {
+          trumpVoids.add(p.playerId);
+        }
+      }
+    }
+    final isWinnerSafe =
+        isUnbeatable ||
+        (winning != null &&
+            _values.isTrump(winning.card) &&
+            playersAfter.every(trumpVoids.contains));
+
+    final friendThrows = <Suit>[];
+    for (final taken in phase.history) {
+      final lead = taken.plays.first.card;
+      if (_values.isTrump(lead)) continue;
+      for (final p in taken.plays) {
+        final isThrow = !_values.isTrump(p.card) && p.card.suit != lead.suit;
+        if (isThrow &&
+            friends.contains(p.playerId) &&
+            !friendThrows.contains(p.card.suit)) {
+          friendThrows.add(p.card.suit);
+        }
+      }
+    }
+
     return TableReadDto(
       playerId: me,
       hand: view.hand,
@@ -140,6 +202,14 @@ class TableReader implements ITableReader {
       ),
       winningCards: winningCards,
       isWinnerUnbeatable: isUnbeatable,
+      friendThrowSuits: friendThrows,
+      trumpVoids: trumpVoids,
+      isWinnerSafe: isWinnerSafe,
+      isPickerOutOfTrump: declarer != null && trumpVoids.contains(declarer),
+      areEnemiesOutOfTrump: [
+        for (final id in others)
+          if (!friends.contains(id)) id,
+      ].every(trumpVoids.contains),
     );
   }
 }

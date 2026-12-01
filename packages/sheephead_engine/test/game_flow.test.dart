@@ -3,6 +3,7 @@ import 'package:sheephead_engine/src/dealer.interface.dart';
 import 'package:sheephead_engine/src/event.dart';
 import 'package:sheephead_engine/src/game_flow.dart';
 import 'package:sheephead_engine/src/master_game_state.dart';
+import 'package:sheephead_engine/src/trick_auto_player.interface.dart';
 import 'package:test/test.dart';
 
 class _FakeDealer implements IDealer {
@@ -14,8 +15,20 @@ class _FakeDealer implements IDealer {
   );
 }
 
+class _FakeAutoPlayer implements ITrickAutoPlayer {
+  _FakeAutoPlayer([this.event]);
+  final TrickAutoPlayedEvent? event;
+
+  @override
+  TrickAutoPlayedEvent? next(MasterGameState state) => event;
+}
+
 void main() {
-  final flow = GameFlow(GameConfig.spitzer4(roundsPerGame: 2), _FakeDealer());
+  final flow = GameFlow(
+    GameConfig.spitzer4(roundsPerGame: 2),
+    _FakeDealer(),
+    _FakeAutoPlayer(),
+  );
 
   test('a session that has not dealt yet deals with seat 0 as dealer', () {
     final event = flow.next(const MasterGameState());
@@ -34,6 +47,24 @@ void main() {
       const MasterGameState(phase: InternalPhase.trickResult),
     );
     expect(event, isA<TrickCollectedEvent>());
+  });
+
+  test('a trick the engine can play itself is played instead of waiting', () {
+    // Given
+    const autoPlayed = TrickAutoPlayedEvent(plays: []);
+    final autoFlow = GameFlow(
+      GameConfig.spitzer4(),
+      _FakeDealer(),
+      _FakeAutoPlayer(autoPlayed),
+    );
+
+    // When
+    final event = autoFlow.next(
+      const MasterGameState(phase: InternalPhase.trickResult),
+    );
+
+    // Then
+    expect(event, same(autoPlayed));
   });
 
   test('after a settled hand the deal passes to the left', () {

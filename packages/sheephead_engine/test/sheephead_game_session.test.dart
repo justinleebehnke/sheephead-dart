@@ -47,6 +47,16 @@ class _FakeProjector implements IViewProjector {
         isMyTurnToAct: false,
         phase: const PickPhaseViewDto(),
       );
+
+  /// Reports the counter plus 100, to tell a spectator's view apart.
+  @override
+  PlayerViewDto spectate(MasterGameState state) => PlayerViewDto(
+    id: PlayerId(state.handsPlayed + 100),
+    hand: const [],
+    opponents: const [],
+    isMyTurnToAct: false,
+    phase: const PickPhaseViewDto(),
+  );
 }
 
 class _Recorder implements IGameObserver {
@@ -62,6 +72,15 @@ class _Recorder implements IGameObserver {
     seen.add(count);
     _onSeen?.call(count);
   }
+}
+
+class _Spectator implements IGameObserver {
+  _Spectator(this._session, this.seen);
+  final IGameSession _session;
+  final List<int> seen;
+
+  @override
+  void onChanged() => seen.add(_session.spectatorView().id.value);
 }
 
 const _command = PassCommandDto(PlayerId(0));
@@ -98,6 +117,15 @@ void main() {
     session.submit(_command);
 
     expect(recorder.seen, [1, 2]);
+  });
+
+  test('a spectator is shown the state being announced', () {
+    final spectated = <int>[];
+    session.addObserver(_Spectator(session, spectated));
+
+    session.submit(_command);
+
+    expect(spectated, [101, 102]);
   });
 
   test('a refused command is rejected with its reason', () {

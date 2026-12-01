@@ -8,8 +8,9 @@ file wins. When a Sheephead rule is unclear, **ask — do not invent rules.** As
 
 ## What this project is
 
-A configurable **Sheephead** game: a pure-Dart engine plus a terminal harness
-now, a Flutter app (web/iOS/Android) and a Dart multiplayer server later. The
+A configurable **Sheephead** game: a pure-Dart engine, a Dart multiplayer
+server and a Flutter app (web now; iOS/Android later). The terminal client was
+retired; seeded AI benchmarks live in `sheephead_sim`. The
 product goal is "chess.com for Sheephead" — learn, compete, belong — with a
 strong emphasis on **teaching the game** and on **offline solo play against a
 convincing rules-based AI**. Offline play is why the engine must be pure Dart
@@ -28,7 +29,7 @@ packages/
   sheephead_engine/      # pure Dart: cards, deal, rules, scoring, AI. No UI/IO/network.
   sheephead_protocol/    # pure Dart: the JSON wire format for commands, results, views
   sheephead_server/      # HTTP + WebSocket server hosting tables (shelf)
-  sheephead_cli/         # terminal harness: local play, or a client of the server
+  sheephead_sim/         # headless seeded AI benchmark simulations (bin/simulate.dart)
   sheephead_acceptance/  # end-to-end specs driving the real server over HTTP/WS
 apps/
   sheephead_web/         # Flutter web app (play.sheephead.club): offline vs AI, or online.
@@ -102,9 +103,9 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
 ## Architecture invariants (do not violate)
 
 - **The engine depends on nothing.** Dependency direction is strictly
-  `cli → protocol → engine`, `server → protocol → engine` (and later
-  `app → protocol → engine`). The server never depends on the CLI, and the
-  app never depends on the CLI or server. The engine must
+  `server → protocol → engine`, `app → protocol → engine` and
+  `sim → engine`. The app never depends on the server, and nothing depends
+  on the sim. The engine must
   never import Flutter, dart:io, networking, or any sibling package. If you feel
   the urge to import UI/IO into the engine, the design is wrong — stop and ask.
 - **Config is the domain model.** Everything that varies between Sheephead
@@ -122,8 +123,16 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
   master state and derives a per-player view containing only what that player may
   see. A `PlayerView` must never carry another player's concealed cards or the
   blind (except where the rules explicitly allow). Treat a leak here as a bug.
+  The one sanctioned exception is a **spectator** (someone watching who does
+  not play, e.g. an observer): `IGameSession.spectatorView()` carries
+  `revealed` (every hand, the blind, the bury) and is never handed to a
+  player; a player's view has `revealed == null`, except at a **face-up**
+  table (`GameConfig.isFaceUp`, a teaching setting), where every player's
+  view carries it by the table's own rule. In code the watcher
+  is a "spectator" so as not to collide with `IGameObserver`; the UI says
+  "observing".
 - **The engine's public surface is commands, results, and views — not internal
-  events.** Clients (CLI, AI, later a server) submit a sealed `Command`, dispatched
+  events.** Clients (the app, the AI, the server) submit a sealed `Command`, dispatched
   via an exhaustive `switch` — never a registry/lookup that the compiler can't check
   for completeness. The engine returns a sealed `CommandResult`: `Accepted()` or
   `Rejected(reason)`. **Never a thrown exception across this boundary** — errors are
@@ -143,7 +152,7 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
   compile-time guarantee, not a convention. The engine is the sole authority on
   which phase it is and picks the right variant (e.g. a last-hand all-pass emits
   `GameResultPhaseView`, not `AllPassPhaseView`, because there is no redeal).
-  Clients — CLI, AI, later a server — **`switch` exhaustively over `PhaseView`**
+  Clients — the app, the AI, the server — **`switch` exhaustively over `PhaseView`**
   and never reconstruct the phase from a bag of optional flags or heuristics like
   hand size. A phase is a property of the game state on *every* update, orthogonal
   to `isMyTurnToAct` (whether *this* player is the one to act within it). Adding a
@@ -233,28 +242,6 @@ tiny fakes and checks what it does with them.
 
 ---
 
-## CLI display constraints (named assumptions)
-
-The terminal harness targets a standard **80-column terminal**. This is a
-deliberate, named constraint — not an oversight. Consequences:
-
-- **`IGamePhase` implementations own their visual layout.** They format content
-  with 80-column line widths in mind. There is no runtime layout negotiation
-  between `IGamePhase` and `IScreenFrame`.
-- **`IScreenFrame` is thin chrome only.** Its job is: ANSI clear-screen, a
-  consistent error zone, and any fixed header/footer. It does not reflow or
-  reposition content.
-- **No dynamic terminal sizing in v1.** If the user's terminal is narrower than
-  80 columns, content may wrap. That is acceptable for the CLI harness. The
-  Flutter app (later) will handle responsive layout properly.
-
-If you find yourself passing terminal dimensions into `IGamePhase`, or making
-`IScreenFrame` responsible for spatial layout, stop — the design has drifted from
-these named constraints. Either accept 80 columns or move the discussion to the
-Flutter app layer.
-
----
-
 ## The configured default variant: 4-player Spitzer
 
 These are the project's house rules — the default `GameConfig`. **Do not
@@ -317,15 +304,41 @@ configuration, not by changing these.
   same dealer redeals with no doubles, and the scrapped hand does not count as
   one of the game's hands (so a passed-out last hand is redealt too).
 - **Table settings:** the all-pass rule, each round-of-doubles trigger (K♦ cut,
-  60/60), Leaster trickless win and game end are chosen when a table is created
-  (CLI flags, server `POST /tables`, web home screen).
+  60/60), Leaster trickless win, game end, partner odds (display only:
+  every view carries each player's chance of being the hidden partner, with
+  the evidence), auto-play last trick, auto lay down, face up, allow
+  observers and the turn timer are chosen when a table is created (server `POST /tables`,
+  web home screen).
+- **Auto-play last trick / auto lay down (table settings, both on by
+  default; off in a bare `GameConfig`):** the engine plays the sixth trick
+  itself, and plays out the hand once a player is *certain* to take every
+  remaining trick. Certainty is judged only from what that player has seen
+  (cards played, their own hand, the bury if they buried it): on lead, every
+  card they hold beats every unseen card; off lead, every card is a trump
+  above every unseen trump. Checked after each trick; the other cards are
+  each player's first legal card. Each auto-played trick is a single engine
+  event, so no "your turn" snapshot is passed through.
+- **Turn timer (server table setting `turnSeconds`, 0 = off, the
+  default):** timing is a server concern, never the engine's. Each decision
+  by a seated person (not an AI, an empty seat or a player on autopilot)
+  gets the table's seconds; at zero the rules AI makes that one move,
+  journaled like any other. "More time" gives 60 s, once per decision.
 - **Game end (`GameEndRule`, a table setting):** end on schedule (a passed-out
   last hand ends the game, queued doubles are dropped), or play out doubles
   (keep dealing until the doubles queue is empty).
 
+- **Dealer sits (`GameConfig.seatCount` 5, table setting `seats`):** five at
+  the table, four play each hand; the dealer is dealt nothing, scores 0 and
+  watches the hand face up (their view is the spectator-style face-up view,
+  `isISittingOut`). Pick order runs from the dealer's left to the player on
+  their right, who picks last and ends the steal. The K♦ cut card is the
+  last card dealt (to the dealer's right). A round, and a round of doubles,
+  is one deal per seat: 5 hands. `ISeatOrder` is the one owner of who plays
+  and in what order; a player's view lists only the other three in the hand
+  (left/across/right) and names who sits out (`sittingOutId`).
+
 Future config axes to keep in mind so they stay data, not new code paths:
-5-player with the dealer sitting out; leaster as an alternative all-pass
-resolution; crack/recrack doublers; bury-legality rules.
+crack/recrack doublers; bury-legality rules.
 
 ---
 
@@ -349,6 +362,9 @@ resolution; crack/recrack doublers; bury-legality rules.
   against three of the current best, 12,000 games. Keep it only if it wins
   points. A Monte Carlo look-ahead player is the occasional final exam and a
   source of ideas, never the routine test.
+- A principle that duels as **no effect** (within noise) may still ship when
+  it teaches classic, explainable play; record it as "shipped for teaching"
+  in `AI_PRINCIPLES.md`. One that loses points never ships.
 
 ---
 
@@ -375,7 +391,7 @@ inner AAID loop is the only loop. Target shape:
 2. **DSL** — shared vocabulary the specs call: card shorthand, sensible
    defaults, aliasing for isolation.
 3. **Protocol drivers** — the only layer that knows how to talk to the system.
-   One per channel: `CliDriver` now, a server driver later, optionally an
+   One per channel: the server driver (HTTP + WebSocket), optionally an
    in-process engine driver for fast feedback (never a replacement for an
    outside-in driver).
 4. **System under test** — the real program, black-box, through its public
@@ -384,8 +400,8 @@ inner AAID loop is the only loop. Target shape:
    (flags/config on the composition root).
 
 These live in their own package (`packages/sheephead_acceptance`), which may
-depend on both `cli` and `engine`; the `cli → engine` rule is unchanged.
-Existing engine/CLI tests remain as component/unit tests.
+depend on the engine, protocol and server. Engine, server and app tests remain
+as component/unit tests.
 
 ---
 

@@ -128,8 +128,14 @@ void main() {
       expect(const PickerCashesBoss(_values).advise(following), isNull);
       expect(const PartnerLeadsTrump(_values).advise(partner), isNull);
       expect(const DefenderLeadsTrump(_values).advise(defender), isNull);
-      expect(const DefenderLeadsFail(_values).advise(defender), isNull);
-      expect(const LeadCheapest(_values).advise(defender), isNull);
+      expect(
+        const DefenderLeadsFail(_values, CardNames(_values)).advise(defender),
+        isNull,
+      );
+      expect(
+        const LeadCheapest(_values, CardNames(_values)).advise(defender),
+        isNull,
+      );
     });
 
     test('role principles say nothing for another role', () {
@@ -149,10 +155,19 @@ void main() {
 
       // Then
       expect(const KeepHighTrump(_values).advise(leading), isNull);
-      expect(const ThrowCheapest(_values).advise(leading), isNull);
-      expect(const SafeSchmear(_values).advise(leading), isNull);
+      expect(
+        const ThrowCheapest(_values, CardNames(_values)).advise(leading),
+        isNull,
+      );
+      expect(
+        const SafeSchmear(_values, CardNames(_values)).advise(leading),
+        isNull,
+      );
       expect(const CoverFriend(_values).advise(leading), isNull);
-      expect(const GiveLittleToFriend(_values).advise(leading), isNull);
+      expect(
+        const GiveLittleToFriend(_values, CardNames(_values)).advise(leading),
+        isNull,
+      );
     });
 
     test('friend principles say nothing when an enemy is winning', () {
@@ -160,9 +175,15 @@ void main() {
       final read = _read(hand: 'QS 10H', trick: [_p(_right, '10S')]);
 
       // Then
-      expect(const SafeSchmear(_values).advise(read), isNull);
+      expect(
+        const SafeSchmear(_values, CardNames(_values)).advise(read),
+        isNull,
+      );
       expect(const CoverFriend(_values).advise(read), isNull);
-      expect(const GiveLittleToFriend(_values).advise(read), isNull);
+      expect(
+        const GiveLittleToFriend(_values, CardNames(_values)).advise(read),
+        isNull,
+      );
     });
   });
 
@@ -179,21 +200,21 @@ void main() {
           ),
         ),
         (
-          const GiveLittleToFriend(_values),
+          const GiveLittleToFriend(_values, CardNames(_values)),
           _read(
             hand: '10H 9D',
             trick: [_p(_right, 'KH')],
             friends: const [_right],
           ),
         ),
-        (const LeadCheapest(_values), _read(hand: 'KS 9H')),
+        (const LeadCheapest(_values, CardNames(_values)), _read(hand: 'KS 9H')),
         (const LeadFailAce(_values), _read(hand: 'AS 9H')),
         (
           const PartnerLeadsTrump(_values),
           _read(hand: '7D 9D', role: PlayRole.partner, boss: '7D'),
         ),
         (
-          const ThrowCheapest(_values),
+          const ThrowCheapest(_values, CardNames(_values)),
           _read(hand: 'AH 9H', trick: [_p(_right, 'QC')]),
         ),
       ];
@@ -227,9 +248,11 @@ void main() {
         // When
         final through = const DefenderLeadsFail(
           _values,
+          CardNames(_values),
         ).advise(_read(hand: 'KS 9H'));
         final pickerLast = const DefenderLeadsFail(
           _values,
+          CardNames(_values),
         ).advise(_read(hand: 'KS 9H', isPickerLast: true));
 
         // Then
@@ -245,8 +268,9 @@ void main() {
       // When
       final defender = const SafeSchmear(
         _values,
+        CardNames(_values),
       ).advise(_read(hand: 'AS 9S', trick: trick, friends: const [_across]));
-      final partner = const SafeSchmear(_values).advise(
+      final partner = const SafeSchmear(_values, CardNames(_values)).advise(
         _read(
           hand: 'AS 9S',
           trick: trick,
@@ -254,7 +278,7 @@ void main() {
           role: PlayRole.partner,
         ),
       );
-      final revealed = const SafeSchmear(_values).advise(
+      final revealed = const SafeSchmear(_values, CardNames(_values)).advise(
         _read(
           hand: 'AS 9S',
           trick: trick,
@@ -269,14 +293,52 @@ void main() {
       expect(revealed!.reasons.last, isNot(contains('enemy')));
     });
 
+    test('of two equal cards it throws the one from its shortest suit, and '
+        'says why', () {
+      // Given: the 9♠ is the last spade.
+      final read = _read(
+        hand: '9S 9H KH',
+        legal: '9S 9H KH',
+        trick: [_p(_right, 'KC')],
+      );
+
+      // When
+      final advice = ThrowCheapest(
+        _values,
+        const CardNames(_values, isShortSuitPreferred: true),
+      ).advise(read)!;
+
+      // Then
+      expect(_played(advice), card('9S'));
+      expect(advice.summary, 'Throw the 9♠');
+      expect(advice.reasons.join(' '), contains('last spade'));
+      expect(advice.reasons.join(' '), isNot(contains('either')));
+    });
+
+    test('two equal cards are both named, and said to be equal', () {
+      // Given
+      final read = _read(hand: '9S 9H', trick: [_p(_right, 'KC')]);
+
+      // When
+      final advice = ThrowCheapest(
+        _values,
+        const CardNames(_values),
+      ).advise(read)!;
+
+      // Then
+      expect(advice.summary, 'Throw the 9♠ or the 9♥');
+      expect(advice.reasons.join(' '), contains('either will do'));
+    });
+
     test('throwing a point card says it gives away the fewest', () {
       // When
       final advice = const ThrowCheapest(
         _values,
+        CardNames(_values),
       ).advise(_read(hand: 'AH AS', trick: [_p(_right, 'QC')]));
 
       // Then
-      expect(advice!.reasons.last, contains('gives away the fewest (11)'));
+      expect(advice!.reasons.join(' '), contains('gives away the fewest (11)'));
     });
 
     test('winning on the suit led is taking, not trumping in', () {
@@ -454,7 +516,7 @@ void main() {
   });
 
   group('DefenderLeadsFail', () {
-    const principle = DefenderLeadsFail(_values);
+    const principle = DefenderLeadsFail(_values, CardNames(_values));
 
     test('leads the richest card of the longest suit through the picker', () {
       // Given
@@ -465,7 +527,8 @@ void main() {
 
       // Then
       expect(_played(advice), card('10S'));
-      expect(advice!.reasons.join(' '), contains('longest suit'));
+      expect(advice!.reasons.join(' '), contains('Short to, long through'));
+      expect(advice.reasons.join(' '), contains('longest suit'));
     });
 
     test('with the picker last, leads cheap from the shortest suit', () {
@@ -530,7 +593,10 @@ void main() {
       final read = _read(hand: 'KS 9H', role: PlayRole.picker);
 
       // When
-      final advice = const LeadCheapest(_values).advise(read);
+      final advice = const LeadCheapest(
+        _values,
+        CardNames(_values),
+      ).advise(read);
 
       // Then
       expect(_played(advice), card('9H'));
@@ -538,7 +604,7 @@ void main() {
   });
 
   group('SafeSchmear', () {
-    const principle = SafeSchmear(_values);
+    const principle = SafeSchmear(_values, CardNames(_values));
 
     test('schmears the richest card when last behind a friend', () {
       // Given
@@ -656,7 +722,10 @@ void main() {
       );
 
       // When
-      final advice = const GiveLittleToFriend(_values).advise(read);
+      final advice = const GiveLittleToFriend(
+        _values,
+        CardNames(_values),
+      ).advise(read);
 
       // Then
       expect(_played(advice), card('9D'));
@@ -680,6 +749,40 @@ void main() {
       // Then
       expect(_played(advice), card('8D'));
       expect(advice!.summary, 'Trump in with the 8♦');
+    });
+
+    test('only promises help from behind when a friend is there', () {
+      // When
+      final noFriend = const WinCheaply(_values).advise(
+        _read(
+          hand: '8D 9S',
+          legal: '8D',
+          trick: [_p(_left, 'KH')],
+          playersAfter: const [_across],
+        ),
+      );
+      final friend = const WinCheaply(_values).advise(
+        _read(
+          hand: '8D 9S',
+          legal: '8D',
+          trick: [_p(_left, 'KH')],
+          playersAfter: const [_across],
+          friends: const [_across],
+        ),
+      );
+      final last = const WinCheaply(_values).advise(
+        _read(
+          hand: '8D 9S',
+          legal: '8D',
+          trick: [_p(_left, 'KH')],
+          playersAfter: const [],
+        ),
+      );
+
+      // Then
+      expect(noFriend!.reasons.last, contains('may not hold'));
+      expect(friend!.reasons.last, contains('a friend behind you'));
+      expect(last!.reasons.last, contains('for sure'));
     });
 
     test('has nothing to say when nothing wins', () {
@@ -720,7 +823,10 @@ void main() {
       );
 
       // When
-      final advice = const ThrowCheapest(_values).advise(read);
+      final advice = const ThrowCheapest(
+        _values,
+        CardNames(_values),
+      ).advise(read);
 
       // Then
       expect(_played(advice), card('9H'));
@@ -786,10 +892,12 @@ void main() {
   group('PrincipledPlayAdvisor', () {
     test('the first principle that applies decides', () {
       // Given
-      final advisor = PrincipledPlayAdvisor(
-        _FixedReader(_read(hand: 'AS 9S')),
-        [_Never(), const LeadFailAce(_values), const LeadCheapest(_values)],
-      );
+      final advisor =
+          PrincipledPlayAdvisor(_FixedReader(_read(hand: 'AS 9S')), [
+            _Never(),
+            const LeadFailAce(_values),
+            const LeadCheapest(_values, CardNames(_values)),
+          ]);
 
       // When
       final advice = advisor.advise(_view());
@@ -802,7 +910,7 @@ void main() {
       // Given
       final advisor = PrincipledPlayAdvisor(
         _FixedReader(_read(hand: 'AS')),
-        const [LeadCheapest(_values)],
+        const [LeadCheapest(_values, CardNames(_values))],
       );
 
       // When
@@ -810,6 +918,45 @@ void main() {
 
       // Then
       expect(advice, isNull);
+    });
+  });
+
+  group('tutor candidates', () {
+    test('a defender switched to low leads leads the lowest of the suit', () {
+      // Given: the picker plays before friends, so v7 leads rich.
+      final read = _read(hand: 'KS 9S AH');
+
+      // When
+      final low = const DefenderLeadsFail(
+        _values,
+        CardNames(_values),
+        isLowestLed: true,
+      ).advise(read);
+
+      // Then
+      expect(_played(low), card('9S'));
+    });
+
+    test('switched to tens first, a schmear plays a ten before an ace', () {
+      // Given
+      final read = _read(
+        hand: 'AS 10H 9C',
+        trick: [_p(_left, '9H'), _p(_across, 'QC')],
+        friends: const [_across],
+        isWinnerUnbeatable: true,
+        legal: 'AS 10H 9C',
+      );
+
+      // When
+      final advice = const SafeSchmear(
+        _values,
+        CardNames(_values),
+        isTenFirst: true,
+      ).advise(read);
+
+      // Then
+      expect(_played(advice), card('10H'));
+      expect(advice!.reasons.join(' '), contains('ace'));
     });
   });
 }

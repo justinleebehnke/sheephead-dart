@@ -31,6 +31,68 @@ void main() {
     expect(request.isTiedHandRoundOfDoubles, isFalse);
   });
 
+  test('reads the partner-odds setting, off by default', () {
+    expect(valid(<String, Object?>{}).isPartnerOddsShown, isFalse);
+    expect(valid({'partnerOdds': true}).isPartnerOddsShown, isTrue);
+    expect(
+      (parse({'partnerOdds': 'yes'}) as InvalidTableRequest).message,
+      contains('partnerOdds'),
+    );
+  });
+
+  test('reads the auto-play settings, both on by default', () {
+    final defaults = valid(<String, Object?>{});
+    expect(defaults.isLastTrickAutoPlayed, isTrue);
+    expect(defaults.isAutoLayDown, isTrue);
+    final off = valid({'autoLastTrick': false, 'autoLayDown': false});
+    expect(off.isLastTrickAutoPlayed, isFalse);
+    expect(off.isAutoLayDown, isFalse);
+  });
+
+  test('reads how many seats the table has: four, or five when the dealer '
+      'sits', () {
+    expect(valid(<String, Object?>{}).seatCount, 4);
+    expect(valid({'seats': 5}).seatCount, 5);
+    expect(
+      (parse({'seats': 6}) as InvalidTableRequest).message,
+      contains('seats'),
+    );
+    expect(
+      valid({
+        'seats': 5,
+        'aiSeats': {'4': 'rules'},
+      }).aiSeats,
+      {4: AiKind.rules},
+    );
+    expect(
+      (parse({
+                'aiSeats': {'4': 'rules'},
+              })
+              as InvalidTableRequest)
+          .message,
+      contains('seat'),
+    );
+  });
+
+  test('reads whether counting aids are allowed, on by default', () {
+    expect(valid(<String, Object?>{}).isCountingAidAllowed, isTrue);
+    expect(valid({'countingAids': false}).isCountingAidAllowed, isFalse);
+    expect(
+      (parse({'countingAids': 'no'}) as InvalidTableRequest).message,
+      contains('countingAids'),
+    );
+  });
+
+  test('reads whether the table is face up, off by default', () {
+    expect(valid(<String, Object?>{}).isFaceUp, isFalse);
+    expect(valid({'faceUp': true}).isFaceUp, isTrue);
+  });
+
+  test('reads whether observers are allowed, off by default', () {
+    expect(valid(<String, Object?>{}).isObservingAllowed, isFalse);
+    expect(valid({'allowObservers': true}).isObservingAllowed, isTrue);
+  });
+
   test('reads the scrap-and-redeal all-pass rule', () {
     expect(valid({'allPass': 'redeal'}).allPass, AllPassRule.redeal);
   });
@@ -85,6 +147,10 @@ void main() {
     expect(problem({'leasterTricklessWin': 'yes'}), contains('leaster'));
     expect(problem({'cutDoubles': 1}), contains('cutDoubles'));
     expect(problem({'tiedHandDoubles': 'no'}), contains('tiedHandDoubles'));
+    expect(problem({'autoLastTrick': 'no'}), contains('autoLastTrick'));
+    expect(problem({'autoLayDown': 1}), contains('autoLayDown'));
+    expect(problem({'allowObservers': 'yes'}), contains('allowObservers'));
+    expect(problem({'faceUp': 'yes'}), contains('faceUp'));
     expect(problem({'deal': 'QC ZZ'}), contains('ZZ'));
     expect(problem({'deal': 3}), contains('deal'));
     expect(

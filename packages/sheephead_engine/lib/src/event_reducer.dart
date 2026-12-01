@@ -5,6 +5,7 @@ import 'game_config.dart';
 import 'hand_scorer.interface.dart';
 import 'leaster_scorer.interface.dart';
 import 'master_game_state.dart';
+import 'seat_order.interface.dart';
 import 'trick_play.dart';
 import 'trick_resolver.interface.dart';
 import 'trump_evaluator.interface.dart';
@@ -16,6 +17,7 @@ class EventReducer implements IEventReducer {
     this._trump,
     this._scorer,
     this._leasterScorer,
+    this._order,
   );
 
   final GameConfig _config;
@@ -23,6 +25,7 @@ class EventReducer implements IEventReducer {
   final ITrumpEvaluator _trump;
   final IHandScorer _scorer;
   final ILeasterScorer _leasterScorer;
+  final ISeatOrder _order;
 
   @override
   MasterGameState apply(MasterGameState state, Event event) {
@@ -35,11 +38,12 @@ class EventReducer implements IEventReducer {
       BlindStolenEvent e => _copy(
         state,
         phase: InternalPhase.trickPlay,
-        actingIndex: _leftOf(state.dealerIndex),
+        actingIndex: _leftOf(state, state.dealerIndex),
         stealerIndex: e.playerIndex,
       ),
       CardPlayedEvent e => _played(state, e),
       TrickCollectedEvent() => _collected(state),
+      TrickAutoPlayedEvent e => _autoPlayed(state, e),
       GameEndedEvent() => _copy(
         state,
         phase: InternalPhase.gameResult,
@@ -48,17 +52,21 @@ class EventReducer implements IEventReducer {
     };
   }
 
-  /// A round is one deal by every player.
-  int get _roundOfDoubles => _config.playerCount;
+  /// A round is one deal by every seat.
+  int get _roundOfDoubles => _config.seatCount;
 
-  int _leftOf(int seat) => (seat + 1) % _config.playerCount;
+  /// The next player in the hand, passing over a sitting dealer.
+  int _leftOf(MasterGameState state, int seat) =>
+      _order.next(seat, dealer: state.dealerIndex);
 
   /// A fresh hand: everything about the previous hand is dropped; only the
   /// session-long tallies carry over.
   MasterGameState _dealt(MasterGameState state, HandDealtEvent event) {
     final cutCard = _config.roundOfDoublesCutCard;
-    final isCutCardDoubles =
-        cutCard != null && event.hands[event.dealerIndex].last == cutCard;
+    // The cut card is the last card dealt: the dealer's, or the last
+    // player's when the dealer sits.
+    final lastDealt = event.hands[_order.last(dealer: event.dealerIndex)];
+    final isCutCardDoubles = cutCard != null && lastDealt.last == cutCard;
     final pendingDoubles =
         state.pendingDoubles + (isCutCardDoubles ? _roundOfDoubles : 0);
     return MasterGameState(
@@ -66,9 +74,9 @@ class EventReducer implements IEventReducer {
       hands: event.hands,
       blind: event.blind,
       dealerIndex: event.dealerIndex,
-      actingIndex: _leftOf(event.dealerIndex),
+      actingIndex: _order.next(event.dealerIndex, dealer: event.dealerIndex),
       totals: state.totals.isEmpty
-          ? List.filled(_config.playerCount, 0)
+          ? List.filled(_config.seatCount, 0)
           : state.totals,
       handsPlayed: state.handsPlayed,
       pendingDoubles: pendingDoubles,
@@ -83,7 +91,7 @@ class EventReducer implements IEventReducer {
       return _copy(
         state,
         passedIndices: passed,
-        actingIndex: _leftOf(event.playerIndex),
+        actingIndex: _leftOf(state, event.playerIndex),
       );
     }
     if (_config.allPass == AllPassRule.leaster) {
@@ -91,7 +99,7 @@ class EventReducer implements IEventReducer {
         state,
         phase: InternalPhase.trickPlay,
         passedIndices: passed,
-        actingIndex: _leftOf(state.dealerIndex),
+        actingIndex: _leftOf(state, state.dealerIndex),
         isLeaster: true,
       );
     }
@@ -103,7 +111,7 @@ class EventReducer implements IEventReducer {
         clearActing: true,
       );
     }
-    final handsPerGame = _config.roundsPerGame * _config.playerCount;
+    final handsPerGame = _config.roundsPerGame * _config.seatCount;
     final isFinalHand =
         state.handsPlayed + 1 >= handsPerGame &&
         _config.gameEnd == GameEndRule.endOnSchedule;
@@ -138,7 +146,7 @@ class EventReducer implements IEventReducer {
 
     int? partnerIndex;
     if (!event.isGoingAlone) {
-      for (var seat = 0; seat < _config.playerCount; seat++) {
+      for (var seat = 0; seat < _config.seatCount; seat++) {
         if (seat != event.playerIndex &&
             hands[seat].contains(_config.partnerCard)) {
           partnerIndex = seat;
@@ -152,12 +160,13 @@ class EventReducer implements IEventReducer {
     final isStealOffered =
         _config.isStealTheBlindEnabled &&
         !isChop &&
-        event.playerIndex != state.dealerIndex;
+        event.playerIndex != _order.last(dealer: state.dealerIndex);
 
     return _copy(
       state,
       phase: isStealOffered ? InternalPhase.steal : InternalPhase.trickPlay,
       actingIndex: _leftOf(
+        state,
         isStealOffered ? event.playerIndex : state.dealerIndex,
       ),
       hands: hands,
@@ -172,11 +181,15 @@ class EventReducer implements IEventReducer {
     MasterGameState state,
     StealDeclinedEvent event,
   ) {
-    final isLastOffer = event.playerIndex == state.dealerIndex;
+    final isLastOffer =
+        event.playerIndex == _order.last(dealer: state.dealerIndex);
     return _copy(
       state,
       phase: isLastOffer ? InternalPhase.trickPlay : InternalPhase.steal,
-      actingIndex: _leftOf(event.playerIndex),
+      actingIndex: _leftOf(
+        state,
+        isLastOffer ? state.dealerIndex : event.playerIndex,
+      ),
       stealDeclinedIndices: {...state.stealDeclinedIndices, event.playerIndex},
     );
   }
@@ -200,7 +213,7 @@ class EventReducer implements IEventReducer {
         state,
         hands: hands,
         currentTrick: trick,
-        actingIndex: _leftOf(event.playerIndex),
+        actingIndex: _leftOf(state, event.playerIndex),
         isPartnerRevealed: isPartnerRevealed,
       );
     }
@@ -227,6 +240,20 @@ class EventReducer implements IEventReducer {
     );
   }
 
+  MasterGameState _autoPlayed(
+    MasterGameState state,
+    TrickAutoPlayedEvent event,
+  ) {
+    var next = _collected(state);
+    for (final play in event.plays) {
+      next = _played(
+        next,
+        CardPlayedEvent(playerIndex: play.playerIndex, card: play.card),
+      );
+    }
+    return _copy(next, layingDownIndex: event.layingDownIndex);
+  }
+
   MasterGameState _collected(MasterGameState state) {
     if (state.completedTricks.length < _config.handSize) {
       return _copy(
@@ -249,7 +276,7 @@ class EventReducer implements IEventReducer {
       isNoTrickPenalty: outcome.isNoTrickPenalty,
       isTiedHand: outcome.isTiedHand,
       totals: List.unmodifiable([
-        for (var seat = 0; seat < _config.playerCount; seat++)
+        for (var seat = 0; seat < _config.seatCount; seat++)
           state.totals[seat] + outcome.points[seat],
       ]),
       handsPlayed: state.handsPlayed + 1,
@@ -270,7 +297,7 @@ class EventReducer implements IEventReducer {
       handPoints: outcome.points,
       leasterWinnerIndex: outcome.winnerIndex,
       totals: List.unmodifiable([
-        for (var seat = 0; seat < _config.playerCount; seat++)
+        for (var seat = 0; seat < _config.seatCount; seat++)
           state.totals[seat] + outcome.points[seat],
       ]),
       handsPlayed: state.handsPlayed + 1,
@@ -312,6 +339,7 @@ class EventReducer implements IEventReducer {
     bool? isEndedOnPassedOutHand,
     bool? isLeaster,
     int? leasterWinnerIndex,
+    int? layingDownIndex,
   }) {
     return MasterGameState(
       phase: phase ?? state.phase,
@@ -344,6 +372,7 @@ class EventReducer implements IEventReducer {
           isEndedOnPassedOutHand ?? state.isEndedOnPassedOutHand,
       isLeaster: isLeaster ?? state.isLeaster,
       leasterWinnerIndex: leasterWinnerIndex ?? state.leasterWinnerIndex,
+      layingDownIndex: layingDownIndex ?? state.layingDownIndex,
     );
   }
 }

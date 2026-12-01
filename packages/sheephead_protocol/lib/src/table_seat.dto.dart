@@ -7,6 +7,7 @@ class TableSeatDto {
     required this.kind,
     required this.name,
     required this.isConnected,
+    this.isAutopilot = false,
   });
 
   final int seat;
@@ -17,4 +18,7 @@ class TableSeatDto {
 
   /// For a person: whether they are connected right now. AIs always are.
   final bool isConnected;
+
+  /// The computer is playing this seat for its player, who stepped away.
+  final bool isAutopilot;
 }

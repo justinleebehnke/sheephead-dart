@@ -85,8 +85,19 @@ class GuideBuryAdvisor implements IAdvisor {
           'With the top $sure trump you win $sure tricks whatever happens: '
               'enough to go alone.'
         else if (isChopping)
-          'Your trump is strong enough to win alone, and going alone pays '
-              'three times as much.',
+          'Chop: the hand you keep has a strength of $strength, at least the '
+              '$chopStrength it takes to win alone, and going alone pays '
+              'three times as much.'
+        else if (phase.isChopAllowed)
+          'No chop: the hand you keep has a strength of $strength (chop at '
+              '$chopStrength or more) and $sure of the $sureTricksToChop sure '
+              'tricks that would also do. Going alone pays three times as '
+              'much but needs about two more trump than playing with a '
+              'partner. (Strength counts 3 for each of the top five trump, 2 '
+              'for each jack, 1 for any other trump or fail ace.)'
+        else
+          'You hold the J♦, so you cannot chop: there is no partner to cut '
+              'off, and you are playing alone already.',
       ],
     );
   }

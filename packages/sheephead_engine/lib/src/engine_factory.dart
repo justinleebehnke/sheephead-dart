@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'command_interpreter.dart';
+import 'ai/principles/card_values.dart';
+import 'ai/principles/partner_reader.dart';
 import 'dealer.dart';
 import 'engine_factory.interface.dart';
 import 'event_reducer.dart';
@@ -10,9 +12,13 @@ import 'game_flow.dart';
 import 'game_session.interface.dart';
 import 'hand_scorer.dart';
 import 'leaster_scorer.dart';
+import 'hand_sorter.dart';
+import 'lay_down_judge.dart';
 import 'random_shuffler.dart';
+import 'seat_order.dart';
 import 'sheephead_game_session.dart';
 import 'shuffler.interface.dart';
+import 'trick_auto_player.dart';
 import 'trick_resolver.dart';
 import 'trump_evaluator.dart';
 import 'view_projector.dart';
@@ -34,6 +40,7 @@ class EngineFactory implements IEngineFactory {
       );
     }
     final trump = TrumpEvaluator(config.trumpOrder);
+    final order = SeatOrder(config);
     final playRules = FollowSuitRules(trump);
     return SheepheadGameSession(
       CommandInterpreter(config, playRules),
@@ -41,11 +48,28 @@ class EngineFactory implements IEngineFactory {
         config,
         TrickResolver(trump),
         trump,
-        HandScorer(config, trump),
-        LeasterScorer(config),
+        HandScorer(config, trump, order),
+        LeasterScorer(config, order),
+        order,
       ),
-      GameFlow(config, Dealer(config, shuffler)),
-      ViewProjector(config, playRules, trump),
+      GameFlow(
+        config,
+        Dealer(config, shuffler, order),
+        TrickAutoPlayer(
+          config,
+          playRules,
+          LayDownJudge(config, TrickResolver(trump), trump),
+          order,
+        ),
+      ),
+      ViewProjector(
+        config,
+        playRules,
+        trump,
+        PartnerReader(config, CardValues(trump, TrickResolver(trump))),
+        HandSorter(trump),
+        order,
+      ),
     );
   }
 

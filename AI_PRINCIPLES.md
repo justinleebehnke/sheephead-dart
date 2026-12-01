@@ -114,7 +114,7 @@ and the noise is about ±0.2.
 | Candidate (added to v4)                                                      | Duel  |
 |------------------------------------------------------------------------------|-------|
 | "Thou shalt not risk thy only schmear" (don't lead a ten while its ace is out) | +0.02 |
-| Defense: lead long through the picker, short when the picker plays last      | +0.15 |
+| Defense: "Short to, long through" (maintainer's name for it): long suit through the picker, short when the picker plays last | +0.15 |
 | Defense: lead a fail suit again once it has been led                         | +0.12 |
 | Defense: no point-card leads when the picker plays last                      | +0.20 |
 | Partner: play the J♦ only when there are points on the trick                 | −0.03 |
@@ -224,3 +224,210 @@ The simulation prototypes (look-ahead, shadow study, counterfactual flips,
 duel harness) were throwaway code and are no longer in the repo. The
 Leaster principle is new: it was not part of the benchmarks, because the
 default all-pass rule is doubles.
+
+## Reading the partner: calibrated odds, then used in play
+
+`PartnerReader` gives every player's chance of being the hidden partner
+(the partner-odds table setting, and from v6.1 the AI's own read). Its
+numbers were first guesses, so they were measured.
+
+**Calibration.** 12,000 v6 games were logged with who really held the J♦.
+At each of a player's decisions, the estimate was compared with the truth
+(about a million decisions).
+
+- The picker secretly holds the J♦ in **22%** of partnered hands, not the
+  40% a random deal would suggest, because v6 needs a stronger hand to pick
+  with it. The prior is now that measured rate.
+- The old guesses were badly calibrated: a chip saying 60–79% was right
+  80–92% of the time; one saying 10–19% was right 7% of the time.
+- A free fit learned v6's own habits: a trump lead ×80–100, and a fail lead
+  by a non-picker ×0 (v6's partner always leads trump). Those would mislead
+  against people, so the final weights soften them by judgement: a trump
+  lead ×20 and a fail lead ÷3. The rest were fitted around them:
+  schmearing the picker ×1.2, beating the picker ÷5, feeding points to a
+  trick the picker is losing ÷3, and trumping in on a fail lead over a
+  non-picker ×1.5 (a new sign found in the data). Following a trump lead
+  with a top-five trump measured ×1 and was dropped.
+- Log-loss (lower is better): old 0.848, final 0.751. The final weights are
+  deliberately cautious against v6: chips under 30% overstate the real
+  chance, and chips over 70% understate it.
+- Not following a trump lead is a certainty: that player (or the picker)
+  can't hold the J♦.
+
+**Duel.** `TableReader` treats a player as the partner once the odds reach
+a threshold, replacing the old "whoever led trump" guess. One v6 with the
+reader against three plain v6, 12,000 games, same seeds:
+
+| Trust the partner at | vs control |
+|---|---|
+| 50% | −0.05 |
+| 70% | +0.04 |
+| 90% | +0.09 |
+
+90% then took another 36,000 paired games: **+0.072 a game (standard error
+0.011)**. Small, but real, so it is kept: v6 reads the partner at 90%.
+
+**Not done yet:** tracking fail-suit voids in general (who is short in
+which suit), so "short to, long through" can use what play has shown.
+
+## Fix: against a lone picker, the J♦ is just a defender's card
+
+When the picker chopped, or a stealer went alone, the table reader still took
+whoever played the J♦ for the revealed partner. The defenders then left that
+player out of their friends. For example, a defender playing last would not
+schmear onto a fellow defender's winning trick. Now nobody is a revealed
+partner when the picker is alone.
+
+Duel: the fixed v6 against 3× the old reader, 12,000 games on the same seeds as
+a control. Result: **+0.14** a game, with all four chunks positive (+0.11 to
++0.18).
+
+## Learned card play: `AiKind.strongest` (network s2_c)
+
+`AiKind.strongest` picks, buries and steals exactly like the rules AI (v6),
+but chooses its cards with a small neural network: 280 features of what the
+player can see → 256 → 256 → one score per card, the best legal card played.
+
+How it was made, in rounds, each kept only if it beat the one before:
+
+1. **Clone:** trained to copy v6's card choices (99.96% agreement; plays
+   equal to v6).
+2. **Look-ahead labels:** for logged decisions, every legal card was scored by
+   playing the hand out over 40 deals consistent with what the player had seen;
+   the network learned those scores (plus a little of v6, to stay sensible).
+   Opponents were drawn from a pool (v6 variants, a noisy v6, earlier nets) so
+   it would not overfit one style. Rounds s2_a → s2_b → s2_c.
+3. **Exploitability check:** a challenger trained only to beat s2_b still lost
+   to it, so the gains are not a narrow trick.
+
+Panel, s2_c in one seat against three of each opponent, minus a v6 control in
+the same seat on the same deals (points per game, 6,000 games each):
+v6 **+6.62**, noisy v6 +5.81, s2_b +6.17, the challenger +6.40. Seated with
+three s2_b it scores +2.04, so it beats its predecessor outright. Confirmed in
+the engine with `sheephead_sim` (`--seats strongest,rules,rules,rules`, 3,000
+games, seed 77): **+6.98** a game against three rules AIs.
+
+The weights ship inside the engine (`lib/src/ai/learned/strongest_network.g.dart`,
+generated by `tool/export_network.py`). It cannot explain its cards, so hints
+stay with the rules AI. The training pipeline itself is scratch work, not in
+the repo.
+
+## v7: three principles learned from the network
+
+A disagreement study (8,000 seeded games, every seat v6; at each card decision
+both v6 and the s2_c network were asked, and each disagreement was valued by
+look-ahead) found the network differs on 21% of card decisions, worth about
++128 points per 1,000 decisions, concentrated in a few situations. Each was
+written as a principle a player can follow and duelled alone against v6
+(12,000 games, the same deals with v6 in the seat as a paired control):
+
+| Candidate | Duel vs v6 | Kept |
+|---|---|---|
+| **A. `PickerLeadsJack`**: picker on lead while the boss trump is still out leads a jack (or, with none, the lowest trump), not a queen | **+1.11** | yes |
+| **B. `TrumpInForFriend`**: a friend's fail card is winning, an enemy plays after you, you can't follow: trump in with a jack (or the lowest trump) | +0.23 | yes |
+| **C. `ShedFewestTrumpPoints`** (replaces `KeepHighTrump`): following trump you can't win, among jacks and lower give the fewest points, a jack rather than the A♦ or 10♦; never a queen or the 7♦ | +0.15 | yes |
+| D. Picker trumps a fail lead with a jack rather than a rich low diamond | −0.91 | no |
+| E. Of equal fail cards, throw from the shortest suit | +0.01 | no |
+
+Together, **A+B+C: +1.40 a game against v6**; adding E: +1.40 (no effect).
+C's first version gave away queens to save points and lost (−1.12): the
+network only ever swapped a jack for the A♦ or 10♦, which the final rule
+says.
+
+Equal cards are now named together in explanations ("Throw the 9♠ or the
+9♥ … either will do"), because E showed the suit choice between them makes
+no measurable difference.
+
+The network still plays about 5 points a game better than v7: the remaining
+edge is spread over many smaller judgements. Further rounds of the study can
+mine it.
+
+### Tutor ideas tested against v7 (none kept)
+
+From a human tutor app's lessons, each duelled against v7 (12,000 games, v7
+as opponents and as the paired control):
+
+| Candidate | Duel vs v7 |
+|---|---|
+| L. Picker leads the lowest trump (e.g. 8♦) instead of the lowest jack while the boss is out | **−2.53** |
+| W. Defender leads the lowest card of the chosen fail suit (keep the higher one for later) | −0.20 |
+| T. Schmear a ten before an ace (the ace might take a trick later) | −0.04 (no effect) |
+| S. Keep a stopper: on defense, throw from a suit the picker is out of (≤4 points dearer) | +0.01 (no effect) |
+| P. Picker leads a fail loser once 3 or fewer trump are out | −0.14 |
+| F. Defender leads the suit a friend threw off | −0.02 (no effect) |
+| G. Defender trumps with a jack, not a low diamond, with an enemy behind | +0.00 (no effect) |
+| H. The hidden partner never plays the J♦ while another card will do | −0.22 |
+
+L is the instructive one: a jack usually beats the low diamonds the defenders
+hold, so the picker keeps the lead and can draw trump again; an 8♦ hands the
+lead away. "Bleed trump" is right, but keep the lead while doing it. The
+switches stay in the code (off) for future tests.
+
+A caution on S, F and H: they are about reading and signalling. v7's
+opponents in these duels don't read signals (nobody infers anything from a
+partner hiding the J♦ or from a friend's discards beyond what the table read
+already tracks), so a duel against v7 can't reward them. They may still help
+against people; that needs human games, or opponents that read signals.
+
+### Shipped for teaching, not for points
+
+S (`ThrowCheapest(isStopperKept: true)`), F (`LeadFriendsThrow`) and G
+(`DefenderTrumpsHigh`) made no measurable difference against v7 (+0.01,
+−0.02, +0.00), so by the usual rule they would stay out. They are classic
+Sheephead advice and give the hints explanations a player can learn from, at
+no measurable cost, so at the maintainer's request they are on in the rules
+AI. P and H, which lost, stay off.
+
+
+### Disagreement study, round 2 (network vs shipped v7): leads for later
+
+Same method as round 1, every seat playing shipped v7 (`v7:ABCSGF`), 8,000
+games. The network differs on 28% of card decisions, worth about +116 points
+per 1,000 decisions by look-ahead (+128 against v6). Most groups are now
+coin-flips (the network better 45–55% of the time), which is what a mostly
+captured edge looks like. The clear leads, not yet built or duelled:
+
+1. **Picker last to play, trick winnable by trump: throw a fail card instead
+   of trumping** (network better 74% of the time, +4.1 per decision, ~880
+   cases). Likely low-value tricks the picker should let go to keep trump.
+2. **Defender following a trump lead while a friend is winning: play a lower
+   trump than v7's choice** (82%, +0.9, ~7,200 cases).
+3. **Defender on lead with a fail ace: lead trump instead** (73%, +0.4,
+   ~2,500 cases), the reverse of `LeadFailAce` in some situations.
+
+The picker's lead itself (v7's jack vs the network's higher trump) is mixed
+at 45%: no rule there yet.
+
+### Round 2 leads, duelled against shipped v7
+
+| Candidate | Duel vs v7 |
+|---|---|
+| M. `PickerLetsLowTrickGo`: picker playing last throws a fail card on a fail trick worth ≤15 rather than trumping | −0.72 |
+| N. `CoverFriend(isFailLeadOnly)`: don't cover a friend's winner with a top trump on a trump lead | −0.04 (no effect) |
+| **O. `DefenderLeadsLateTrump`**: defender on lead with ≤4 trump out leads trump (boss, else lowest) | **+0.14, confirmed +0.17 on fresh deals: kept** |
+
+M is a warning about the look-ahead labels: the network was "right" 80% of
+the time there, yet the rule loses. Sampled deals let the player act as if
+it knows where the cards are, which flatters "safe to let it go" judgements.
+The duel stays the final judge.
+
+### Counting trump (who has shown out of trump)
+
+The table read now records, from every trump lead, who failed to follow
+(`trumpVoids`), whether the picker is out of trump, whether every enemy is,
+and whether a winner is safe because everyone still to play is out of trump
+(`isWinnerSafe`). Human players treat this as the single most important
+thing to track. Its uses, duelled against v7:
+
+| Candidate | Duel vs v7 |
+|---|---|
+| Z. `SafeSchmear(isTrumpCounted)`: schmear on a friend's trump once everyone behind is out of trump | +0.004 |
+| Y. `CoverFriend(isTrumpCounted)`: don't cover a winner nobody behind can beat | +0.001 |
+| X. `LeadAceIntoBarePicker`: defender leads a fail ace once the picker is out of trump | +0.000 |
+| V. `PickerCashesAcesWhenEnemiesOut`: picker cashes an ace once every enemy is out of trump | +0.000 |
+
+Exactly zero means X and V never changed a card: v7 already plays those
+situations right, for other reasons (e.g. `LeadFailAce`). All four ship **for
+teaching**: play is unchanged (or within noise), but the hints now give the
+trump-counting reason a strong player would ("The picker showed out of trump
+on a trump lead, so they have none left to trump your ace").

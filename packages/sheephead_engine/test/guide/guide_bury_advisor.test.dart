@@ -81,4 +81,43 @@ void main() {
 
     expect(advice.reasons.join(' '), contains('only hearts'));
   });
+
+  group('explaining the chop decision', () {
+    final standard = GuideBuryAdvisor(
+      config,
+      const TrumpEvaluator(TrumpOrders.spitzer),
+      HandEvaluator(config),
+    );
+
+    List<String> reasons(String hand, {bool isChopAllowed = true}) =>
+        standard.advise(_view(hand, isChopAllowed: isChopAllowed)).reasons;
+
+    test('says why it does not chop, with the hand\'s strength', () {
+      // Given: the A♠ is buried for its points, so the kept Q♣ Q♥ J♠ 9♦ 8♦
+      // and a nine score 3+3+2+1+1 = 10.
+      final why = reasons('QC QH JS 9D 8D AS 9C 9H').last;
+
+      // Then
+      expect(why, contains('No chop'));
+      expect(why, contains('strength of 10'));
+      expect(why, contains('12'));
+      expect(why, contains('4 sure tricks'));
+    });
+
+    test('says why it chops on strength', () {
+      // Given: kept Q♣ Q♠ J♣ J♥ A♦ 10♦ = 3+3+2+2+1+1 = 12.
+      final why = reasons('QC QS JC JH AD 10D 9C 9H').last;
+
+      // Then
+      expect(why, contains('strength of 12'));
+    });
+
+    test('holding the J♦, explains that chopping is not possible', () {
+      // When
+      final why = reasons('QC QS JD JH AD 10D 9C 9H', isChopAllowed: false);
+
+      // Then
+      expect(why.join(' '), contains('cannot chop'));
+    });
+  });
 }

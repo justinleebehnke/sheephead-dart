@@ -11,6 +11,8 @@ class CoverFriend implements IPlayPrinciple {
     this._values, {
     this.minPoints = 10,
     this.minTrumpRank = 10,
+    this.isFailLeadOnly = false,
+    this.isTrumpCounted = false,
   });
 
   final ICardValues _values;
@@ -20,12 +22,22 @@ class CoverFriend implements IPlayPrinciple {
   /// Spitzer).
   final int minTrumpRank;
 
+  /// Only cover on a fail lead; on a trump lead, give little instead
+  /// (found by the trained network; under test).
+  final bool isFailLeadOnly;
+
+  /// Count trump: a winner nobody still to play can beat needs no cover
+  /// (under test).
+  final bool isTrumpCounted;
+
   @override
   AdviceDto? advise(TableReadDto read) {
     final winning = read.winning;
     if (winning == null || !read.friends.contains(winning.playerId)) {
       return null;
     }
+    if (isTrumpCounted && read.isWinnerSafe) return null;
+    if (isFailLeadOnly && _values.isTrump(read.trick.first.card)) return null;
     final enemyBehind = read.playersAfter.any((p) => !read.friends.contains(p));
     if (!enemyBehind || read.winningCards.isEmpty) return null;
     if (read.trickPoints < minPoints) return null;

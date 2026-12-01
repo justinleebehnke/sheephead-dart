@@ -212,6 +212,37 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       table-driven cases pass, including 7♦ winning under spitzer order.
 - [x] **8.3** Play a full hand of tricks; collect won cards per player/team. *Done when:*
       all tricks resolve and every card ends in exactly one trick pile.
+- [x] **8.4** Auto-play the last trick (table setting, **on by default**). When the
+      fifth trick is taken, every player has one legal card left, so the engine plays
+      the sixth trick itself: the snapshot stream goes TrickResult(5) →
+      TrickResult(6) → HandResult with no decision in between. *Done when:* with the
+      setting on, no player is asked to act on the last trick; with it off, play is
+      unchanged; the server table setting and web home screen offer it.
+- [x] **8.5** Auto lay down (table setting, **on by default**). Once a trick is taken,
+      if some player is *certain* to win every remaining trick, the engine plays the
+      rest of the hand itself, trick by trick (each emits its TrickResult snapshot),
+      and every view says "<name> will win all remaining tricks". Other cards go
+      where any legal choice puts them, the human's included (the score cannot
+      change: the layer-down takes every trick).
+      **Certainty is judged from what that player has seen, never from the
+      engine's master state.** The cards "still out" are the 26-card deck minus
+      cards played so far, minus their own hand, minus the bury **only if they
+      buried it** (so a defender can't lay down because the picker buried the Q♣).
+      - **On lead:** every card in hand beats every card still out, whether in its
+        own suit or in trump. (Winning keeps the lead, so this holds for every
+        later trick.)
+      - **Not on lead:** every card in hand is a trump higher than every trump still
+        out, since only that wins whatever is led.
+      Applies to any player: picker, partner, defender or Leaster player.
+      *Done when:* table-driven cases cover:
+      - on lead with a boss fail ace;
+      - not on lead with that ace (no lay down);
+      - a picker who buried the top trump (lay down) vs a defender with the same
+        hand (no lay down);
+      - the setting off.
+
+      The server table setting and web home screen offer it. Subsumes 8.4 when both
+      are on, but each is a separate setting.
 
 ## Epic 9 — Scoring (config-driven)
 
@@ -413,6 +444,29 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 - [ ] **W.6** Further polish: sound, deal/collect animations, real card art.
 
 
+## Epic T — Around the table: sitting out, watching, teaching, pacing
+
+> Build order: T.4 observers first. Its "sees everything" view is reused by T.2 and T.3.
+
+- [x] **T.1** *Dealer sits* (5 seated players). The dealer deals to the other four and sits
+      the hand out. A round is every seated player dealing once, so 5 hands with 5
+      players. The sitting dealer scores 0 that hand: payouts are only among the four who played. Play order starts left of
+      the dealer and skips them. The player on the dealer's right picks last, and the
+      steal ends with them. The K♦ cut card is the last card dealt overall (to the
+      player on the dealer's right). A round of doubles is 5 hands: one per seat.
+- [x] **T.2** The sitting dealer sees everything: every hand, the blind and the bury.
+- [x] **T.3** *Face-up mode* (table setting, for teaching). Every hand is shown to
+      everyone, so the table can talk through each choice. The blind and bury are
+      face up too, as an observer sees them.
+- [x] **T.4** *Observers* (table setting: allow observers). A non-player joins to watch
+      and sees everything, as the sitting dealer does. Every player is shown
+      "Janice is observing" for as long as they're there.
+- [x] **T.5** *"Play for me until I'm back"*: a player hands their seat to the AI and takes
+      it back whenever they like. The table can see that the seat is on autopilot.
+- [x] **T.6** *Turn timer* (table setting). Each decision has a countdown (15 s). One tap
+      on "More time" extends it (to 60 s). At zero the AI acts for the player. It covers every
+      decision: pick/pass, bury, steal and card play.
+
 ## Epic A — Acceptance tests (Dave Farley's four layers)
 
 > One spec suite in domain language → one DSL → a protocol driver per channel
@@ -571,3 +625,18 @@ implementing 13.8.
 - **AI refinement loop:** hard-coded AI v1 → train a learning AI against it → capture
   where the learner deviates in the same situation → encode as hard-coded v2 →
   confirm by simulation that v2 beats v1 → repeat.
+
+- [x] **ML.1** Ship the learned card player as `AiKind.strongest` (s2_c): engine
+      encoder + network, weights generated into the engine, "Computer: Strongest"
+      in the web app. +6.98 points a game vs three rules AIs.
+- [x] **ML.2** (first round: v7, +1.40 vs v6) Distil the network back into principles: mine the decisions where
+      s2_c and v6 disagree, turn the recurring ones into `IPlayPrinciple`s that can
+      explain themselves, and keep each only if it wins a 12,000-game duel.
+- [ ] **ML.3** *Decision bank.* Store a large set of decisions with a value for
+      every legal card: sample deals consistent with what the player has seen,
+      solve each exactly with a face-up ("double dummy") solver, and average. Then
+      score any rule set instantly by the points its choices lose against the best
+      card (a lookup, not a 12,000-game duel), and duel only the promising ones.
+      Start with the ~1M look-ahead-labelled decisions already produced by
+      `label.dart`; check the scorer ranks known duel results the same way first.
+

@@ -12,7 +12,6 @@ resolution: workspace
 
 dependencies:
   http: ^1.2.0
-  sheephead_cli: any
   sheephead_engine: any
   sheephead_protocol: any
   sheephead_server: any

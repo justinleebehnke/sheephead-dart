@@ -11,8 +11,12 @@ import 'game_client.interface.dart';
 /// hand, a passed-out deal) stays up until [proceed], with what follows
 /// buffered behind it.
 class TableController extends ChangeNotifier {
-  TableController(this._client, this._advisor, {this.tableCode})
-    : _shown = _client.view {
+  TableController(
+    this._client,
+    this._advisor, {
+    this.tableCode,
+    this.isObserving = false,
+  }) : _shown = _client.view {
     _views = _client.views.listen(_arrived);
     _statuses = _client.status.listen((s) {
       connection = s;
@@ -22,6 +26,11 @@ class TableController extends ChangeNotifier {
       seats = s;
       notifyListeners();
     });
+    _observerWatch = _client.observers.listen((names) {
+      observers = names;
+      notifyListeners();
+    });
+    _clockWatch = _client.turnClock.listen(_clockArrived);
   }
 
   final IGameClient _client;
@@ -34,6 +43,48 @@ class TableController extends ChangeNotifier {
   late final StreamSubscription<PlayerViewDto> _views;
   late final StreamSubscription<String?> _statuses;
   late final StreamSubscription<List<TableSeatDto>> _seatWatch;
+  late final StreamSubscription<List<String>> _observerWatch;
+  late final StreamSubscription<TurnClockDto?> _clockWatch;
+  Timer? _ticker;
+  DateTime _clockReceived = DateTime.now();
+
+  /// The decision being timed, if the table has a turn timer.
+  TurnClockDto? turnClock;
+
+  /// Whole seconds left on [turnClock], counted down here between updates.
+  int get secondsLeft {
+    final clock = turnClock;
+    if (clock == null) return 0;
+    final gone = DateTime.now().difference(_clockReceived).inSeconds;
+    return clock.secondsLeft - gone < 0 ? 0 : clock.secondsLeft - gone;
+  }
+
+  Future<void> askMoreTime() async {
+    final result = await _client.askMoreTime();
+    if (result case Rejected(:final reason)) message = reason;
+    notifyListeners();
+  }
+
+  void _clockArrived(TurnClockDto? clock) {
+    turnClock = clock;
+    _clockReceived = DateTime.now();
+    _ticker?.cancel();
+    _ticker = clock == null
+        ? null
+        : Timer.periodic(const Duration(seconds: 1), (_) => notifyListeners());
+    notifyListeners();
+  }
+
+  /// Everyone watching this online table, who can see every card.
+  List<String> observers = const [];
+
+  /// This client joined to watch: it sees every card and never plays. (A
+  /// player at a face-up table also sees every card, but is not observing.)
+  final bool isObserving;
+
+  /// Watching rather than playing: an observer, or a dealer sitting their
+  /// hand out. Either sees every card and has nothing to decide.
+  bool get isWatching => isObserving || _shown.isISittingOut;
 
   /// Who sits where, at an online table.
   List<TableSeatDto> seats = const [];
@@ -44,6 +95,46 @@ class TableController extends ChangeNotifier {
 
   /// A connection problem, or null.
   String? connection;
+
+  /// Show the hint by itself on every decision, a setting for this player.
+  bool isAutoHint = false;
+
+  /// Show each card's strength and points, and the highest card still out:
+  /// a guide for new players, for this player only.
+  bool isCardGuide = false;
+
+  /// The computer is playing for this player while they are away.
+  bool isAutopilot = false;
+
+  /// The table allows counting aids; each is the player's own choice.
+  bool get isCountingAidAllowed => _shown.isCountingAidAllowed;
+  bool _isCardTracker = false;
+  bool _isTrumpCount = false;
+  bool _isHandPoints = false;
+
+  /// Every card, with the ones played crossed off.
+  bool get showsCardTracker => isCountingAidAllowed && _isCardTracker;
+
+  /// How many of the 14 trump have been played.
+  bool get showsTrumpCount => isCountingAidAllowed && _isTrumpCount;
+
+  /// Card points each player has taken this hand.
+  bool get showsHandPoints => isCountingAidAllowed && _isHandPoints;
+
+  void toggleCardTracker() {
+    _isCardTracker = !_isCardTracker;
+    notifyListeners();
+  }
+
+  void toggleTrumpCount() {
+    _isTrumpCount = !_isTrumpCount;
+    notifyListeners();
+  }
+
+  void toggleHandPoints() {
+    _isHandPoints = !_isHandPoints;
+    notifyListeners();
+  }
 
   /// The cards picked so far for a bury.
   final Set<Card> burySelection = {};
@@ -71,6 +162,16 @@ class TableController extends ChangeNotifier {
     }
   }
 
+  /// What to call a player: their name at an online table, otherwise their
+  /// seat.
+  String nameOf(PlayerId id) {
+    final seat = seats.where((s) => s.seat == id.value).firstOrNull;
+    if (seat == null || seat.kind != TableSeatKind.human || seat.name.isEmpty) {
+      return 'Player ${id.value}';
+    }
+    return seat.isAutopilot ? '${seat.name} (away)' : seat.name;
+  }
+
   /// Who the game is waiting for, when it is not this player; and the seat
   /// a computer player may take over, when the game is stuck on it.
   ({String text, int? openSeat})? get waiting {
@@ -83,6 +184,8 @@ class TableController extends ChangeNotifier {
     if (seat == null) return null;
     return switch (seat.kind) {
       TableSeatKind.ai => null,
+      // The computer is playing for them: no wait worth mentioning.
+      TableSeatKind.human when seat.isAutopilot => null,
       TableSeatKind.open => (
         text: 'Waiting for Player $number — nobody has joined that seat.',
         openSeat: number,
@@ -96,6 +199,24 @@ class TableController extends ChangeNotifier {
         openSeat: null,
       ),
     };
+  }
+
+  /// Steps away from the table ([on]), or comes back to it.
+  Future<void> setAutopilot({required bool on}) async {
+    message = null;
+    final result = await _client.setAutopilot(on: on);
+    switch (result) {
+      case Accepted():
+        isAutopilot = on;
+        if (on && _buffered.isNotEmpty) {
+          final latest = _buffered.last;
+          _buffered.clear();
+          _show(latest);
+        }
+      case Rejected(:final reason):
+        message = reason;
+    }
+    notifyListeners();
   }
 
   Future<void> seatComputer(int seat) async {
@@ -112,14 +233,35 @@ class TableController extends ChangeNotifier {
   }
 
   void hint() {
-    final advice = _advisor.advise(_shown);
-    message = advice == null
-        ? 'Nothing to decide right now.'
-        : 'Hint: ${advice.summary}. ${advice.reasons.join(' ')}';
+    message =
+        (isWatching ? null : _hintText()) ?? 'Nothing to decide right now.';
     notifyListeners();
   }
 
+  void toggleAutoHint() {
+    isAutoHint = !isAutoHint;
+    if (isAutoHint && _shown.isMyTurnToAct) message = _hintText();
+    notifyListeners();
+  }
+
+  void toggleCardGuide() {
+    isCardGuide = !isCardGuide;
+    notifyListeners();
+  }
+
+  String? _hintText() {
+    final advice = _advisor.advise(_shown);
+    return advice == null
+        ? null
+        : 'Hint: ${advice.summary}. ${advice.reasons.join(' ')}';
+  }
+
   void _arrived(PlayerViewDto view) {
+    // Nobody is there to press Continue: follow the game as it goes.
+    if (isAutopilot) {
+      _buffered.clear();
+      return _show(view);
+    }
     if (_isResultFrame(_shown)) {
       _buffered.add(view);
     } else {
@@ -130,6 +272,7 @@ class TableController extends ChangeNotifier {
   void _show(PlayerViewDto view) {
     if (view.phase is! BuryPhaseViewDto) burySelection.clear();
     _shown = view;
+    if (isAutoHint && view.isMyTurnToAct) message = _hintText();
     notifyListeners();
   }
 
@@ -150,6 +293,9 @@ class TableController extends ChangeNotifier {
     _views.cancel();
     _statuses.cancel();
     _seatWatch.cancel();
+    _observerWatch.cancel();
+    _clockWatch.cancel();
+    _ticker?.cancel();
     _client.close();
     super.dispose();
   }

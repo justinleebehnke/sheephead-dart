@@ -364,7 +364,7 @@ void main() {
     test('each player is told which of their cards are legal', () {
       table.play(1, card('QC'));
       final phase = table.view(2).phase as TrickPlayPhaseViewDto;
-      expect(phase.legalCards, cards('JD QD JC'));
+      expect(phase.legalCards, cards('QD JC JD'));
     });
 
     test('a card that does not follow suit is rejected', () {
@@ -392,9 +392,9 @@ void main() {
       table.playOneTrick();
       final result = table.snapshots[3];
       final phase = result.phase as TrickResultPhaseViewDto;
-      expect(phase.cardPlayed, card('9C'));
+      expect(phase.cardPlayed, card('KC'));
       expect(phase.trickWinnerId.value, 1);
-      expect(result.opponents.map((o) => o.cardPlayed), cards('QC JD JS'));
+      expect(result.opponents.map((o) => o.cardPlayed), cards('QC QD JS'));
       expect(result.isMyTurnToAct, isFalse);
     });
 
@@ -412,9 +412,9 @@ void main() {
       table.playOneTrick();
       final phase = table.phase as TrickPlayPhaseViewDto;
       expect(phase.history.single.winnerId.value, 1);
-      expect(phase.history.single.points, 7);
+      expect(phase.history.single.points, 12);
       expect(phase.history.single.plays.map((p) => p.card), [
-        ...cards('QC JD JS 9C'),
+        ...cards('QC QD JS KC'),
       ]);
     });
   });
@@ -475,7 +475,7 @@ void main() {
       final phase = table.snapshots[4].phase as HandResultPhaseViewDto;
       // 91 or more: each defender pays two.
       expect(phase.results.map((r) => r.handPoints), [-2, 2, 2, -2]);
-      expect(phase.pickingSideCardPoints, 106);
+      expect(phase.pickingSideCardPoints, 102);
       expect(phase.isNoTrickPenalty, isFalse);
     });
 
@@ -501,6 +501,70 @@ void main() {
       expect(view.hand, hasLength(6));
       expect(view.isIPicker, isFalse);
       expect(view.opponents.any((o) => o.isPicker || o.isPassed), isFalse);
+    });
+  });
+
+  group('the engine plays a certain ending itself', () {
+    /// Seat 1 picks holding the six highest trump.
+    const topTrumpDeal =
+        '9C KC 9S KS 9H KH '
+        'QC 7D QS QH QD JC '
+        'JD AC 10C 10S 10H AS '
+        'JS JH AD 10D KD AH '
+        '9D 8D';
+
+    Table startedWith(GameConfig config) {
+      final started = Table.dealt([topTrumpDeal], config: config);
+      started.pick(1);
+      started.bury(1, cards('9D 8D'));
+      started.declineAllSteals();
+      return started;
+    }
+
+    test('a lay down plays out the hand after the first trick, every trick '
+        'shown in turn, then the settlement', () {
+      // Given
+      final laidDown = startedWith(GameConfig.spitzer4(isAutoLayDown: true));
+      laidDown.snapshots.clear();
+
+      // When
+      laidDown.playOneTrick();
+
+      // Then
+      expect(laidDown.phaseNames.sublist(3), [
+        'TrickResult',
+        for (var i = 0; i < 5; i++) 'TrickResult',
+        'HandResult',
+        'Pick',
+      ]);
+      final layDowns = [
+        for (final s in laidDown.snapshots)
+          if (s.phase case TrickResultPhaseViewDto(:final layingDownId))
+            layingDownId?.value,
+      ];
+      expect(layDowns, [null, 1, 1, 1, 1, 1]);
+    });
+
+    test('the last trick plays itself after the fifth', () {
+      // Given
+      final table = startedWith(
+        GameConfig.spitzer4(isLastTrickAutoPlayed: true),
+      );
+      for (var i = 0; i < 4; i++) {
+        table.playOneTrick();
+      }
+      table.snapshots.clear();
+
+      // When
+      table.playOneTrick();
+
+      // Then
+      expect(table.phaseNames.sublist(3), [
+        'TrickResult',
+        'TrickResult',
+        'HandResult',
+        'Pick',
+      ]);
     });
   });
 
@@ -669,9 +733,8 @@ void main() {
           .map((s) => s.phase)
           .whereType<HandResultPhaseViewDto>()
           .single;
-      // Burying nothing of value, the picker's side falls one point short:
-      // a loss of two, doubled.
-      expect(settlement.results.map((r) => r.handPoints), [4, -4, -4, 4]);
+      // The picker's side takes 91 or more: a win of two, doubled.
+      expect(settlement.results.map((r) => r.handPoints), [-4, 4, 4, -4]);
     });
 
     test('one pass-out doubles one hand only', () {

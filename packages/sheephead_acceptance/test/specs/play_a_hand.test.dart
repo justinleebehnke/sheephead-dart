@@ -23,7 +23,7 @@ void main() {
       );
       final phase = result.phase as HandResultPhaseViewDto;
       expect(phase.results.map((r) => r.handPoints), [-2, 2, 2, -2]);
-      expect(phase.pickingSideCardPoints, 106);
+      expect(phase.pickingSideCardPoints, 102);
     }
   });
 
@@ -32,7 +32,7 @@ void main() {
     final [alice, bob, _, _] = await table.seatFourPlayers();
 
     expect(alice.latestView!.hand.map((c) => c.label), [
-      '9♣', 'K♣', '9♠', 'K♠', '9♥', 'K♥', //
+      'K♣', '9♣', 'K♠', '9♠', 'K♥', '9♥', // in display order
     ]);
     expect(bob.latestView!.hand.first.label, 'Q♣');
   });

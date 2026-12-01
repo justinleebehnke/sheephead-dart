@@ -5,6 +5,7 @@ class SeatDto {
     required this.kind,
     required this.name,
     this.isConnected = false,
+    this.isAutopilot = false,
   });
   final SeatKind kind;
 
@@ -13,4 +14,7 @@ class SeatDto {
 
   /// For a person: connected right now. AIs always are.
   final bool isConnected;
+
+  /// The computer is playing this person's seat while they are away.
+  final bool isAutopilot;
 }

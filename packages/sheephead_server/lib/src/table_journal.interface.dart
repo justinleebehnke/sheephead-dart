@@ -9,6 +9,10 @@ abstract interface class ITableJournal {
   /// A computer player took [seat] mid-game.
   void recordAi(int seat, AiKind kind);
 
+  /// The computer started ([isOn]) or stopped playing [seat] for its
+  /// player.
+  void recordAutopilot(int seat, {required bool isOn});
+
   /// The table is gone for good: forget its record.
   void discard();
 }

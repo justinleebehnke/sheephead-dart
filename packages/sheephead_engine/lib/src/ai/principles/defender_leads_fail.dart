@@ -1,6 +1,7 @@
 import '../../card.dart';
 import '../../command.dto.dart';
 import '../advice.dto.dart';
+import 'card_names.interface.dart';
 import 'card_values.interface.dart';
 import 'play_principle.interface.dart';
 import 'table_read.dto.dart';
@@ -10,9 +11,18 @@ import 'table_read.dto.dart';
 /// led before is good again (a friend may trump it); points go out only
 /// when the picker doesn't play last.
 class DefenderLeadsFail implements IPlayPrinciple {
-  const DefenderLeadsFail(this._values);
+  const DefenderLeadsFail(
+    this._values,
+    this._names, {
+    this.isLowestLed = false,
+  });
 
   final ICardValues _values;
+
+  /// Always lead the lowest card of the chosen suit, keeping the higher one
+  /// for when the suit comes back (under test).
+  final bool isLowestLed;
+  final ICardNames _names;
 
   @override
   AdviceDto? advise(TableReadDto read) {
@@ -38,29 +48,36 @@ class DefenderLeadsFail implements IPlayPrinciple {
         if (read.ledSuits.contains(c.suit)) c,
     ];
     if (again.isNotEmpty) pool = again;
-    final card = read.isPickerLast
+    final card = read.isPickerLast || isLowestLed
         ? _values.cheapest(pool)
         : _values.richest(pool);
 
     return AdviceDto(
       command: PlayCardCommandDto(playerId: read.playerId, card: card),
-      summary: 'Lead the ${card.label}',
+      summary: 'Lead ${_names.name(card, pool)}',
       reasons: [
         'On defense, lead fail, not trump: your side has few trump, and '
             'leading it would bleed your friends\' trump to the picker.',
         if (read.isPickerLast)
-          'The picker plays last to this trick, so lead from your shortest '
-              'suit and give nothing away: the picker gets to see every card '
-              'before deciding.'
+          'Short to, long through: the picker plays last to this trick, so '
+              'lead your shortest suit. Its cards are likely spread evenly '
+              'around the table, so your friends can follow, and the picker, '
+              'seeing every card first, gets nothing cheap.'
         else
-          'The picker plays before your friends here, so lead your longest '
-              'suit through the picker: a friend behind may be out of it and '
-              'trump in.',
+          'Short to, long through: the picker plays before your friends '
+              'here, so lead your longest suit through the picker. The picker '
+              'is unlikely to hold it and may take it cheaply, but your '
+              'friends behind are likely out of it too and can trump over '
+              'the picker.',
         if (again.isNotEmpty)
           '${card.suit.name[0].toUpperCase()}${card.suit.name.substring(1)} '
               'has been led before, so a friend may already be out of it and '
               'able to trump.',
-        if (!read.isPickerLast && _values.points(card) > 0)
+        ?_names.sameNote(card, pool),
+        if (isLowestLed && !read.isPickerLast)
+          'Lead the lowest of the suit: a higher card is unlikely to win '
+              'now; keep it for when the suit is led again.',
+        if (!read.isPickerLast && !isLowestLed && _values.points(card) > 0)
           'The ${card.label} carries ${_values.points(card)} points for your '
               'side if a friend takes the trick.',
       ],

@@ -46,9 +46,26 @@ class RemoteGameClient implements IGameClient {
   @override
   Stream<List<TableSeatDto>> get seats => _seats.stream;
 
+  final _observers = StreamController<List<String>>.broadcast(sync: true);
+  final _turnClock = StreamController<TurnClockDto?>.broadcast(sync: true);
+
+  @override
+  Stream<TurnClockDto?> get turnClock => _turnClock.stream;
+
+  @override
+  Future<CommandResultDto> askMoreTime() =>
+      _request((id) => {'type': 'moreTime', 'id': id});
+
+  @override
+  Stream<List<String>> get observers => _observers.stream;
+
   @override
   Future<CommandResultDto> seatAi(int seat) =>
       _request((id) => {'type': 'seatAi', 'id': id, 'seat': seat});
+
+  @override
+  Future<CommandResultDto> setAutopilot({required bool on}) =>
+      _request((id) => {'type': 'autopilot', 'id': id, 'on': on});
 
   @override
   Future<CommandResultDto> submit(CommandDto command) => _request(
@@ -120,6 +137,11 @@ class RemoteGameClient implements IGameClient {
       case 'seats':
         final seats = _codec.decodeSeats(json['seats']);
         if (seats != null) _seats.add(seats);
+      case 'turnClock':
+        _turnClock.add(_codec.decodeTurnClock(json['clock']));
+      case 'observers':
+        final names = json['names'];
+        if (names is List) _observers.add([for (final n in names) '$n']);
       case 'result':
         _pending
             .remove(json['id'])

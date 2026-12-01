@@ -75,26 +75,6 @@ volume: `fly volumes create sheephead_data --region ord --size 1` (deploy fails
 without it). Keep exactly one machine — a volume belongs to one machine.
 `fly logs` shows the server's output.
 
-## The client for friends
-
-Friends need the terminal client. Build a single program on each operating system:
-
-```bash
-./tool/build_client.sh        # → build/sheephead-<os>-<arch>
-```
-
-Send them the file. They run:
-
-```bash
-./sheephead-macos-arm64 --server https://api.sheephead.club --join ABCD --name Sam
-```
-
-On macOS they may need to allow it once: right-click → Open, or run
-`xattr -d com.apple.quarantine sheephead-macos-arm64`.
-
-To open a table yourself: `--server https://api.sheephead.club --ai <0-3>`. The table
-code appears at the bottom of every screen.
-
 ## The web app (play.sheephead.club)
 
 `apps/sheephead_web` is a Flutter web app: play the computer offline (the engine

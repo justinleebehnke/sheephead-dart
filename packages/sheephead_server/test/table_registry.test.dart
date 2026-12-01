@@ -1,4 +1,5 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:sheephead_server/sheephead_server.dart';
 import 'package:test/test.dart';
 
@@ -41,6 +42,34 @@ class _FakeTable implements IGameTable {
 
   @override
   CommandResultDto seatAi(int bySeat, int seat) => const Accepted();
+
+  @override
+  CommandResultDto setAutopilot(int seat, {required bool on}) =>
+      const Accepted();
+
+  @override
+  TurnClockDto? get turnClock => null;
+
+  @override
+  Stream<void> get turnClockChanges => const Stream.empty();
+
+  @override
+  CommandResultDto extendTurn(int seat) => const Accepted();
+
+  @override
+  List<String> get observers => const [];
+
+  @override
+  ObserveResult observe(String name) => const ObservingNotAllowed();
+
+  @override
+  String? observerFor(String token) => null;
+
+  @override
+  void connectObserver(String token, void Function() close) {}
+
+  @override
+  void disconnectObserver(String token, void Function() close) {}
 
   bool isForgotten = false;
 

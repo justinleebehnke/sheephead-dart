@@ -10,7 +10,20 @@ const _right = PlayerId(3);
 
 const _trump = TrumpEvaluator(TrumpOrders.spitzer);
 const _values = CardValues(_trump, TrickResolver(_trump));
-final _reader = TableReader(GameConfig.spitzer4(), _values);
+
+class _FakePartners implements IPartnerReader {
+  _FakePartners(this.odds);
+  final Map<PlayerId, int> odds;
+
+  @override
+  List<PartnerEstimateDto> estimate(PlayerViewDto view) => [
+    for (final MapEntry(:key, :value) in odds.entries)
+      PartnerEstimateDto(playerId: key, percent: value, evidence: const []),
+  ];
+}
+
+TableReader _readerWith(Map<PlayerId, int> odds) =>
+    TableReader(GameConfig.spitzer4(), _values, _FakePartners(odds));
 
 PlayedCardDto _p(PlayerId id, String c) =>
     PlayedCardDto(playerId: id, card: card(c));
@@ -39,7 +52,8 @@ TableReadDto _read({
   PlayerId picker = _right,
   bool alone = false,
   bool isPartner = false,
-}) => _reader.read(
+  Map<PlayerId, int> odds = const {},
+}) => _readerWith(odds).read(
   PlayerViewDto(
     id: _me,
     hand: cards(hand),
@@ -140,6 +154,52 @@ void main() {
       expect(read.isGoingAlone, isTrue);
       expect(_read().isGoingAlone, isFalse);
     });
+
+    test('the picker trusts a player at 90% or more to be the partner', () {
+      // When
+      final read = _read(picker: _me, odds: {_left: 5, _across: 90, _right: 5});
+
+      // Then
+      expect(read.friends, [_across]);
+    });
+
+    test('the picker trusts nobody below 90%', () {
+      // When
+      final read = _read(picker: _me, odds: {_left: 9, _across: 89, _right: 2});
+
+      // Then
+      expect(read.friends, isEmpty);
+    });
+
+    test('a defender counts a player at 90% or more as no friend', () {
+      // When
+      final read = _read(odds: {_left: 3, _across: 92});
+
+      // Then
+      expect(read.friends, [_left]);
+    });
+
+    test(
+      'against a lone picker, the J♦ player is still a defender\'s friend',
+      () {
+        // When: the picker chopped, and the player across played the J♦.
+        final read = _read(
+          alone: true,
+          history: [
+            _taken([
+              _p(_left, '9D'),
+              _p(_across, 'JD'),
+              _p(_right, 'QC'),
+              _p(_me, '8D'),
+            ], _right),
+          ],
+        );
+
+        // Then
+        expect(read.isPartnerRevealed, isFalse);
+        expect(read.friends, [_left, _across]);
+      },
+    );
 
     test('a lone picker has no friend even after the J♦ shows', () {
       // When
@@ -250,6 +310,129 @@ void main() {
       // Then
       expect(read.ledSuits, [Suit.spades]);
       expect(read.pickerVoidSuits, [Suit.spades]);
+    });
+  });
+
+  group('what friends threw', () {
+    test('a defender remembers the fail suit a friend threw off', () {
+      // Given: spades led; the across friend threw the K♥ (picker is right).
+      final history = [
+        _taken([
+          _p(_left, 'AS'),
+          _p(_across, 'KH'),
+          _p(_right, 'QC'),
+          _p(_me, '9S'),
+        ], _right),
+      ];
+
+      // When
+      final read = _read(hand: '10H 9C', history: history);
+
+      // Then
+      expect(read.friendThrowSuits, [Suit.hearts]);
+    });
+
+    test('a trump played on a fail lead is not a throw', () {
+      final history = [
+        _taken([
+          _p(_left, 'AS'),
+          _p(_across, 'JD'),
+          _p(_right, '10S'),
+          _p(_me, '9S'),
+        ], _across),
+      ];
+      expect(_read(history: history).friendThrowSuits, isEmpty);
+    });
+
+    test('an enemy\'s throw is not counted', () {
+      final history = [
+        _taken([
+          _p(_left, 'AS'),
+          _p(_across, '10S'),
+          _p(_right, 'KH'),
+          _p(_me, '9S'),
+        ], _left),
+      ];
+      expect(_read(history: history).friendThrowSuits, isEmpty);
+    });
+  });
+
+  group('counting trump', () {
+    // Trump led; the left player threw a fail card: out of trump.
+    final history = [
+      _taken([
+        _p(_across, 'QS'),
+        _p(_right, 'JC'),
+        _p(_me, '9D'),
+        _p(_left, '9H'),
+      ], _across),
+    ];
+
+    test('a player who did not follow a trump lead is out of trump', () {
+      // When
+      final read = _read(hand: 'AS KS', history: history);
+
+      // Then
+      expect(read.trumpVoids, [_left]);
+    });
+
+    test('knows when the picker is out of trump', () {
+      // Given: trump led; the picker (right) threw a fail card.
+      final pickerOut = [
+        _taken([
+          _p(_across, 'QS'),
+          _p(_right, '9C'),
+          _p(_me, '9D'),
+          _p(_left, 'JH'),
+        ], _across),
+      ];
+
+      // Then
+      expect(_read(history: pickerOut).isPickerOutOfTrump, isTrue);
+      expect(_read(history: history).isPickerOutOfTrump, isFalse);
+    });
+
+    test('knows when every enemy is out of trump', () {
+      // Given: I am the picker; all three others showed out of trump.
+      final allOut = [
+        _taken([
+          _p(_me, 'QS'),
+          _p(_left, '9C'),
+          _p(_across, '9H'),
+          _p(_right, '9S'),
+        ], _me),
+      ];
+
+      // Then
+      expect(_read(history: allOut, picker: _me).areEnemiesOutOfTrump, isTrue);
+      expect(
+        _read(history: history, picker: _me).areEnemiesOutOfTrump,
+        isFalse,
+      );
+    });
+
+    test('a trump winner is safe when everyone still to play is out of '
+        'trump', () {
+      // Given: the left player (out of trump) is the only one still to play.
+      final read = _read(
+        hand: 'AS',
+        legal: 'AS',
+        history: history,
+        trick: [_p(_across, 'AH'), _p(_right, 'QH')],
+      );
+
+      // Then
+      expect(read.playersAfter, [_left]);
+      expect(read.isWinnerSafe, isTrue);
+    });
+
+    test('a trump winner is not safe while someone behind may hold trump', () {
+      final read = _read(
+        hand: 'AS',
+        legal: 'AS',
+        trick: [_p(_across, 'AH'), _p(_right, 'QH')],
+      );
+      expect(read.isWinnerSafe, isFalse);
     });
   });
 }

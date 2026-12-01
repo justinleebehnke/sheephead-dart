@@ -40,6 +40,8 @@ class _FakeClient implements IGameClient {
 
   void show(PhaseViewDto phase) => _views.add(view = _view(phase));
 
+  void push(PlayerViewDto next) => _views.add(view = next);
+
   @override
   Future<CommandResultDto> submit(CommandDto command) async {
     submitted.add(command);
@@ -57,6 +59,32 @@ class _FakeClient implements IGameClient {
     seatAiRequests.add(seat);
     return const Accepted();
   }
+
+  final observers_ = StreamController<List<String>>.broadcast(sync: true);
+  final clock_ = StreamController<TurnClockDto?>.broadcast(sync: true);
+  var moreTimeAsks = 0;
+  CommandResultDto moreTimeAnswer = const Accepted();
+
+  @override
+  Stream<TurnClockDto?> get turnClock => clock_.stream;
+
+  @override
+  Future<CommandResultDto> askMoreTime() async {
+    moreTimeAsks++;
+    return moreTimeAnswer;
+  }
+
+  final autopilotRequests = <bool>[];
+  CommandResultDto autopilotAnswer = const Accepted();
+
+  @override
+  Future<CommandResultDto> setAutopilot({required bool on}) async {
+    autopilotRequests.add(on);
+    return autopilotAnswer;
+  }
+
+  @override
+  Stream<List<String>> get observers => observers_.stream;
 
   @override
   void close() => closed = true;
@@ -182,6 +210,337 @@ void main() {
   test('disposing closes the client', () {
     controller.dispose();
     expect(client.closed, isTrue);
+  });
+
+  group('automatic hints', () {
+    const advice = AdviceDto(
+      command: PassCommandDto(PlayerId(0)),
+      summary: 'Pass',
+      reasons: ['Too weak to pick.'],
+    );
+
+    test('with automatic hints on, each decision shows its hint', () {
+      // Given
+      advisor.advice = advice;
+      controller.toggleAutoHint();
+
+      // When
+      client.show(const TrickPlayPhaseViewDto());
+
+      // Then
+      expect(controller.message, 'Hint: Pass. Too weak to pick.');
+    });
+
+    test('with automatic hints off, no hint appears unasked', () {
+      // Given
+      advisor.advice = advice;
+
+      // When
+      client.show(const TrickPlayPhaseViewDto());
+
+      // Then
+      expect(controller.message, isNull);
+    });
+
+    test('turning automatic hints on during your turn hints at once', () {
+      // Given
+      advisor.advice = advice;
+
+      // When
+      controller.toggleAutoHint();
+
+      // Then
+      expect(controller.isAutoHint, isTrue);
+      expect(controller.message, 'Hint: Pass. Too weak to pick.');
+    });
+
+    test('no hint is offered while it is someone else\'s turn', () {
+      // Given
+      advisor.advice = advice;
+      controller.toggleAutoHint();
+      controller.message = null;
+
+      // When
+      client.push(_waitingOn(1));
+
+      // Then
+      expect(controller.message, isNull);
+    });
+  });
+
+  test('the card guide toggles on and off', () {
+    // When
+    controller.toggleCardGuide();
+
+    // Then
+    expect(controller.isCardGuide, isTrue);
+  });
+
+  group('counting aids', () {
+    PlayerViewDto allowing(bool allowed) => PlayerViewDto(
+      id: const PlayerId(0),
+      hand: const [],
+      opponents: const [],
+      isMyTurnToAct: false,
+      phase: const TrickPlayPhaseViewDto(),
+      isCountingAidAllowed: allowed,
+    );
+
+    test('each aid is off until the player switches it on', () {
+      // Given
+      client.push(allowing(true));
+
+      // When
+      controller.toggleCardTracker();
+      controller.toggleTrumpCount();
+      controller.toggleHandPoints();
+
+      // Then
+      expect(controller.showsCardTracker, isTrue);
+      expect(controller.showsTrumpCount, isTrue);
+      expect(controller.showsHandPoints, isTrue);
+    });
+
+    test('a table that forbids counting aids shows none, whatever the '
+        'player chose', () {
+      // Given
+      controller.toggleCardTracker();
+      controller.toggleTrumpCount();
+
+      // When
+      client.push(allowing(false));
+
+      // Then
+      expect(controller.isCountingAidAllowed, isFalse);
+      expect(controller.showsCardTracker, isFalse);
+      expect(controller.showsTrumpCount, isFalse);
+    });
+  });
+
+  group('turn timer', () {
+    test('shows whose decision is being timed, and how long is left', () {
+      // When
+      client.clock_.add(
+        const TurnClockDto(seat: 0, secondsLeft: 12, canExtend: true),
+      );
+
+      // Then
+      expect(controller.turnClock!.seat, 0);
+      expect(controller.secondsLeft, 12);
+    });
+
+    test('shows nothing once no decision is timed', () {
+      // Given
+      client.clock_.add(
+        const TurnClockDto(seat: 0, secondsLeft: 12, canExtend: true),
+      );
+
+      // When
+      client.clock_.add(null);
+
+      // Then
+      expect(controller.turnClock, isNull);
+    });
+
+    test('asking for more time asks the table', () async {
+      // When
+      await controller.askMoreTime();
+
+      // Then
+      expect(client.moreTimeAsks, 1);
+    });
+
+    test('a refused request for more time says why', () async {
+      // Given
+      client.moreTimeAnswer = const Rejected('No more time.');
+
+      // When
+      await controller.askMoreTime();
+
+      // Then
+      expect(controller.message, 'No more time.');
+    });
+  });
+
+  group('stepping away', () {
+    test(
+      'the computer is asked to play for this player, and then to stop',
+      () async {
+        // When
+        await controller.setAutopilot(on: true);
+
+        // Then
+        expect(client.autopilotRequests, [true]);
+        expect(controller.isAutopilot, isTrue);
+
+        // When
+        await controller.setAutopilot(on: false);
+
+        // Then
+        expect(client.autopilotRequests, [true, false]);
+        expect(controller.isAutopilot, isFalse);
+      },
+    );
+
+    test('while away, results do not wait for Continue: the screen follows '
+        'the game', () async {
+      // Given
+      await controller.setAutopilot(on: true);
+
+      // When
+      client.show(_trickResult);
+      client.show(const TrickPlayPhaseViewDto());
+
+      // Then
+      expect(controller.view.phase, isA<TrickPlayPhaseViewDto>());
+      expect(controller.isHolding, isFalse);
+    });
+
+    test('stepping away while a result is held jumps to the game as it '
+        'stands', () async {
+      // Given
+      client.show(_trickResult);
+      client.show(const TrickPlayPhaseViewDto());
+
+      // When
+      await controller.setAutopilot(on: true);
+
+      // Then
+      expect(controller.view.phase, isA<TrickPlayPhaseViewDto>());
+    });
+
+    test('a refusal leaves the player at the table, and says why', () async {
+      // Given
+      client.autopilotAnswer = const Rejected('No.');
+
+      // When
+      await controller.setAutopilot(on: true);
+
+      // Then
+      expect(controller.isAutopilot, isFalse);
+      expect(controller.message, 'No.');
+    });
+
+    test('a player who stepped away is shown as away, and not waited for', () {
+      // Given
+      client.push(_waitingOn(2));
+
+      // When
+      client.seats_.add([
+        const TableSeatDto(
+          seat: 2,
+          kind: TableSeatKind.human,
+          name: 'Carol',
+          isConnected: true,
+          isAutopilot: true,
+        ),
+      ]);
+
+      // Then
+      expect(controller.nameOf(const PlayerId(2)), 'Carol (away)');
+      expect(controller.waiting, isNull);
+    });
+  });
+
+  group('observers', () {
+    _FakeAdvisor advising() => _FakeAdvisor()
+      ..advice = const AdviceDto(
+        command: PassCommandDto(PlayerId(0)),
+        summary: 'Pass',
+        reasons: ['Weak hand.'],
+      );
+
+    test('everyone at the table is told who is observing', () {
+      // Given
+      final client = _FakeClient();
+      final controller = TableController(client, advising());
+
+      // When
+      client.observers_.add(['Janice']);
+
+      // Then
+      expect(controller.observers, ['Janice']);
+    });
+
+    PlayerViewDto watched() => PlayerViewDto(
+      id: const PlayerId(0),
+      hand: const [],
+      opponents: const [],
+      isMyTurnToAct: false,
+      phase: const PickPhaseViewDto(),
+      revealed: const RevealedCardsDto(hands: [], blind: [], buried: []),
+    );
+
+    test('a client that joined to watch is observing', () {
+      // When
+      final controller = TableController(
+        _FakeClient()..view = watched(),
+        advising(),
+        isObserving: true,
+      );
+
+      // Then
+      expect(controller.isObserving, isTrue);
+    });
+
+    test(
+      'a player at a face-up table sees every card but is not observing',
+      () {
+        // When
+        final controller = TableController(
+          _FakeClient()..view = watched(),
+          advising(),
+        );
+
+        // Then
+        expect(controller.isObserving, isFalse);
+      },
+    );
+
+    test('an observer is offered no hints: nothing is theirs to decide', () {
+      // Given
+      final client = _FakeClient()..view = watched();
+      final controller = TableController(client, advising(), isObserving: true);
+
+      // When
+      controller.hint();
+
+      // Then
+      expect(controller.message, isNot(contains('Hint')));
+    });
+  });
+
+  group('player names', () {
+    test('a seated player is called by their name', () {
+      // Given
+      client.seats_.add(const [
+        TableSeatDto(
+          seat: 2,
+          kind: TableSeatKind.human,
+          name: 'Bob',
+          isConnected: true,
+        ),
+      ]);
+
+      // Then
+      expect(controller.nameOf(const PlayerId(2)), 'Bob');
+    });
+
+    test('a computer, an empty seat or an offline game uses the seat', () {
+      // Given
+      client.seats_.add(const [
+        TableSeatDto(
+          seat: 1,
+          kind: TableSeatKind.ai,
+          name: '',
+          isConnected: true,
+        ),
+      ]);
+
+      // Then
+      expect(controller.nameOf(const PlayerId(1)), 'Player 1');
+      expect(controller.nameOf(const PlayerId(3)), 'Player 3');
+    });
   });
 
   group('waiting for others', () {

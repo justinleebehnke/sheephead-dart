@@ -41,13 +41,7 @@ void main() {
       await alice.buries('9C 9S');
       await alice.isShown((v) => v.phase is TrickPlayPhaseViewDto);
 
-      for (var trick = 0; trick < 6; trick++) {
-        await alice.isShown(
-          (v) => v.isMyTurnToAct && v.phase is TrickPlayPhaseViewDto,
-          what: 'her turn to play',
-        );
-        await alice.playsAnyLegalCard();
-      }
+      await table.playOutTheHand();
 
       await alice.sees(
         (v) => v.phase is HandResultPhaseViewDto,

@@ -26,19 +26,46 @@ class _MemoryStore implements ITableStore {
   void delete(String code) => records.remove(code);
 }
 
-TableFactory _factory(ITableStore store) => TableFactory(
+TableFactory _factory(ITableStore store, {ITurnTimers? timers}) => TableFactory(
   const EngineFactory(),
   const AiFactory(),
   _CountingTokens(),
   store,
   const ProtocolCodec(),
+  timers: timers ?? _ManualTimers(),
 );
 
-IGameTable _table({Map<int, AiKind> aiSeats = const {}, ITableStore? store}) =>
-    _factory(store ?? _MemoryStore()).create(
-      'ABCD',
-      CreateTableRequestDto(rounds: 1, seed: 1, aiSeats: aiSeats),
-    );
+/// Time stands still until a test fires the timers.
+class _ManualTimers implements ITurnTimers {
+  final pending = <void Function()>[];
+
+  @override
+  void Function() after(Duration delay, void Function() fire) {
+    pending.add(fire);
+    return () => pending.remove(fire);
+  }
+
+  void fireAll() {
+    for (final fire in List.of(pending)) {
+      pending.remove(fire);
+      fire();
+    }
+  }
+}
+
+IGameTable _table({
+  Map<int, AiKind> aiSeats = const {},
+  ITableStore? store,
+  bool allowObservers = false,
+}) => _factory(store ?? _MemoryStore()).create(
+  'ABCD',
+  CreateTableRequestDto(
+    rounds: 1,
+    seed: 1,
+    aiSeats: aiSeats,
+    isObservingAllowed: allowObservers,
+  ),
+);
 
 void main() {
   test('players take the open seats in order', () {
@@ -111,6 +138,239 @@ void main() {
     expect(closed, ['first']);
   });
 
+  group('observers', () {
+    test('are turned away unless the table allows them', () {
+      expect(_table().observe('Janice'), isA<ObservingNotAllowed>());
+    });
+
+    test('get a token of their own, which finds no seat', () {
+      // Given
+      final table = _table(allowObservers: true);
+
+      // When
+      final watching = table.observe('Janice') as Observing;
+
+      // Then
+      expect(table.observerFor(watching.token), 'Janice');
+      expect(table.seatFor(watching.token), isNull);
+    });
+
+    test('are listed while connected, and the table is told', () {
+      // Given
+      final table = _table(allowObservers: true);
+      final watching = table.observe('Janice') as Observing;
+      var changes = 0;
+      table.seatChanges.listen((_) => changes++);
+      void close() {}
+
+      // When
+      table.connectObserver(watching.token, close);
+
+      // Then
+      expect(table.observers, ['Janice']);
+      expect(changes, 1);
+
+      // When
+      table.disconnectObserver(watching.token, close);
+
+      // Then
+      expect(table.observers, isEmpty);
+      expect(changes, 2);
+    });
+
+    test('take no seat', () {
+      // Given
+      final table = _table(allowObservers: true);
+
+      // When
+      table.observe('Janice');
+
+      // Then
+      expect((table.join('Alice') as Joined).seat, 0);
+    });
+  });
+
+  test('a five-seat table seats five, and the dealer sits out', () {
+    // Given
+    final table = _factory(_MemoryStore()).create(
+      'ABCD',
+      const CreateTableRequestDto(rounds: 1, seed: 1, seatCount: 5),
+    );
+
+    // When
+    final seats = [
+      for (final name in ['A', 'B', 'C', 'D', 'E'])
+        (table.join(name) as Joined).seat,
+    ];
+
+    // Then
+    expect(seats, [0, 1, 2, 3, 4]);
+    expect(table.join('F'), isA<TableFull>());
+    expect(table.session.viewFor(const PlayerId(0)).isISittingOut, isTrue);
+  });
+
+  group('turn timer', () {
+    IGameTable timed(_ManualTimers timers, {int joined = 4}) {
+      final table = _factory(_MemoryStore(), timers: timers).create(
+        'ABCD',
+        const CreateTableRequestDto(rounds: 1, seed: 1, turnSeconds: 15),
+      );
+      for (final name in ['Alice', 'Bob', 'Carol', 'Dave'].take(joined)) {
+        table.join(name);
+      }
+      return table;
+    }
+
+    test('times the decision of the player whose turn it is', () {
+      // When
+      final table = timed(_ManualTimers());
+
+      // Then
+      expect(table.turnClock!.seat, 1);
+      expect(table.turnClock!.secondsLeft, 15);
+    });
+
+    test('does not time an empty seat', () {
+      // When
+      final table = timed(_ManualTimers(), joined: 1);
+
+      // Then
+      expect(table.turnClock, isNull);
+    });
+
+    test('when time runs out the computer makes the move', () {
+      // Given
+      final timers = _ManualTimers();
+      final table = timed(timers);
+
+      // When
+      timers.fireAll();
+
+      // Then
+      expect(table.session.viewFor(const PlayerId(1)).isMyTurnToAct, isFalse);
+      expect(table.turnClock!.seat, isNot(1));
+    });
+
+    test('does not time a player the computer is already playing for', () {
+      // Given
+      final table = timed(_ManualTimers());
+      table.submit(1, const PassCommandDto(PlayerId(1)));
+
+      // When
+      table.setAutopilot(2, on: true);
+
+      // Then
+      expect(table.turnClock?.seat, isNot(2));
+    });
+
+    test('more time is given to the player whose turn it is, once', () {
+      // Given
+      final table = timed(_ManualTimers());
+      var changes = 0;
+      table.turnClockChanges.listen((_) => changes++);
+
+      // When
+      final asked = table.extendTurn(1);
+
+      // Then
+      expect(asked, isA<Accepted>());
+      expect(table.turnClock!.secondsLeft, 60);
+      expect(changes, 1);
+      expect(table.extendTurn(1), isA<Rejected>());
+      expect(table.extendTurn(0), isA<Rejected>());
+    });
+
+    test('a table without a timer times nothing', () {
+      expect(_table().turnClock, isNull);
+    });
+  });
+
+  group('autopilot', () {
+    /// Everyone seated; Bob (seat 1) is first to pick.
+    IGameTable seated({ITableStore? store}) {
+      final table = _table(store: store);
+      for (final name in ['Alice', 'Bob', 'Carol', 'Dave']) {
+        table.join(name);
+      }
+      return table;
+    }
+
+    test('the computer decides for a player who steps away', () {
+      // Given
+      final table = seated();
+
+      // When
+      final result = table.setAutopilot(1, on: true);
+
+      // Then
+      expect(result, isA<Accepted>());
+      expect(table.session.viewFor(const PlayerId(1)).isMyTurnToAct, isFalse);
+    });
+
+    test('the seat list says the computer is playing for them', () {
+      // Given
+      final table = seated();
+      var changes = 0;
+      table.seatChanges.listen((_) => changes++);
+
+      // When
+      table.setAutopilot(1, on: true);
+
+      // Then
+      expect(table.seats[1].isAutopilot, isTrue);
+      expect(changes, greaterThan(0));
+    });
+
+    test('a player who is back decides for themselves again', () {
+      // Given
+      final table = seated();
+      table.setAutopilot(2, on: true);
+
+      // When
+      table.setAutopilot(2, on: false);
+      table.submit(1, const PassCommandDto(PlayerId(1)));
+
+      // Then
+      expect(table.seats[2].isAutopilot, isFalse);
+      expect(table.session.viewFor(const PlayerId(2)).isMyTurnToAct, isTrue);
+    });
+
+    test('only a seated player can hand their seat to the computer', () {
+      expect(_table().setAutopilot(1, on: true), isA<Rejected>());
+    });
+
+    test('the moves made for them are kept like anyone\'s', () {
+      // Given
+      final store = _MemoryStore();
+      final table = seated(store: store);
+
+      // When
+      table.setAutopilot(1, on: true);
+
+      // Then
+      final commands = store.records['ABCD']!['commands']! as List;
+      expect(commands.where((c) => (c as Map)['command'] != null), isNotEmpty);
+    });
+
+    test('a restored table keeps the player on autopilot, without repeating '
+        'the moves already made', () {
+      // Given
+      final store = _MemoryStore();
+      final table = seated(store: store);
+      table.setAutopilot(1, on: true);
+      final before = table.session.viewFor(const PlayerId(2));
+
+      // When
+      final restored = _factory(store).restore(store.records['ABCD']!)!;
+
+      // Then
+      expect(restored.seats[1].isAutopilot, isTrue);
+      final after = restored.session.viewFor(const PlayerId(2));
+      expect(after.isMyTurnToAct, before.isMyTurnToAct);
+      expect(after.phase.runtimeType, before.phase.runtimeType);
+    });
+  });
+
   group('kept for a restart', () {
     test('a new table is saved at once, with its seed', () {
       // Given
@@ -122,6 +382,23 @@ void main() {
       // Then
       final request = store.records['ABCD']!['request']! as Map;
       expect(request['seed'], isA<int>());
+    });
+
+    test('the auto-play settings are saved with the table', () {
+      // Given
+      final store = _MemoryStore();
+
+      // When
+      _factory(store).create(
+        'ABCD',
+        const CreateTableRequestDto(rounds: 1, isAutoLayDown: false),
+      );
+
+      // Then
+      final request = store.records['ABCD']!['request']! as Map;
+      expect(request['autoLastTrick'], isTrue);
+      expect(request['autoLayDown'], isFalse);
+      expect(request['faceUp'], isFalse);
     });
 
     test('a restored table is where the saved one left off', () {

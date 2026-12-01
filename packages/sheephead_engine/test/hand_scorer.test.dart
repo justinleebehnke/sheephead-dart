@@ -1,6 +1,7 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_engine/src/hand_scorer.dart';
 import 'package:sheephead_engine/src/master_game_state.dart';
+import 'package:sheephead_engine/src/seat_order.dart';
 import 'package:test/test.dart';
 
 import 'support/cards.dart';
@@ -12,7 +13,11 @@ CompletedTrick trick(int winner, int points) =>
 
 void main() {
   const evaluator = TrumpEvaluator(TrumpOrders.spitzer);
-  final scorer = HandScorer(GameConfig.spitzer4(), evaluator);
+  final scorer = HandScorer(
+    GameConfig.spitzer4(),
+    evaluator,
+    SeatOrder(GameConfig.spitzer4()),
+  );
 
   group('a 2v2 hand pays picker and partner the same', () {
     MasterGameState twoVsTwo(List<CompletedTrick> tricks) => MasterGameState(
@@ -295,6 +300,7 @@ void main() {
       final lenient = HandScorer(
         GameConfig.spitzer4(noTrickPenalty: 1),
         evaluator,
+        SeatOrder(GameConfig.spitzer4()),
       );
 
       final outcome = lenient.score(

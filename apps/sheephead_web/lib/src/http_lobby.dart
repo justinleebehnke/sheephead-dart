@@ -28,6 +28,15 @@ class HttpLobby implements ILobby {
     bool isLeasterTricklessWinAllowed = false,
     bool isRoundOfDoublesCutEnabled = true,
     bool isTiedHandRoundOfDoubles = true,
+    bool isPartnerOddsShown = false,
+    bool isLastTrickAutoPlayed = true,
+    bool isAutoLayDown = true,
+    bool isObservingAllowed = false,
+    bool isFaceUp = false,
+    int turnSeconds = 0,
+    int seatCount = 4,
+    AiKind opponents = AiKind.rules,
+    bool isCountingAidAllowed = true,
   }) async {
     final body = await _post('/tables', {
       'rounds': rounds,
@@ -36,9 +45,29 @@ class HttpLobby implements ILobby {
       'leasterTricklessWin': isLeasterTricklessWinAllowed,
       'cutDoubles': isRoundOfDoublesCutEnabled,
       'tiedHandDoubles': isTiedHandRoundOfDoubles,
-      'aiSeats': {for (var i = 0; i < aiSeats; i++) '${3 - i}': 'rules'},
+      'partnerOdds': isPartnerOddsShown,
+      'autoLastTrick': isLastTrickAutoPlayed,
+      'autoLayDown': isAutoLayDown,
+      'allowObservers': isObservingAllowed,
+      'faceUp': isFaceUp,
+      'turnSeconds': turnSeconds,
+      'seats': seatCount,
+      'countingAids': isCountingAidAllowed,
+      'aiSeats': {
+        for (var i = 0; i < aiSeats; i++)
+          '${seatCount - 1 - i}': opponents.name,
+      },
     }, expected: 201);
     return body['code']! as String;
+  }
+
+  @override
+  Future<IGameClient> watch(String code, String name) async {
+    code = code.trim().toUpperCase();
+    final body = await _post('/tables/$code/observers', {
+      'name': name.trim().isEmpty ? 'Someone' : name.trim(),
+    }, expected: 201);
+    return _connect(code, body['token']! as String);
   }
 
   @override

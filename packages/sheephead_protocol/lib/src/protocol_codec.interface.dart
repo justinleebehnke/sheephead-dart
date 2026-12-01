@@ -1,6 +1,7 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
 
 import 'table_seat.dto.dart';
+import 'turn_clock.dto.dart';
 
 /// Converts the engine's boundary types to and from JSON-ready maps. Every
 /// decode returns null for input it cannot read — malformed data from the
@@ -24,4 +25,8 @@ abstract interface class IProtocolCodec {
 
   List<Map<String, Object?>> encodeSeats(List<TableSeatDto> seats);
   List<TableSeatDto>? decodeSeats(Object? json);
+
+  /// The decision being timed, or null when none is.
+  Map<String, Object?>? encodeTurnClock(TurnClockDto? clock);
+  TurnClockDto? decodeTurnClock(Object? json);
 }

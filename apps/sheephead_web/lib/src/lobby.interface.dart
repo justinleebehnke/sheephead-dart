@@ -13,7 +13,19 @@ abstract interface class ILobby {
     bool isLeasterTricklessWinAllowed = false,
     bool isRoundOfDoublesCutEnabled = true,
     bool isTiedHandRoundOfDoubles = true,
+    bool isPartnerOddsShown = false,
+    bool isLastTrickAutoPlayed = true,
+    bool isAutoLayDown = true,
+    bool isObservingAllowed = false,
+    bool isFaceUp = false,
+    int turnSeconds = 0,
+    int seatCount = 4,
+    AiKind opponents = AiKind.rules,
+    bool isCountingAidAllowed = true,
   });
+
+  /// Joins [code] as an observer, if the table allows it, and connects.
+  Future<IGameClient> watch(String code, String name);
 
   /// Takes a seat at [code] (or takes back a remembered one) and connects.
   Future<IGameClient> sitDown(String code, String name);

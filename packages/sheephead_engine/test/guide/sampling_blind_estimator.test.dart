@@ -89,4 +89,36 @@ void main() {
 
     expect(estimate.partnerCardChance, 0);
   });
+
+  test('at a five-seat table the sitting dealer is found, and the estimate '
+      'matches the same seats at four', () {
+    // Given: seat 0 deals and sits; seats 1, 2, 3 passed; seat 4 decides.
+    final five = PlayerViewDto(
+      id: const PlayerId(4),
+      hand: cards(middlingHand),
+      opponents: [
+        for (final seat in [1, 2, 3]) _opponent(seat, passed: true),
+      ],
+      isMyTurnToAct: true,
+      phase: const PickPhaseViewDto(),
+      sittingOutId: const PlayerId(0),
+    );
+    final four = _view(middlingHand, me: 0, passes: 3);
+    final seats = GuideSeatRule(GuidePickPatterns(config, trump));
+    final fiveSeats = SamplingBlindEstimator(
+      GameConfig.spitzer4(seatCount: 5),
+      trump,
+      seats,
+      Random(7),
+      samples: 3000,
+      maxDeals: 60000,
+    );
+
+    // When
+    final atFive = fiveSeats.estimate(five);
+    final atFour = estimator(seats).estimate(four);
+
+    // Then
+    expect(atFive.expectedTrump, closeTo(atFour.expectedTrump, 0.05));
+  });
 }

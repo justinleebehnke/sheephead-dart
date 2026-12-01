@@ -61,11 +61,16 @@ class TrickResultPhaseViewDto extends PhaseViewDto {
   const TrickResultPhaseViewDto({
     required this.cardPlayed,
     required this.trickWinnerId,
+    this.layingDownId,
   });
 
   /// The card the viewer played to this trick.
   final Card cardPlayed;
   final PlayerId trickWinnerId;
+
+  /// The player who laid down: certain to take every remaining trick, so the
+  /// engine plays out the hand. Null while tricks are played by hand.
+  final PlayerId? layingDownId;
 }
 
 class HandResultPhaseViewDto extends PhaseViewDto {

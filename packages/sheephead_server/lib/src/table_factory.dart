@@ -7,7 +7,14 @@ import 'create_table_request.dto.dart';
 import 'game_table.dart';
 import 'game_table.interface.dart';
 import 'seat.dto.dart';
+import 'clock.interface.dart';
+import 'dart_turn_timers.dart';
+import 'no_turn_clock.dart';
+import 'system_clock.dart';
+import 'turn_clock.dart';
+import 'turn_timers.interface.dart';
 import 'session_ai_seater.dart';
+import 'session_autopilots.dart';
 import 'table_factory.interface.dart';
 import 'table_journal.dart';
 import 'table_store.interface.dart';
@@ -19,14 +26,19 @@ class TableFactory implements ITableFactory {
     this._ais,
     this._tokens,
     this._store,
-    this._codec,
-  );
+    this._codec, {
+    ITurnTimers timers = const DartTurnTimers(),
+    IClock clock = const SystemClock(),
+  }) : _timers = timers,
+       _clock = clock;
 
   final IEngineFactory _engines;
   final IAiFactory _ais;
   final ITokenSource _tokens;
   final ITableStore _store;
   final IProtocolCodec _codec;
+  final ITurnTimers _timers;
+  final IClock _clock;
 
   @override
   IGameTable create(String code, CreateTableRequestDto request) {
@@ -41,6 +53,14 @@ class TableFactory implements ITableFactory {
       isLeasterTricklessWinAllowed: request.isLeasterTricklessWinAllowed,
       isRoundOfDoublesCutEnabled: request.isRoundOfDoublesCutEnabled,
       isTiedHandRoundOfDoubles: request.isTiedHandRoundOfDoubles,
+      isPartnerOddsShown: request.isPartnerOddsShown,
+      isLastTrickAutoPlayed: request.isLastTrickAutoPlayed,
+      isAutoLayDown: request.isAutoLayDown,
+      isObservingAllowed: request.isObservingAllowed,
+      isFaceUp: request.isFaceUp,
+      turnSeconds: request.turnSeconds,
+      seatCount: request.seatCount,
+      isCountingAidAllowed: request.isCountingAidAllowed,
     );
     final record = {'code': code, 'request': _encodeRequest(seeded)};
     _store.save(code, record);
@@ -71,6 +91,12 @@ class TableFactory implements ITableFactory {
       isLeasterTricklessWinAllowed: request.isLeasterTricklessWinAllowed,
       isRoundOfDoublesCutEnabled: request.isRoundOfDoublesCutEnabled,
       isTiedHandRoundOfDoubles: request.isTiedHandRoundOfDoubles,
+      isPartnerOddsShown: request.isPartnerOddsShown,
+      isLastTrickAutoPlayed: request.isLastTrickAutoPlayed,
+      isAutoLayDown: request.isAutoLayDown,
+      isFaceUp: request.isFaceUp,
+      seatCount: request.seatCount,
+      isCountingAidAllowed: request.isCountingAidAllowed,
     );
     final seed = request.seed!;
     final shuffled = _engines.createShuffler(seed);
@@ -95,6 +121,9 @@ class TableFactory implements ITableFactory {
     }
 
     final aiSeater = SessionAiSeater(_ais, session, config, seed);
+    final journal = TableJournal(_store, _codec, record);
+    final autopilots = SessionAutopilots(_ais, session, journal, config, seed);
+    final autopilotSeats = <int, bool>{};
     final seatedLater = <int, AiKind>{};
 
     // Replaying the people's commands, and any computer players seated
@@ -103,6 +132,12 @@ class TableFactory implements ITableFactory {
     for (final entry in [...?(record['commands'] as List?)]) {
       final saved = entry as Map;
       final seat = saved['seat'] as int;
+      // The autopilot's moves are journaled; it is switched back on only
+      // once they are replayed, so it never makes them twice.
+      if (saved['autopilot'] case final bool isOn) {
+        autopilotSeats[seat] = isOn;
+        continue;
+      }
       if (saved['ai'] case final String kindName) {
         final kind = AiKind.values.byName(kindName);
         seatedLater[seat] = kind;
@@ -114,7 +149,7 @@ class TableFactory implements ITableFactory {
     }
 
     final seats = [
-      for (var seat = 0; seat < config.playerCount; seat++)
+      for (var seat = 0; seat < config.seatCount; seat++)
         switch (request.aiSeats[seat]) {
           final AiKind kind => SeatDto(kind: SeatKind.ai, name: kind.name),
           null => const SeatDto(kind: SeatKind.open, name: ''),
@@ -135,15 +170,27 @@ class TableFactory implements ITableFactory {
       seatByToken.removeWhere((_, s) => s == seat);
     }
 
-    return GameTable(
+    final table = GameTable(
       code,
       session,
       _tokens,
-      TableJournal(_store, _codec, record),
+      journal,
       aiSeater,
+      autopilots,
+      request.turnSeconds > 0
+          ? TurnClock(_timers, _clock, autopilots, seconds: request.turnSeconds)
+          : const NoTurnClock(),
       seats,
       seatByToken: seatByToken,
+      isObservingAllowed: request.isObservingAllowed,
     );
+    for (final MapEntry(key: seat, value: isOn) in autopilotSeats.entries) {
+      if (isOn) autopilots.resume(seat);
+    }
+    // The table times decisions from here on, starting with this one.
+    session.addObserver(table);
+    table.onChanged();
+    return table;
   }
 
   Map<String, Object?> _encodeRequest(CreateTableRequestDto request) => {
@@ -159,6 +206,14 @@ class TableFactory implements ITableFactory {
     'leasterTricklessWin': request.isLeasterTricklessWinAllowed,
     'cutDoubles': request.isRoundOfDoublesCutEnabled,
     'tiedHandDoubles': request.isTiedHandRoundOfDoubles,
+    'partnerOdds': request.isPartnerOddsShown,
+    'autoLastTrick': request.isLastTrickAutoPlayed,
+    'autoLayDown': request.isAutoLayDown,
+    'allowObservers': request.isObservingAllowed,
+    'faceUp': request.isFaceUp,
+    'turnSeconds': request.turnSeconds,
+    'seats': request.seatCount,
+    'countingAids': request.isCountingAidAllowed,
   };
 
   CreateTableRequestDto _decodeRequest(Map<Object?, Object?> json) {
@@ -180,6 +235,16 @@ class TableFactory implements ITableFactory {
           json['leasterTricklessWin'] as bool? ?? false,
       isRoundOfDoublesCutEnabled: json['cutDoubles'] as bool? ?? true,
       isTiedHandRoundOfDoubles: json['tiedHandDoubles'] as bool? ?? true,
+      isPartnerOddsShown: json['partnerOdds'] as bool? ?? false,
+      // Off for tables saved before they existed: those games are replayed
+      // from their commands, which were played without them.
+      isLastTrickAutoPlayed: json['autoLastTrick'] as bool? ?? false,
+      isAutoLayDown: json['autoLayDown'] as bool? ?? false,
+      isObservingAllowed: json['allowObservers'] as bool? ?? false,
+      isFaceUp: json['faceUp'] as bool? ?? false,
+      turnSeconds: json['turnSeconds'] as int? ?? 0,
+      seatCount: json['seats'] as int? ?? 4,
+      isCountingAidAllowed: json['countingAids'] as bool? ?? true,
     );
   }
 }

@@ -12,7 +12,7 @@
 #
 # One-time setup (per package you'll mutate), so `dart run mutation_test` works:
 #   (cd packages/sheephead_engine && dart pub add --dev mutation_test)
-#   (cd packages/sheephead_cli    && dart pub add --dev mutation_test)
+#   (cd packages/sheephead_sim    && dart pub add --dev mutation_test)
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"

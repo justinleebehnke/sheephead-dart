@@ -11,6 +11,9 @@ class _FakeSession implements IGameSession {
   PlayerViewDto viewFor(PlayerId id) => view;
 
   @override
+  PlayerViewDto spectatorView() => view;
+
+  @override
   CommandResultDto submit(CommandDto command) {
     submitted.add(command);
     return const Accepted();

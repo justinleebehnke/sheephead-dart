@@ -37,6 +37,33 @@ class Table {
     return player;
   }
 
+  /// Joins as an observer, who takes no seat and watches the table face
+  /// up. Seat -1 marks them as not playing.
+  Future<Player> observe(String name) async {
+    final response = await _driver.post('/tables/$code/observers', {
+      'name': name,
+    });
+    if (response.status != 201) {
+      throw StateError('$name could not observe: ${response.body}');
+    }
+    final token = response.body['token']! as String;
+    final observer = Player(
+      name,
+      -1,
+      await _driver.connect(code, token),
+      _codec,
+      () => _driver.connect(code, token),
+    );
+    await observer.sees((_) => true, what: 'any view');
+    return observer;
+  }
+
+  /// Seats the first [count] of Alice, Bob, Carol, Dave and Erin, in order.
+  Future<List<Player>> seatPlayers(int count) async => [
+    for (final name in ['Alice', 'Bob', 'Carol', 'Dave', 'Erin'].take(count))
+      await join(name),
+  ];
+
   /// Seats Alice, Bob, Carol and Dave, in seats 0 to 3.
   Future<List<Player>> seatFourPlayers() async => [
     for (final name in ['Alice', 'Bob', 'Carol', 'Dave']) await join(name),
@@ -98,11 +125,43 @@ class Table {
     }
   }
 
-  /// Every card of the hand is played, each player playing their first legal
-  /// card, until someone is shown the hand's result.
-  Future<void> playOutTheHand() async {
-    for (var card = 0; card < 24; card++) {
+  /// The players to act each play their first legal card, until four cards
+  /// have been played.
+  Future<void> playsATrick() async {
+    for (var card = 0; card < players.length; card++) {
       await (await playerToAct<TrickPlayPhaseViewDto>()).playsAnyLegalCard();
+    }
+  }
+
+  /// Whoever is to act plays their first legal card, until the hand is over
+  /// (the engine may play the last tricks itself).
+  Future<void> playOutTheHand() async {
+    final watcher = players.first;
+    final seenBefore = watcher.views.length;
+    bool isOver() => watcher.views
+        .skip(seenBefore)
+        .any(
+          (v) =>
+              v.phase is HandResultPhaseViewDto ||
+              v.phase is LeasterResultPhaseViewDto ||
+              v.phase is GameResultPhaseViewDto,
+        );
+    while (true) {
+      final next = await waitFor<Object>(
+        _anyChange,
+        () => isOver()
+            ? true
+            : players
+                  .where(
+                    (p) =>
+                        p.isToAct &&
+                        p.latestView!.phase is TrickPlayPhaseViewDto,
+                  )
+                  .firstOrNull,
+        describe: () => 'The hand never finished.',
+      );
+      if (next is! Player) return;
+      await next.playsAnyLegalCard();
     }
   }
 

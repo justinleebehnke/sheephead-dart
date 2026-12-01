@@ -50,6 +50,22 @@ class PlayerConnection {
     return id;
   }
 
+  /// Asks the computer to play this seat ([on]) or hands it back; returns
+  /// the id of the answer.
+  int sendAutopilot({required bool on}) {
+    final id = _nextId++;
+    sendRaw(jsonEncode({'type': 'autopilot', 'id': id, 'on': on}));
+    return id;
+  }
+
+  /// Asks for more time on this player's current decision; returns the id
+  /// of the answer.
+  int sendMoreTime() {
+    final id = _nextId++;
+    sendRaw(jsonEncode({'type': 'moreTime', 'id': id}));
+    return id;
+  }
+
   void sendRaw(String text) => _channel.sink.add(text);
 
   Future<void> close() => _channel.sink.close();

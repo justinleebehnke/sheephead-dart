@@ -35,6 +35,7 @@ void main() {
 
       // When
       await tester.ensureVisible(find.text('Open a new table'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open a new table'));
       for (var i = 0; i < 100; i++) {
         await tester.runAsync(

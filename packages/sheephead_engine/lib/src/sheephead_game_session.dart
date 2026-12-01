@@ -49,6 +49,9 @@ final class SheepheadGameSession implements IGameSession {
   PlayerViewDto viewFor(PlayerId id) => _projector.project(_shown, id);
 
   @override
+  PlayerViewDto spectatorView() => _projector.spectate(_shown);
+
+  @override
   CommandResultDto submit(CommandDto command) {
     switch (_interpreter.interpret(_state, command)) {
       case Refusal(:final reason):

@@ -8,5 +8,9 @@ abstract interface class IGameSession {
   void addObserver(IGameObserver observer);
   void removeObserver(IGameObserver observer);
   PlayerViewDto viewFor(PlayerId id);
+
+  /// Everything at the table, face up, for someone watching who does not
+  /// play. Never hand this to a player.
+  PlayerViewDto spectatorView();
   CommandResultDto submit(CommandDto command);
 }

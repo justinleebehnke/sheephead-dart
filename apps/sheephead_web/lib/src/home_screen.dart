@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sheephead_engine/sheephead_engine.dart'
-    show AllPassRule, GameEndRule;
+    show AiKind, AllPassRule, GameEndRule;
 
 import 'game_factory.dart';
 import 'lobby.interface.dart';
@@ -23,12 +23,21 @@ class _HomeScreenState extends State<HomeScreen> {
   final _name = TextEditingController(text: 'Player');
   final _code = TextEditingController();
   int _rounds = 4;
+  int _seats = 4;
+  AiKind _opponents = AiKind.rules;
   int _aiSeats = 0;
+  bool _allowObservers = false;
+  int _turnSeconds = 0;
   bool _playOutDoubles = false;
   AllPassRule _allPass = AllPassRule.doubles;
   bool _tricklessWin = false;
   bool _cutDoubles = true;
   bool _tiedHandDoubles = true;
+  bool _partnerOdds = true;
+  bool _autoLastTrick = true;
+  bool _autoLayDown = true;
+  bool _faceUp = false;
+  bool _countingAids = true;
 
   GameEndRule get _gameEnd =>
       _playOutDoubles ? GameEndRule.playOutDoubles : GameEndRule.endOnSchedule;
@@ -75,7 +84,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const Text('Rounds: '),
                   DropdownButton<int>(
@@ -85,6 +95,40 @@ class _HomeScreenState extends State<HomeScreen> {
                         DropdownMenuItem(value: n, child: Text('$n')),
                     ],
                     onChanged: (n) => setState(() => _rounds = n!),
+                  ),
+                  const SizedBox(width: 24),
+                  const Text('Computer: '),
+                  DropdownButton<AiKind>(
+                    key: const Key('opponents'),
+                    value: _opponents,
+                    items: const [
+                      DropdownMenuItem(
+                        value: AiKind.rules,
+                        child: Text('Rules (explains)'),
+                      ),
+                      DropdownMenuItem(
+                        value: AiKind.strongest,
+                        child: Text('Strongest'),
+                      ),
+                    ],
+                    onChanged: (k) => setState(() => _opponents = k!),
+                  ),
+                  const SizedBox(width: 24),
+                  const Text('Seats: '),
+                  DropdownButton<int>(
+                    key: const Key('seats'),
+                    value: _seats,
+                    items: const [
+                      DropdownMenuItem(value: 4, child: Text('4')),
+                      DropdownMenuItem(
+                        value: 5,
+                        child: Text('5 (dealer sits)'),
+                      ),
+                    ],
+                    onChanged: (n) => setState(() {
+                      _seats = n!;
+                      if (_aiSeats > _seats - 1) _aiSeats = _seats - 1;
+                    }),
                   ),
                 ],
               ),
@@ -150,6 +194,56 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
+                title: const Text('Show partner odds'),
+                subtitle: const Text(
+                  'Each player shows how likely they are to be the picker\'s '
+                  'partner, judged from the play. Tap one to see why.',
+                ),
+                value: _partnerOdds,
+                onChanged: (on) => setState(() => _partnerOdds = on),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Play the last trick automatically'),
+                subtitle: const Text(
+                  'Everyone has one card left, so there is nothing to decide.',
+                ),
+                value: _autoLastTrick,
+                onChanged: (on) => setState(() => _autoLastTrick = on),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Lay down automatically'),
+                subtitle: const Text(
+                  'Once a player is certain, from the cards they have seen, '
+                  'to take every remaining trick, the rest of the hand plays '
+                  'itself.',
+                ),
+                value: _autoLayDown,
+                onChanged: (on) => setState(() => _autoLayDown = on),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Allow counting aids'),
+                subtitle: const Text(
+                  'Players may switch on a card tracker, a trump count and '
+                  'points taken this hand.',
+                ),
+                value: _countingAids,
+                onChanged: (on) => setState(() => _countingAids = on),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Face up, for teaching'),
+                subtitle: const Text(
+                  'Everyone sees every hand, the blind and the bury, so the '
+                  'table can talk each choice through.',
+                ),
+                value: _faceUp,
+                onChanged: (on) => setState(() => _faceUp = on),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
                 title: const Text('Play out doubles at the end'),
                 subtitle: const Text(
                   'Keep dealing after the last round until no doubles hands '
@@ -172,6 +266,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           isLeasterTricklessWinAllowed: _tricklessWin,
                           isRoundOfDoublesCutEnabled: _cutDoubles,
                           isTiedHandRoundOfDoubles: _tiedHandDoubles,
+                          isPartnerOddsShown: _partnerOdds,
+                          isLastTrickAutoPlayed: _autoLastTrick,
+                          isAutoLayDown: _autoLayDown,
+                          isFaceUp: _faceUp,
+                          isCountingAidAllowed: _countingAids,
+                          seatCount: _seats,
+                          opponentKind: _opponents,
                         ),
                       ),
               ),
@@ -191,12 +292,39 @@ class _HomeScreenState extends State<HomeScreen> {
                   DropdownButton<int>(
                     value: _aiSeats,
                     items: [
-                      for (final n in [0, 1, 2, 3])
+                      for (var n = 0; n < _seats; n++)
                         DropdownMenuItem(value: n, child: Text('$n')),
                     ],
                     onChanged: (n) => setState(() => _aiSeats = n!),
                   ),
                 ],
+              ),
+              Row(
+                children: [
+                  const Text('Turn timer: '),
+                  DropdownButton<int>(
+                    key: const Key('turn-timer'),
+                    value: _turnSeconds,
+                    items: [
+                      for (final s in const [0, 15, 30, 60])
+                        DropdownMenuItem(
+                          value: s,
+                          child: Text(s == 0 ? 'Off' : '$s seconds'),
+                        ),
+                    ],
+                    onChanged: (s) => setState(() => _turnSeconds = s!),
+                  ),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Allow observers'),
+                subtitle: const Text(
+                  'Others may watch with every card face up. The players '
+                  'are told who is watching.',
+                ),
+                value: _allowObservers,
+                onChanged: (on) => setState(() => _allowObservers = on),
               ),
               FilledButton.tonal(
                 onPressed: _busy
@@ -205,11 +333,20 @@ class _HomeScreenState extends State<HomeScreen> {
                         final code = await games.lobby().openTable(
                           rounds: _rounds,
                           aiSeats: _aiSeats,
+                          seatCount: _seats,
+                          opponents: _opponents,
                           gameEnd: _gameEnd,
                           allPass: _allPass,
                           isLeasterTricklessWinAllowed: _tricklessWin,
                           isRoundOfDoublesCutEnabled: _cutDoubles,
                           isTiedHandRoundOfDoubles: _tiedHandDoubles,
+                          isPartnerOddsShown: _partnerOdds,
+                          isLastTrickAutoPlayed: _autoLastTrick,
+                          isAutoLayDown: _autoLayDown,
+                          isFaceUp: _faceUp,
+                          isCountingAidAllowed: _countingAids,
+                          isObservingAllowed: _allowObservers,
+                          turnSeconds: _turnSeconds,
                         );
                         return games.online(code, _name.text);
                       }),
@@ -234,6 +371,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         : () =>
                               _open(() => games.online(_code.text, _name.text)),
                     child: const Text('Join'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton(
+                    onPressed: _busy
+                        ? null
+                        : () =>
+                              _open(() => games.watch(_code.text, _name.text)),
+                    child: const Text('Watch'),
                   ),
                 ],
               ),

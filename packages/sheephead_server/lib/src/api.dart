@@ -9,6 +9,8 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'create_table_parser.dart';
 import 'game_table.interface.dart';
 import 'player_socket.dart';
+import 'spectator_socket.dart';
+import 'table_messages.dart';
 import 'table_registry.interface.dart';
 
 /// The HTTP + WebSocket surface:
@@ -17,12 +19,16 @@ import 'table_registry.interface.dart';
 ///     POST /tables                     → 201 {code}
 ///     GET  /tables/{code}              → 200 {code, seats}
 ///     POST /tables/{code}/seats {name} → 201 {seat, token}
+///     POST /tables/{code}/observers {name} → 201 {token}, 403 if the
+///                                        table does not allow observers
 ///     GET  /tables/{code}/play?token=  → WebSocket
 ///
-/// On the WebSocket the server pushes `{type: view}` and `{type: seats}`
-/// (who sits where, who is connected); the client sends
+/// On the WebSocket the server pushes `{type: view}`, `{type: seats}`
+/// (who sits where, who is connected) and `{type: observers, names}`; an
+/// observer's token gets the whole table face up, and can't play; the client sends
 /// `{type: command, id, command}` or `{type: seatAi, id, seat}` (a computer
-/// player for an empty or disconnected seat), each answered by
+/// player for an empty or disconnected seat) or `{type: autopilot, id, on}`
+/// (the computer plays this seat while its player is away), each answered by
 /// `{type: result, id, result}`.
 class Api {
   Api(
@@ -37,6 +43,7 @@ class Api {
   final ITableRegistry _tables;
   final ICreateTableParser _parser;
   final IProtocolCodec _codec;
+  late final TableMessages _messages = TableMessages(_codec);
   final bool _testMode;
 
   /// Which build of the server this is, e.g. a git commit.
@@ -79,6 +86,9 @@ class Api {
     }
     if (path case ['tables', final code, 'seats'] when method == 'POST') {
       return _withTable(code, (table) => _join(table, request));
+    }
+    if (path case ['tables', final code, 'observers'] when method == 'POST') {
+      return _withTable(code, (table) => _observe(table, request));
     }
     if (path case ['tables', final code, 'play'] when method == 'GET') {
       return _withTable(code, (table) => _play(table, request));
@@ -135,14 +145,34 @@ class Api {
     };
   }
 
+  Future<Response> _observe(IGameTable table, Request request) async {
+    final body = await _readJson(request);
+    final name = body is Map<String, Object?> ? body['name'] : null;
+    if (name is! String || name.trim().isEmpty) {
+      return _json(400, {'error': 'An observer needs a name.'});
+    }
+    return switch (table.observe(name.trim())) {
+      Observing(:final token) => _json(201, {'token': token}),
+      ObservingNotAllowed() => _json(403, {
+        'error': 'This table does not allow observers.',
+      }),
+    };
+  }
+
   Future<Response> _play(IGameTable table, Request request) async {
     final token = request.url.queryParameters['token'] ?? '';
     final seat = table.seatFor(token);
-    if (seat == null) return _json(401, {'error': 'Unknown seat token.'});
-    final upgrade = webSocketHandler((WebSocketChannel channel, _) {
-      PlayerSocket(channel, table, PlayerId(seat), _codec);
-    });
-    return await upgrade(request);
+    if (seat != null) {
+      return await webSocketHandler((WebSocketChannel channel, _) {
+        PlayerSocket(channel, table, PlayerId(seat), _codec, _messages);
+      })(request);
+    }
+    if (table.observerFor(token) != null) {
+      return await webSocketHandler((WebSocketChannel channel, _) {
+        SpectatorSocket(channel, table, token, _codec, _messages);
+      })(request);
+    }
+    return _json(401, {'error': 'Unknown seat token.'});
   }
 
   Future<Response> _withTable(

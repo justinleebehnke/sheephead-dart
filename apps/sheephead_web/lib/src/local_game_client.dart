@@ -7,12 +7,17 @@ import 'game_client.interface.dart';
 
 /// A game running in the browser, against AI opponents. Works offline.
 class LocalGameClient implements IGameClient, IGameObserver {
-  LocalGameClient(this._session, this._seat) {
+  LocalGameClient(this._session, this._seat, this._standIn) {
     _session.addObserver(this);
   }
 
   final IGameSession _session;
   final PlayerId _seat;
+
+  /// A computer player for this seat, which plays only while the player is
+  /// away.
+  final IGameObserver _standIn;
+  bool _isAway = false;
   final _views = StreamController<PlayerViewDto>.broadcast(sync: true);
 
   @override
@@ -28,8 +33,31 @@ class LocalGameClient implements IGameClient, IGameObserver {
   Stream<List<TableSeatDto>> get seats => const Stream.empty();
 
   @override
+  Stream<List<String>> get observers => const Stream.empty();
+
+  @override
+  Stream<TurnClockDto?> get turnClock => const Stream.empty();
+
+  @override
+  Future<CommandResultDto> askMoreTime() async =>
+      const Rejected('There is no turn timer against the computer.');
+
+  @override
   Future<CommandResultDto> seatAi(int seat) async =>
       const Rejected('Computer players are already in every other seat.');
+
+  @override
+  Future<CommandResultDto> setAutopilot({required bool on}) async {
+    if (on == _isAway) return const Accepted();
+    _isAway = on;
+    if (on) {
+      _session.addObserver(_standIn);
+      _standIn.onChanged();
+    } else {
+      _session.removeObserver(_standIn);
+    }
+    return const Accepted();
+  }
 
   @override
   void onChanged() => _views.add(view);
@@ -41,6 +69,7 @@ class LocalGameClient implements IGameClient, IGameObserver {
   @override
   void close() {
     _session.removeObserver(this);
+    _session.removeObserver(_standIn);
     _views.close();
   }
 }

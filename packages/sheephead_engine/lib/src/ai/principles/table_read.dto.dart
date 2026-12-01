@@ -36,6 +36,11 @@ class TableReadDto {
     required this.trickPoints,
     required this.winningCards,
     required this.isWinnerUnbeatable,
+    this.friendThrowSuits = const [],
+    this.trumpVoids = const [],
+    this.isWinnerSafe = false,
+    this.isPickerOutOfTrump = false,
+    this.areEnemiesOutOfTrump = false,
   });
 
   final PlayerId playerId;
@@ -57,9 +62,9 @@ class TableReadDto {
   final bool isPartnerRevealed;
 
   /// Players this player believes are on their side. The picker counts the
-  /// partner once revealed; the partner counts the picker; a defender counts
-  /// everyone but the picker and a revealed partner ("unsure? the picker is
-  /// your enemy").
+  /// partner once revealed, or a player at least 90% likely to be it; the
+  /// partner counts the picker; a defender counts everyone but the picker
+  /// and that partner ("unsure? the picker is your enemy").
   final List<PlayerId> friends;
 
   /// Players still to play to this trick after this player, in order.
@@ -91,4 +96,23 @@ class TableReadDto {
 
   /// No card still unseen can beat [winning].
   final bool isWinnerUnbeatable;
+
+  /// Fail suits a friend threw off when another fail suit was led, in the
+  /// order thrown: a friend short in a suit may trump it.
+  final List<Suit> friendThrowSuits;
+
+  /// Players known to be out of trump: each failed to follow a trump lead.
+  /// The trump still out are all held by the others.
+  final List<PlayerId> trumpVoids;
+
+  /// No one still to play can take the trick: either no card still out
+  /// beats the winner, or the winner is a trump and everyone still to play
+  /// is out of trump.
+  final bool isWinnerSafe;
+
+  /// The picker (or stealer) has shown out of trump.
+  final bool isPickerOutOfTrump;
+
+  /// Every other player not known to be a friend has shown out of trump.
+  final bool areEnemiesOutOfTrump;
 }

@@ -11,6 +11,14 @@ class CreateTableRequestDto {
     this.isLeasterTricklessWinAllowed = false,
     this.isRoundOfDoublesCutEnabled = true,
     this.isTiedHandRoundOfDoubles = true,
+    this.isPartnerOddsShown = false,
+    this.isLastTrickAutoPlayed = true,
+    this.isAutoLayDown = true,
+    this.isObservingAllowed = false,
+    this.isFaceUp = false,
+    this.turnSeconds = 0,
+    this.seatCount = 4,
+    this.isCountingAidAllowed = true,
   });
 
   final int rounds;
@@ -38,4 +46,32 @@ class CreateTableRequestDto {
 
   /// A 60/60 hand starts a round of doubles.
   final bool isTiedHandRoundOfDoubles;
+
+  /// Every player sees each other player's chance of being the partner.
+  final bool isPartnerOddsShown;
+
+  /// The engine plays the last trick itself.
+  final bool isLastTrickAutoPlayed;
+
+  /// The engine plays out the hand once a player is certain to take every
+  /// remaining trick.
+  final bool isAutoLayDown;
+
+  /// People who don't play may watch, seeing every card; the players are
+  /// told who is watching.
+  final bool isObservingAllowed;
+
+  /// A teaching table: every player sees every hand, the blind and the bury.
+  final bool isFaceUp;
+
+  /// Seconds each decision gets before the computer makes it; 0 for no
+  /// turn timer.
+  final int turnSeconds;
+
+  /// Seats at the table: 4, or 5 when the dealer sits each hand out.
+  final int seatCount;
+
+  /// Players may switch on counting aids (card tracker, trump count, points
+  /// this hand).
+  final bool isCountingAidAllowed;
 }

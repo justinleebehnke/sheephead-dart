@@ -40,6 +40,12 @@ class TableJournal implements ITableJournal {
   }
 
   @override
+  void recordAutopilot(int seat, {required bool isOn}) {
+    _commands.add({'seat': seat, 'autopilot': isOn});
+    _save();
+  }
+
+  @override
   void discard() => _store.delete(_code);
 
   void _save() => _store.save(_code, {

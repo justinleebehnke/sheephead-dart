@@ -1,0 +1,11 @@
+include: package:lints/recommended.yaml
+
+analyzer:
+  # Research tools (ML training and AI studies): run by hand, not product
+  # code, so they skip the strict lints. See tool/ml/README.md.
+  exclude:
+    - tool/ml/**
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true

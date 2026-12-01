@@ -26,7 +26,7 @@ void main() {
 
     for (final player in [alice, bob, carol, dave]) {
       final result = await handResultFor(player);
-      expect(result.pickingSideCardPoints, 106);
+      expect(result.pickingSideCardPoints, 102);
       expect(result.results.map((r) => r.handPoints), [-2, 2, 2, -2]);
     }
   });

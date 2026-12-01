@@ -34,10 +34,14 @@ class SamplingBlindEstimator implements IBlindEstimator {
       for (final card in _config.deckComposition.cards)
         if (!view.hand.contains(card)) card,
     ];
+    // A sitting dealer is not among the opponents, but the view names them.
     final dealer = view.isIDealer
         ? view.id.value
-        : view.opponents.firstWhere((o) => o.isDealer).id.value;
-    int position(int seat) => (seat - dealer - 1) % _config.playerCount;
+        : view.opponents.where((o) => o.isDealer).firstOrNull?.id.value ??
+              view.sittingOutId!.value;
+    // Pick order runs round the table from the dealer's left; a sitting
+    // dealer has no place in it.
+    int position(int seat) => (seat - dealer - 1) % _config.seatCount;
     final others = [for (final o in view.opponents) o];
 
     var kept = 0;

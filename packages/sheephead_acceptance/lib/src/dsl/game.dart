@@ -23,6 +23,12 @@ class Game {
     AllPassRule? allPass,
     bool? cutDoubles,
     bool? tiedHandDoubles,
+    bool? autoLastTrick,
+    bool? autoLayDown,
+    bool? allowObservers,
+    bool? faceUp,
+    int? turnSeconds,
+    int? seats,
   }) async {
     final response = await driver.post('/tables', {
       'rounds': rounds,
@@ -32,6 +38,12 @@ class Game {
       'allPass': ?allPass?.name,
       'cutDoubles': ?cutDoubles,
       'tiedHandDoubles': ?tiedHandDoubles,
+      'autoLastTrick': ?autoLastTrick,
+      'autoLayDown': ?autoLayDown,
+      'allowObservers': ?allowObservers,
+      'faceUp': ?faceUp,
+      'turnSeconds': ?turnSeconds,
+      'seats': ?seats,
       if (aiSeats.isNotEmpty)
         'aiSeats': {
           for (final entry in aiSeats.entries) '${entry.key}': entry.value.name,

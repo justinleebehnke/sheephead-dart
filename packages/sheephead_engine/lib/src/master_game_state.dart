@@ -57,6 +57,7 @@ class MasterGameState {
     this.isEndedOnPassedOutHand = false,
     this.isLeaster = false,
     this.leasterWinnerIndex,
+    this.layingDownIndex,
   });
 
   final InternalPhase phase;
@@ -108,4 +109,8 @@ class MasterGameState {
 
   /// The Leaster just settled was won by this seat; null for a tie.
   final int? leasterWinnerIndex;
+
+  /// This seat laid down: it is certain to take every remaining trick, and
+  /// the engine is playing the rest of the hand.
+  final int? layingDownIndex;
 }

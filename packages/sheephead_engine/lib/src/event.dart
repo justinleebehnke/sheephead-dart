@@ -1,4 +1,5 @@
 import 'card.dart';
+import 'trick_play.dart';
 
 /// Engine-private. Events never cross the engine boundary.
 sealed class Event {
@@ -59,6 +60,15 @@ final class CardPlayedEvent extends Event {
 
 final class TrickCollectedEvent extends Event {
   const TrickCollectedEvent();
+}
+
+/// The engine collects the trick just taken and plays the next one itself,
+/// because its outcome is certain: it is the last trick, or
+/// [layingDownIndex] lays down.
+final class TrickAutoPlayedEvent extends Event {
+  const TrickAutoPlayedEvent({required this.plays, this.layingDownIndex});
+  final List<TrickPlay> plays;
+  final int? layingDownIndex;
 }
 
 final class GameEndedEvent extends Event {

@@ -112,6 +112,72 @@ class Player {
     );
   }
 
+  /// The names of everyone observing, as last pushed by the server.
+  List<String> get observers {
+    final latest = connection.messages
+        .where((m) => m['type'] == 'observers')
+        .lastOrNull;
+    return latest == null
+        ? const []
+        : [for (final name in latest['names']! as List) name as String];
+  }
+
+  /// Waits until the pushed list of observers satisfies [condition].
+  Future<List<String>> seesObservers(
+    bool Function(List<String> names) condition, {
+    String what = 'the expected observers',
+  }) {
+    return waitFor(
+      connection.changes,
+      () => condition(observers) ? observers : null,
+      describe: () => '$name never saw $what; last saw $observers.',
+    );
+  }
+
+  /// Asks for more time on the current decision.
+  Future<CommandResultDto> asksForMoreTime() =>
+      _answer(connection.sendMoreTime(), 'more time');
+
+  /// The turn being timed, as last pushed by the server; null when none is.
+  TurnClockDto? get turnClock {
+    final latest = connection.messages
+        .where((m) => m['type'] == 'turnClock')
+        .lastOrNull;
+    return latest == null ? null : _codec.decodeTurnClock(latest['clock']);
+  }
+
+  /// Waits until the pushed turn clock satisfies [condition].
+  Future<TurnClockDto?> seesTurnClock(
+    bool Function(TurnClockDto? clock) condition, {
+    String what = 'the expected turn clock',
+  }) async {
+    await waitFor(
+      connection.changes,
+      () => condition(turnClock) ? true : null,
+      describe: () => '$name never saw $what.',
+    );
+    return turnClock;
+  }
+
+  /// Steps away: the computer plays this seat until they are back.
+  Future<CommandResultDto> letsTheComputerPlay() =>
+      _answer(connection.sendAutopilot(on: true), 'autopilot on');
+
+  /// Takes the seat back from the computer.
+  Future<CommandResultDto> isBack() =>
+      _answer(connection.sendAutopilot(on: false), 'autopilot off');
+
+  Future<CommandResultDto> _answer(int id, String what) async {
+    final reply = await waitFor(
+      connection.changes,
+      () => connection.messages
+          .where((m) => m['type'] == 'result' && m['id'] == id)
+          .firstOrNull,
+      describe: () => '$name got no answer to $what.',
+    );
+    return _codec.decodeResult(reply['result'] as Map<String, Object?>)!;
+  }
+
   /// Puts a computer player into [seat].
   Future<CommandResultDto> seatsAComputerIn(int seat) async {
     final id = connection.sendSeatAi(seat);

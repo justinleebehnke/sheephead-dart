@@ -75,6 +75,10 @@ class CreateTableParser implements ICreateTableParser {
         '${AllPassRule.values.map((r) => r.name).join(', ')}.',
       );
     }
+    final partnerOdds = body['partnerOdds'] ?? false;
+    if (partnerOdds is! bool) {
+      return const InvalidTableRequest('partnerOdds must be true or false.');
+    }
     final tricklessWin = body['leasterTricklessWin'] ?? false;
     if (tricklessWin is! bool) {
       return const InvalidTableRequest(
@@ -90,6 +94,32 @@ class CreateTableParser implements ICreateTableParser {
     if (tiedHandDoubles is! bool) {
       return const InvalidTableRequest(
         'tiedHandDoubles must be true or false.',
+      );
+    }
+
+    final autoLastTrick = body['autoLastTrick'] ?? true;
+    if (autoLastTrick is! bool) {
+      return const InvalidTableRequest('autoLastTrick must be true or false.');
+    }
+    final autoLayDown = body['autoLayDown'] ?? true;
+    if (autoLayDown is! bool) {
+      return const InvalidTableRequest('autoLayDown must be true or false.');
+    }
+
+    final allowObservers = body['allowObservers'] ?? false;
+    if (allowObservers is! bool) {
+      return const InvalidTableRequest('allowObservers must be true or false.');
+    }
+
+    final faceUp = body['faceUp'] ?? false;
+    if (faceUp is! bool) {
+      return const InvalidTableRequest('faceUp must be true or false.');
+    }
+
+    final turnSeconds = body['turnSeconds'] ?? 0;
+    if (turnSeconds is! int || turnSeconds < 0 || turnSeconds > 600) {
+      return const InvalidTableRequest(
+        'turnSeconds must be a whole number from 0 (no timer) to 600.',
       );
     }
 
@@ -110,6 +140,19 @@ class CreateTableParser implements ICreateTableParser {
       }
     }
 
+    final seatCount = body['seats'] ?? 4;
+    if (seatCount != 4 && seatCount != 5) {
+      return const InvalidTableRequest(
+        'seats must be 4, or 5 when the dealer sits out.',
+      );
+    }
+    seatCount as int;
+
+    final countingAids = body['countingAids'] ?? true;
+    if (countingAids is! bool) {
+      return const InvalidTableRequest('countingAids must be true or false.');
+    }
+
     final aiSeats = <int, AiKind>{};
     final aiJson = body['aiSeats'] ?? const <String, Object?>{};
     if (aiJson is! Map<String, Object?>) {
@@ -119,8 +162,10 @@ class CreateTableParser implements ICreateTableParser {
     }
     for (final MapEntry(:key, :value) in aiJson.entries) {
       final seat = int.tryParse(key);
-      if (seat == null || seat < 0 || seat > 3) {
-        return InvalidTableRequest('aiSeats: "$key" is not a seat (0-3).');
+      if (seat == null || seat < 0 || seat >= seatCount) {
+        return InvalidTableRequest(
+          'aiSeats: "$key" is not a seat (0-${seatCount - 1}).',
+        );
       }
       final kind = AiKind.values.where((k) => k.name == value).firstOrNull;
       if (kind == null) {
@@ -143,6 +188,14 @@ class CreateTableParser implements ICreateTableParser {
         isLeasterTricklessWinAllowed: tricklessWin,
         isRoundOfDoublesCutEnabled: cutDoubles,
         isTiedHandRoundOfDoubles: tiedHandDoubles,
+        isPartnerOddsShown: partnerOdds,
+        isLastTrickAutoPlayed: autoLastTrick,
+        isAutoLayDown: autoLayDown,
+        isObservingAllowed: allowObservers,
+        isFaceUp: faceUp,
+        turnSeconds: turnSeconds,
+        seatCount: seatCount,
+        isCountingAidAllowed: countingAids,
       ),
     );
   }

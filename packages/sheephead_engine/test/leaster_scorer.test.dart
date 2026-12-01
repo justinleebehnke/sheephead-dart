@@ -1,13 +1,17 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_engine/src/leaster_scorer.dart';
 import 'package:sheephead_engine/src/master_game_state.dart';
+import 'package:sheephead_engine/src/seat_order.dart';
 import 'package:test/test.dart';
 
 CompletedTrick trick(int winner, int points) =>
     CompletedTrick(plays: const [], winnerIndex: winner, points: points);
 
 void main() {
-  final scorer = LeasterScorer(GameConfig.spitzer4());
+  final scorer = LeasterScorer(
+    GameConfig.spitzer4(),
+    SeatOrder(GameConfig.spitzer4()),
+  );
 
   MasterGameState leaster(
     List<CompletedTrick> tricks, {
@@ -68,6 +72,7 @@ void main() {
     // Given
     final lenient = LeasterScorer(
       GameConfig.spitzer4(isLeasterTricklessWinAllowed: true),
+      SeatOrder(GameConfig.spitzer4()),
     );
     final state = leaster([trick(0, 30), trick(1, 50), trick(2, 40)]);
 

@@ -82,6 +82,27 @@ void main() {
     expect(after.isMyTurnToAct, before.isMyTurnToAct);
   });
 
+  test('a player on autopilot is still on autopilot after a restart, and '
+      'the moves made for them are kept', () async {
+    final table = await game.createTable(deal: stackedDeal);
+    final [alice, bob, _, _] = await table.seatFourPlayers();
+    await bob.letsTheComputerPlay();
+    final before = await alice.isShown(
+      (v) => !v.opponents.firstWhere((o) => o.id.value == 1).isToAct,
+      what: 'the computer decide for Bob',
+    );
+
+    await restartTheServer();
+    await alice.reconnects();
+
+    expect(alice.seats[1].isAutopilot, isTrue);
+    final after = alice.latestView!;
+    expect(
+      after.opponents.firstWhere((o) => o.id.value == 1).isPassed,
+      before.opponents.firstWhere((o) => o.id.value == 1).isPassed,
+    );
+  });
+
   test('a computer seated mid-game is still there after a restart', () async {
     final table = await game.createTable(deal: stackedDeal);
     final alice = await table.join('Alice');

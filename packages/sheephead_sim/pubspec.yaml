@@ -1,0 +1,17 @@
+name: sheephead_sim
+description: Headless, seeded AI benchmark simulations for the Sheephead engine.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+resolution: workspace
+
+dependencies:
+  # Resolved locally from the workspace.
+  sheephead_engine: any
+
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.24.0

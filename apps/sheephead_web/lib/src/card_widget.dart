@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart' hide Card;
 import 'package:sheephead_engine/sheephead_engine.dart';
 
+import 'card_guide.dart';
+
 String rankText(Rank rank) => switch (rank) {
   Rank.seven => '7',
   Rank.eight => '8',
@@ -19,9 +21,22 @@ String suitText(Suit suit) => switch (suit) {
   Suit.spades => '♠',
 };
 
+/// Whether cards below show the beginner's guide (strength and points).
+class CardGuideScope extends InheritedWidget {
+  const CardGuideScope({super.key, required this.isOn, required super.child});
+  final bool isOn;
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<CardGuideScope>()?.isOn ??
+      false;
+
+  @override
+  bool updateShouldNotify(CardGuideScope old) => old.isOn != isOn;
+}
+
 /// A playing card: corner indices and a large centre pip. Dimmed when
-/// [enabled] is false, lifted when [selected]; trump cards carry a gold edge
-/// so new players learn which cards are trump.
+/// [enabled] is false, lifted when [selected]. Trump carries a small gold
+/// star; with the guide on, the card shows its strength and points.
 class CardWidget extends StatelessWidget {
   const CardWidget(
     this.card, {
@@ -30,7 +45,6 @@ class CardWidget extends StatelessWidget {
     this.enabled = true,
     this.selected = false,
     this.small = false,
-    this.isTrump = false,
     this.width,
   });
 
@@ -39,7 +53,6 @@ class CardWidget extends StatelessWidget {
   final bool enabled;
   final bool selected;
   final bool small;
-  final bool isTrump;
 
   /// Overrides the size [small] would give, to fit a narrow screen.
   final double? width;
@@ -57,14 +70,21 @@ class CardWidget extends StatelessWidget {
       fontWeight: FontWeight.bold,
       height: 1,
     );
-    final borderColor = selected
-        ? Colors.amber
-        : isTrump
-        ? const Color(0xFFD4A017)
-        : Colors.black26;
+    final isTrump = isTrumpCard(card);
+    final guide = CardGuideScope.of(context);
+    final borderColor = selected ? Colors.amber : Colors.black26;
+    final stat = TextStyle(
+      color: Colors.black54,
+      fontSize: w * 0.15,
+      fontWeight: FontWeight.bold,
+      height: 1.15,
+    );
     return Semantics(
       button: onTap != null,
-      label: '$rank$suit${isTrump ? ', trump' : ''}',
+      label:
+          '$rank$suit${isTrump ? ', trump' : ''}'
+          '${guide ? ', strength ${cardStrength(card)}, '
+                    '${cardPoints(card)} points' : ''}',
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         curve: Curves.easeOut,
@@ -86,7 +106,7 @@ class CardWidget extends StatelessWidget {
                   borderRadius: BorderRadius.circular(w * 0.12),
                   border: Border.all(
                     color: borderColor,
-                    width: selected || isTrump ? 2.5 : 1,
+                    width: selected ? 2.5 : 1,
                   ),
                 ),
                 child: Stack(
@@ -110,6 +130,45 @@ class CardWidget extends StatelessWidget {
                         style: TextStyle(color: color, fontSize: w * 0.5),
                       ),
                     ),
+                    if (guide)
+                      Positioned(
+                        right: w * 0.06,
+                        top: w * 0.06,
+                        child: ExcludeSemantics(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              _Stat(
+                                Icons.fitness_center,
+                                const Color(0xFF8D6E63),
+                                cardStrength(card),
+                                stat,
+                              ),
+                              _Stat(
+                                Icons.monetization_on,
+                                const Color(0xFFD4A017),
+                                cardPoints(card),
+                                stat,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (isTrump)
+                      Positioned(
+                        left: w * 0.07,
+                        bottom: w * 0.05,
+                        child: ExcludeSemantics(
+                          child: Text(
+                            '★',
+                            style: TextStyle(
+                              color: const Color(0xFFD4A017),
+                              fontSize: w * 0.22,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -119,4 +178,22 @@ class CardWidget extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One guide figure on a card: an icon and its number.
+class _Stat extends StatelessWidget {
+  const _Stat(this.icon, this.color, this.value, this.style);
+  final IconData icon;
+  final Color color;
+  final int value;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: style.fontSize! * 1.1, color: color),
+      Text('$value', style: style),
+    ],
+  );
 }

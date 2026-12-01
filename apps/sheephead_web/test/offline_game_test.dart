@@ -13,7 +13,7 @@ void main() {
   testWidgets('a whole hand can be played against the computer', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -34,6 +34,184 @@ void main() {
 
     expect(find.text('Hand result'), findsOneWidget, reason: _screenText());
     expect(find.text('Next hand'), findsOneWidget);
+  });
+
+  testWidgets('a whole hand can be played against the strongest computer', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('opponents')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Strongest').last);
+    await tester.pumpAndSettle();
+
+    // When
+    await tester.tap(find.text('Play against the computer'));
+    await tester.pumpAndSettle();
+    for (var step = 0; step < 300; step++) {
+      if (find.text('Hand result').evaluate().isNotEmpty) break;
+      await _takeATurn(tester);
+    }
+
+    // Then
+    expect(find.text('Hand result'), findsOneWidget, reason: _screenText());
+  });
+
+  testWidgets('at five seats you deal first and sit out, then play the next '
+      'hand', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('seats')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('5 (dealer sits)').last);
+    await tester.pumpAndSettle();
+
+    // When
+    await tester.tap(find.text('Play against the computer'));
+    await tester.pumpAndSettle();
+
+    // Then
+    expect(
+      find.textContaining('You deal this hand and sit out'),
+      findsOneWidget,
+    );
+    for (var step = 0; step < 300; step++) {
+      if (find.text('Pick').evaluate().isNotEmpty ||
+          find.textContaining('tap a card').evaluate().isNotEmpty) {
+        break;
+      }
+      final next = find.widgetWithText(FilledButton, 'Next hand');
+      if (next.evaluate().isNotEmpty) {
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        continue;
+      }
+      await _takeATurn(tester);
+    }
+    expect(
+      find.textContaining('Player 1 deals and sits out'),
+      findsOneWidget,
+      reason: _screenText(),
+    );
+  });
+
+  testWidgets('a player who steps away has the computer play for them, and '
+      'can come back', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Play against the computer'));
+    await tester.pumpAndSettle();
+
+    // When
+    await tester.tap(find.byTooltip('Play for me'));
+    await tester.pumpAndSettle();
+
+    // Then: nobody waits on the player; the computer plays the game out.
+    expect(find.textContaining('playing for you'), findsOneWidget);
+    expect(find.text('Game over'), findsOneWidget, reason: _screenText());
+
+    // When
+    await tester.tap(find.text("I'm back"));
+    await tester.pumpAndSettle();
+
+    // Then
+    expect(find.textContaining('playing for you'), findsNothing);
+  });
+
+  testWidgets('the last trick and lay downs play themselves by default', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
+        ),
+      ),
+    );
+
+    for (final setting in [
+      'Play the last trick automatically',
+      'Lay down automatically',
+    ]) {
+      final tile = tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, setting),
+      );
+      expect(tile.value, isTrue, reason: setting);
+    }
+    final faceUp = tester.widget<SwitchListTile>(
+      find.widgetWithText(SwitchListTile, 'Face up, for teaching'),
+    );
+    expect(faceUp.value, isFalse);
+    final timer = tester.widget<DropdownButton<int>>(
+      find.byKey(const Key('turn-timer')),
+    );
+    expect(timer.value, 0, reason: 'the turn timer is off by default');
+  });
+
+  testWidgets('partner odds are on by default; a player shows them and why', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Play against the computer'));
+    await tester.pumpAndSettle();
+
+    final chip = find.byWidgetPredicate(
+      (w) => w is ActionChip && '${w.key}'.contains('partner-odds'),
+    );
+    for (var step = 0; step < 600 && chip.evaluate().isEmpty; step++) {
+      final next = find.widgetWithText(FilledButton, 'Next hand');
+      if (next.evaluate().isNotEmpty) {
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+        continue;
+      }
+      await _takeATurn(tester);
+    }
+    expect(chip, findsWidgets, reason: _screenText());
+
+    await tester.tap(chip.first);
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.search), findsWidgets);
   });
 }
 

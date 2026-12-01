@@ -6,4 +6,9 @@ enum AiKind {
   /// explains every decision (see `AI_PRINCIPLES.md`).
   rules,
   passive,
+
+  /// The rules AI's picking, burying and stealing, with card play by a
+  /// network trained on look-ahead play (s2_c in `AI_PRINCIPLES.md`). It
+  /// plays stronger but cannot explain its cards.
+  strongest,
 }

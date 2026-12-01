@@ -1,6 +1,9 @@
 import 'card.dart';
+import 'partner_estimate.dto.dart';
 import 'phase_view.dto.dart';
 import 'player_id.dart';
+import 'player_score.dart';
+import 'revealed_cards.dto.dart';
 import 'seated_player.dart';
 
 class PlayerViewDto {
@@ -20,6 +23,13 @@ class PlayerViewDto {
     this.isIPartner = false,
     this.isIStealer = false,
     this.isIRobbed = false,
+    this.partnerEstimates = const [],
+    this.standings = const [],
+    this.handsRemaining = 0,
+    this.revealed,
+    this.sittingOutId,
+    this.isISittingOut = false,
+    this.isCountingAidAllowed = false,
   });
 
   final PlayerId id;
@@ -45,4 +55,32 @@ class PlayerViewDto {
   final bool isIPartner;
   final bool isIStealer;
   final bool isIRobbed;
+
+  /// Each other player's chance of being the picker's hidden partner, as
+  /// this viewer can judge it. Empty unless the table shows partner odds and
+  /// a partner is possible in the current trick play.
+  final List<PartnerEstimateDto> partnerEstimates;
+
+  /// Every player's running total so far this game.
+  final List<PlayerScore> standings;
+
+  /// Hands left in the game, the current one included. When doubles are
+  /// played out, a doubles hand queued later can still add to it.
+  final int handsRemaining;
+
+  /// Every hand, the blind and the bury, face up. Only a spectator's view
+  /// carries it; a player's never does.
+  final RevealedCardsDto? revealed;
+
+  /// The dealer sitting this hand out, at a table with one seat more than a
+  /// hand needs; null when everyone plays. They are not among [opponents].
+  final PlayerId? sittingOutId;
+
+  /// The viewer deals and sits this hand out: they watch it face up (from
+  /// the chair on their left, whose id this view carries) and never act.
+  final bool isISittingOut;
+
+  /// The table lets players switch on counting aids (card tracker, trump
+  /// count, points this hand); each player chooses for themselves.
+  final bool isCountingAidAllowed;
 }

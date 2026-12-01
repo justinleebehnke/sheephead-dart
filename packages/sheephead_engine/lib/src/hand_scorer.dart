@@ -2,6 +2,7 @@ import 'game_config.dart';
 import 'hand_outcome.dart';
 import 'hand_scorer.interface.dart';
 import 'master_game_state.dart';
+import 'seat_order.interface.dart';
 import 'trump_evaluator.interface.dart';
 
 /// Points-only settlement, after the house payout table: each defender pays
@@ -11,10 +12,11 @@ import 'trump_evaluator.interface.dart';
 /// trick also pays every other player the no-trick penalty. Every hand sums
 /// to zero.
 class HandScorer implements IHandScorer {
-  const HandScorer(this._config, this._trump);
+  const HandScorer(this._config, this._trump, this._order);
 
   final GameConfig _config;
   final ITrumpEvaluator _trump;
+  final ISeatOrder _order;
 
   @override
   HandOutcome score(MasterGameState state) {
@@ -57,8 +59,10 @@ class HandScorer implements IHandScorer {
 
     return HandOutcome(
       points: [
-        for (var seat = 0; seat < _config.playerCount; seat++)
-          if (seat == declarer)
+        for (var seat = 0; seat < _config.seatCount; seat++)
+          if (_order.isSittingOut(seat, dealer: state.dealerIndex))
+            0
+          else if (seat == declarer)
             perDefender * (partner == null ? defenderCount : 1) -
                 penalty * others
           else if (seat == partner)

@@ -1,10 +1,12 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:sheephead_server/sheephead_server.dart';
 import 'package:sheephead_web/src/game_factory.dart';
@@ -22,7 +24,7 @@ void main() {
 
   testWidgets('opening an online table with 3 computer players shows the '
       'table', (tester) async {
-    tester.view.physicalSize = const Size(600, 1600);
+    tester.view.physicalSize = const Size(600, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -42,6 +44,7 @@ void main() {
 
     // When
     await tester.ensureVisible(find.text('Open a new table'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open a new table'));
     for (var i = 0; i < 500; i++) {
       await tester.runAsync(
@@ -64,11 +67,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('watching a table that allows observers shows it face up', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(600, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    HttpOverrides.global = null;
+
+    // Given
+    final created = await tester.runAsync(
+      () => http.post(
+        server.baseUri.resolve('/tables'),
+        body: jsonEncode({'allowObservers': true}),
+      ),
+    );
+    final code = (jsonDecode(created!.body) as Map)['code'] as String;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(games: GameFactory(server.baseUri, _MemorySeats())),
+      ),
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'Your name'), 'Jan');
+    await tester.enterText(find.widgetWithText(TextField, 'Table code'), code);
+
+    // When
+    await tester.ensureVisible(find.text('Watch'));
+    await tester.tap(find.text('Watch'));
+    for (var i = 0; i < 500; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      if (find.byType(TableScreen).evaluate().isNotEmpty) break;
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Then
+    expect(find.text('Watching table $code'), findsOneWidget);
+    expect(find.byKey(const Key('revealed-hand-0')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the home screen shows the app and server versions', (
     tester,
   ) async {
     HttpOverrides.global = null;
-    tester.view.physicalSize = const Size(600, 1600);
+    tester.view.physicalSize = const Size(600, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 

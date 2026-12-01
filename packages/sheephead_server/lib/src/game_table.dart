@@ -1,24 +1,33 @@
 import 'dart:async';
 
 import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 import 'ai_seater.interface.dart';
+import 'autopilots.interface.dart';
 import 'game_table.interface.dart';
 import 'seat.dto.dart';
 import 'table_journal.interface.dart';
 import 'token_source.interface.dart';
+import 'turn_clock.interface.dart';
 
-class GameTable implements IGameTable {
+/// One table. It also watches its game, so each decision by a seated
+/// player is timed when the table has a turn timer.
+class GameTable implements IGameTable, IGameObserver {
   GameTable(
     this.code,
     this.session,
     this._tokens,
     this._journal,
     this._aiSeater,
+    this._autopilots,
+    this._turnClock,
     List<SeatDto> seats, {
     Map<String, int> seatByToken = const {},
+    bool isObservingAllowed = false,
   }) : _seats = List.of(seats),
-       _seatByToken = Map.of(seatByToken);
+       _seatByToken = Map.of(seatByToken),
+       _isObservingAllowed = isObservingAllowed;
 
   @override
   final String code;
@@ -27,10 +36,16 @@ class GameTable implements IGameTable {
   final ITokenSource _tokens;
   final ITableJournal _journal;
   final IAiSeater _aiSeater;
+  final IAutopilots _autopilots;
+  final ITurnClock _turnClock;
+  final _clockChanges = StreamController<void>.broadcast(sync: true);
   final List<SeatDto> _seats;
   final Map<String, int> _seatByToken;
   final Map<int, void Function()> _closeBySeat = {};
   final _changes = StreamController<void>.broadcast(sync: true);
+  final bool _isObservingAllowed;
+  final Map<String, String> _observerByToken = {};
+  final Map<String, void Function()> _closeByObserver = {};
 
   @override
   List<SeatDto> get seats => List.unmodifiable([
@@ -40,6 +55,7 @@ class GameTable implements IGameTable {
         name: seat.name,
         isConnected:
             seat.kind == SeatKind.ai || _closeBySeat.containsKey(index),
+        isAutopilot: _autopilots.isEngaged(index),
       ),
   ]);
 
@@ -54,12 +70,43 @@ class GameTable implements IGameTable {
     final token = _tokens.token();
     _seatByToken[token] = seat;
     _journal.recordJoin(seat, name, token);
+    _seatsChanged();
     _changes.add(null);
     return Joined(seat: seat, token: token);
   }
 
   @override
   int? seatFor(String token) => _seatByToken[token];
+
+  @override
+  List<String> get observers => [
+    for (final token in _closeByObserver.keys) _observerByToken[token]!,
+  ];
+
+  @override
+  ObserveResult observe(String name) {
+    if (!_isObservingAllowed) return const ObservingNotAllowed();
+    final token = _tokens.token();
+    _observerByToken[token] = name;
+    return Observing(token);
+  }
+
+  @override
+  String? observerFor(String token) => _observerByToken[token];
+
+  @override
+  void connectObserver(String token, void Function() close) {
+    _closeByObserver[token]?.call();
+    _closeByObserver[token] = close;
+    _changes.add(null);
+  }
+
+  @override
+  void disconnectObserver(String token, void Function() close) {
+    if (_closeByObserver[token] != close) return;
+    _closeByObserver.remove(token);
+    _changes.add(null);
+  }
 
   @override
   void connect(int seat, void Function() close) {
@@ -87,11 +134,69 @@ class GameTable implements IGameTable {
     if (!isFree) {
       return const Rejected('That seat is taken by someone who is connected.');
     }
+    _autopilots.release(seat);
     // Whoever had the seat can no longer reconnect to it.
     _seatByToken.removeWhere((_, s) => s == seat);
     _seats[seat] = SeatDto(kind: SeatKind.ai, name: AiKind.rules.name);
     _journal.recordAi(seat, AiKind.rules);
     _aiSeater.seat(seat, AiKind.rules);
+    _seatsChanged();
+    _changes.add(null);
+    return const Accepted();
+  }
+
+  @override
+  TurnClockDto? get turnClock => _turnClock.state;
+
+  @override
+  Stream<void> get turnClockChanges => _clockChanges.stream;
+
+  @override
+  CommandResultDto extendTurn(int seat) {
+    if (!_turnClock.extend(seat)) {
+      return const Rejected('No more time to give on this decision.');
+    }
+    _clockChanges.add(null);
+    return const Accepted();
+  }
+
+  /// A new state: a new decision, timed afresh.
+  @override
+  void onChanged() {
+    _turnClock.rest(_timedSeat());
+    _clockChanges.add(null);
+  }
+
+  /// Who sits where changed: re-time only if someone else is now timed.
+  void _seatsChanged() {
+    final seat = _timedSeat();
+    if (seat == _turnClock.state?.seat) return;
+    _turnClock.rest(seat);
+    _clockChanges.add(null);
+  }
+
+  /// The seated person the game is waiting on, unless the computer is
+  /// already playing for them.
+  int? _timedSeat() {
+    final seat = session.spectatorView().revealed?.actingId?.value;
+    if (seat == null || _seats[seat].kind != SeatKind.human) return null;
+    return _autopilots.isEngaged(seat) ? null : seat;
+  }
+
+  @override
+  CommandResultDto setAutopilot(int seat, {required bool on}) {
+    if (seat < 0 || seat >= _seats.length) {
+      return Rejected('There is no seat $seat.');
+    }
+    if (_seats[seat].kind != SeatKind.human) {
+      return const Rejected('Only a seated player can step away.');
+    }
+    if (on) {
+      _autopilots.engage(seat);
+    } else {
+      _autopilots.release(seat);
+    }
+    _seatsChanged();
     _changes.add(null);
     return const Accepted();
   }

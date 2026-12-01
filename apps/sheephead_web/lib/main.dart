@@ -14,6 +14,7 @@ const _api = String.fromEnvironment(
 void main() {
   runApp(
     MaterialApp(
+      debugShowCheckedModeBanner: false,
       title: 'Sheephead',
       theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
       home: HomeScreen(
