@@ -5,6 +5,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 import 'card_guide.dart';
 import 'badge_strip.dart';
 import 'card_widget.dart';
+import 'event_overlay.dart';
 import 'counting.dart';
 
 import 'table_controller.dart';
@@ -148,6 +149,9 @@ class TableScreen extends StatelessWidget {
                           ),
                           Positioned.fill(
                             child: _DealOverlay(controller: controller),
+                          ),
+                          Positioned.fill(
+                            child: EventOverlay(controller: controller),
                           ),
                         ],
                       );
@@ -977,11 +981,19 @@ class _SeatName extends StatelessWidget {
             : null,
       ),
       // Passed, while players are still picking: the name fades.
-      child: Opacity(opacity: isPassed ? 0.5 : 1, child: _nameAndNotes(t)),
+      child: Opacity(
+        opacity: isPassed ? 0.5 : 1,
+        child: _nameAndNotes(context, t),
+      ),
     );
   }
 
-  Widget _nameAndNotes(int? t) {
+  /// Seat tokens as big as the screen allows: smaller only on a very short
+  /// one, where every pixel of height counts.
+  static double _tokenSize(BuildContext context) =>
+      MediaQuery.sizeOf(context).height < 560 ? 36 : 44;
+
+  Widget _nameAndNotes(BuildContext context, int? t) {
     final children = [
       // The score always shows; a long name gives way to it.
       Row(
@@ -1022,7 +1034,7 @@ class _SeatName extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TokenRow(tokens: tokens, size: 36),
+                TokenRow(tokens: tokens, size: _tokenSize(context)),
                 if (pile case final points?)
                   Padding(
                     padding: const EdgeInsets.only(left: 6, right: 6),

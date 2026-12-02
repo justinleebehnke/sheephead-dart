@@ -11,6 +11,7 @@ import 'package:sheephead_web/src/game_client.interface.dart';
 import 'package:sheephead_web/src/feedback_sender.interface.dart';
 import 'package:sheephead_web/src/settings_store.interface.dart';
 import 'package:sheephead_web/src/table_controller.dart';
+import 'package:sheephead_web/src/table_events.dart';
 
 PlayerViewDto _view(PhaseViewDto phase) => PlayerViewDto(
   id: const PlayerId(0),
@@ -63,7 +64,8 @@ class _FakeClient implements IGameClient {
   bool closed = false;
 
   @override
-  PlayerViewDto view = _view(const PickPhaseViewDto());
+  // A neutral start, not a fresh deal: the deal's own hold is tested apart.
+  PlayerViewDto view = _view(const TrickPlayPhaseViewDto());
 
   @override
   Stream<PlayerViewDto> get views => _views.stream;
@@ -161,7 +163,7 @@ void main() {
   });
 
   test('starts on the client\'s current view', () {
-    expect(controller.view.phase, isA<PickPhaseViewDto>());
+    expect(controller.view.phase, isA<TrickPlayPhaseViewDto>());
   });
 
   test('decision snapshots are shown as they arrive', () {
@@ -358,8 +360,137 @@ void main() {
     expect(controller.view.phase, isA<BuryPhaseViewDto>());
   });
 
-  test('other players\' picks and passes are not held back', () {
+  test(
+    'a big moment is noted, and the table waits while it is shown',
+    () async {
+      // Given
+      SeatedPlayer left({required bool picked}) => SeatedPlayer(
+        id: const PlayerId(1),
+        seat: RelativeSeat.left,
+        isPassed: false,
+        isDealer: false,
+        isPicker: picked,
+        isGoingAlone: false,
+      );
+      PlayerViewDto at(PhaseViewDto phase, {required bool picked}) =>
+          PlayerViewDto(
+            id: const PlayerId(0),
+            hand: const [],
+            opponents: [left(picked: picked)],
+            isMyTurnToAct: false,
+            phase: phase,
+          );
+      // A slower clock than the other tests: the hold must outlast a busy
+      // test machine's pauses.
+      final paced = TableController(client, advisor, timeScale: 0.02);
+      client.push(at(const PickPhaseViewDto(), picked: false));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+
+      // When: the player on the left picks, and buries at once.
+      client.push(
+        at(const BuryPhaseViewDto(isChopAllowed: true), picked: true),
+      );
+      client.push(at(const TrickPlayPhaseViewDto(), picked: true));
+
+      // Then
+      expect(paced.lastEvent!.kind, TableEventKind.picked);
+      expect(paced.eventNumber, 1);
+      expect(paced.view.phase, isA<BuryPhaseViewDto>());
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(paced.view.phase, isA<TrickPlayPhaseViewDto>());
+    },
+  );
+
+  test('the player\'s own move made during an animation waits for it to '
+      'finish, then goes', () async {
+    // Given: a new deal, and this player picks first.
+    client.push(
+      PlayerViewDto(
+        id: const PlayerId(0),
+        hand: const [Card(Suit.clubs, Rank.queen)],
+        opponents: const [],
+        isMyTurnToAct: true,
+        phase: const PickPhaseViewDto(),
+      ),
+    );
+
+    // When: they pick while the cards are still being dealt.
+    final picking = controller.act(const PickCommandDto(PlayerId(0)));
+
+    // Then
+    expect(client.submitted, isEmpty);
+    await picking;
+    expect(client.submitted.single, isA<PickCommandDto>());
+  });
+
+  test('a big moment holds the table even when this player acts next', () {
     // Given
+    SeatedPlayer left({required bool picked}) => SeatedPlayer(
+      id: const PlayerId(1),
+      seat: RelativeSeat.left,
+      isPassed: false,
+      isDealer: false,
+      isPicker: picked,
+      isGoingAlone: false,
+    );
+    PlayerViewDto at({required bool picked, required bool mine}) =>
+        PlayerViewDto(
+          id: const PlayerId(0),
+          hand: const [],
+          opponents: [left(picked: picked)],
+          isMyTurnToAct: mine,
+          phase: const TrickPlayPhaseViewDto(),
+        );
+    client.push(at(picked: false, mine: true));
+
+    // When: the left player picks, and the next frame is this player's.
+    client.push(at(picked: true, mine: true));
+    client.push(at(picked: true, mine: false));
+
+    // Then
+    expect(controller.view.isMyTurnToAct, isTrue);
+  });
+
+  test('moving on from a settled hand shows the next deal, and holds it, '
+      'rather than skipping past it', () async {
+    // Given: the hand is settled; behind it, the next deal and a computer
+    // player picking and chopping at once.
+    PlayerViewDto next(PhaseViewDto phase, {bool picked = false}) =>
+        PlayerViewDto(
+          id: const PlayerId(0),
+          hand: const [Card(Suit.hearts, Rank.nine)],
+          opponents: [
+            SeatedPlayer(
+              id: const PlayerId(1),
+              seat: RelativeSeat.left,
+              isPassed: false,
+              isDealer: false,
+              isPicker: picked,
+              isGoingAlone: picked,
+            ),
+          ],
+          isMyTurnToAct: false,
+          phase: phase,
+        );
+    client.show(const HandResultPhaseViewDto(results: []));
+    client.push(next(const PickPhaseViewDto()));
+    client.push(
+      next(const BuryPhaseViewDto(isChopAllowed: true), picked: true),
+    );
+    client.push(next(const TrickPlayPhaseViewDto(), picked: true));
+
+    // When
+    controller.proceed();
+
+    // Then
+    expect(controller.view.phase, isA<PickPhaseViewDto>());
+    expect(controller.isHolding, isTrue);
+  });
+
+  test('other players\' picks and passes are not held back', () async {
+    // Given: the deal has been shown.
+    client.push(theirs(const PickPhaseViewDto()));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
     client.push(theirs(const PickPhaseViewDto()));
 
     // When
@@ -662,21 +793,29 @@ void main() {
       phase: const PickPhaseViewDto(),
     );
 
+    setUp(() {
+      client.view = dealt(const []);
+      controller = TableController(client, advisor, timeScale: 0.001);
+    });
+
     test('the first hand counts as a deal', () {
       expect(controller.dealNumber, 1);
     });
 
-    test('a new hand in the pick phase is a new deal', () {
-      // When
+    test('a new hand in the pick phase is a new deal', () async {
+      // When: once the first deal has been shown.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       client.push(dealt(const [Card(Suit.hearts, Rank.nine)]));
 
       // Then
       expect(controller.dealNumber, 2);
     });
 
-    test('another view of the same hand is not', () {
+    test('another view of the same hand is not', () async {
       // Given
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       client.push(dealt(const [Card(Suit.hearts, Rank.nine)]));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
       // When
       client.push(dealt(const [Card(Suit.hearts, Rank.nine)]));

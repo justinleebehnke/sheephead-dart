@@ -152,8 +152,14 @@ class _TokenPainter extends CustomPainter {
       case SeatToken.partner:
         _jack(canvas, s, Offset(s * 0.2, s * 0.08), s * 0.6);
       case SeatToken.chopped:
-        _blind(canvas, s, scale: 0.8);
-        _axe(canvas, s);
+        _blind(canvas, s, scale: 0.7);
+        paintSplitJack(
+          canvas,
+          Offset(s * 0.42, s * 0.16),
+          s * 0.5,
+          gap: s * 0.12,
+          tilt: 0.16,
+        );
       case SeatToken.buriedJack:
         _blind(canvas, s, scale: 0.7);
         _buried(canvas, s);
@@ -262,32 +268,6 @@ class _TokenPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     text.paint(canvas, card.center - Offset(text.width / 2, text.height / 2));
-  }
-
-  /// An axe across the blind: the partner cut off.
-  void _axe(Canvas canvas, double s) {
-    canvas.drawLine(
-      Offset(s * 0.42, s * 0.98),
-      Offset(s * 0.9, s * 0.32),
-      Paint()
-        ..color = const Color(0xFF8D6E63)
-        ..strokeWidth = s * 0.11
-        ..strokeCap = StrokeCap.round,
-    );
-    final head = Path()
-      ..moveTo(s * 0.7, s * 0.3)
-      ..lineTo(s * 0.86, s * 0.12)
-      ..quadraticBezierTo(s * 1.08, s * 0.26, s * 1.0, s * 0.62)
-      ..lineTo(s * 0.86, s * 0.48)
-      ..close();
-    canvas.drawPath(head, Paint()..color = const Color(0xFFCFD8DC));
-    canvas.drawPath(
-      head,
-      Paint()
-        ..color = Colors.black54
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = s * 0.04,
-    );
   }
 
   /// The J♦, half under the ground: buried, and the table told.
@@ -421,4 +401,110 @@ class _PilePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PilePainter old) => false;
+}
+
+/// The J♦ torn in two, its halves pulled [gap] apart and tilted [tilt]
+/// radians away from each other: the partner cut off.
+void paintSplitJack(
+  Canvas canvas,
+  Offset origin,
+  double width, {
+  required double gap,
+  required double tilt,
+}) {
+  final h = width * 1.4;
+  final card = RRect.fromRectAndRadius(
+    origin & Size(width, h),
+    Radius.circular(width * 0.1),
+  );
+  // A jagged tear down the middle.
+  final tear = <Offset>[
+    for (var i = 0; i <= 6; i++)
+      Offset(
+        origin.dx + width * (i.isEven ? 0.46 : 0.56),
+        origin.dy + h * i / 6,
+      ),
+  ];
+  Path half({required bool left}) {
+    final path = Path()
+      ..moveTo(left ? origin.dx - 1 : origin.dx + width + 1, origin.dy - 1);
+    for (final p in tear) {
+      path.lineTo(p.dx, p.dy);
+    }
+    return path
+      ..lineTo(left ? origin.dx - 1 : origin.dx + width + 1, origin.dy + h + 1)
+      ..close();
+  }
+
+  final text = TextPainter(
+    text: TextSpan(
+      text: 'J♦',
+      style: TextStyle(
+        color: const Color(0xFFC62828),
+        fontSize: width * 0.5,
+        fontWeight: FontWeight.w900,
+        height: 1,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  for (final left in [true, false]) {
+    canvas.save();
+    final pivot = Offset(origin.dx + width / 2, origin.dy + h);
+    canvas.translate(pivot.dx + (left ? -gap / 2 : gap / 2), pivot.dy);
+    canvas.rotate(left ? -tilt : tilt);
+    canvas.translate(-pivot.dx, -pivot.dy);
+    canvas.clipPath(half(left: left));
+    canvas.drawRRect(card, Paint()..color = Colors.white);
+    canvas.drawRRect(
+      card,
+      Paint()
+        ..color = Colors.black38
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width * 0.04,
+    );
+    text.paint(canvas, card.center - Offset(text.width / 2, text.height / 2));
+    canvas.restore();
+  }
+}
+
+/// A big, plain axe: a long wooden handle and a broad steel head with a
+/// bright edge, for the moment a picker chops. [size] is its square box,
+/// the handle's foot at the bottom middle.
+void paintAxe(Canvas canvas, double size) {
+  final s = size;
+  // The handle.
+  canvas.drawRRect(
+    RRect.fromRectAndRadius(
+      Rect.fromLTWH(s * 0.45, s * 0.12, s * 0.1, s * 0.86),
+      Radius.circular(s * 0.05),
+    ),
+    Paint()..color = const Color(0xFF8D5524),
+  );
+  // The head: a broad blade to the left, with a curved cutting edge.
+  final head = Path()
+    ..moveTo(s * 0.56, s * 0.12)
+    ..lineTo(s * 0.56, s * 0.34)
+    ..lineTo(s * 0.34, s * 0.42)
+    ..quadraticBezierTo(s * 0.06, s * 0.24, s * 0.16, s * 0.02)
+    ..lineTo(s * 0.36, s * 0.1)
+    ..close();
+  canvas.drawPath(head, Paint()..color = const Color(0xFF90A4AE));
+  canvas.drawPath(
+    head,
+    Paint()
+      ..color = const Color(0xFF37474F)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.025,
+  );
+  // The sharpened edge, bright.
+  canvas.drawPath(
+    Path()
+      ..moveTo(s * 0.32, s * 0.4)
+      ..quadraticBezierTo(s * 0.09, s * 0.24, s * 0.17, s * 0.05),
+    Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.03,
+  );
 }

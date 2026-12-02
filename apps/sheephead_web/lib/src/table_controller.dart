@@ -8,6 +8,7 @@ import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'feedback_sender.interface.dart';
 import 'game_client.interface.dart';
 import 'settings_store.interface.dart';
+import 'table_events.dart';
 import 'version.dart';
 
 /// Paces the game for a person. Every snapshot is queued and shown in turn.
@@ -142,19 +143,40 @@ class TableController extends ChangeNotifier {
     }
   }
 
+  /// How long [view]'s animation runs, in milliseconds: nothing that
+  /// follows, not even this player's own move, interrupts it.
+  int _animation(PlayerViewDto view) {
+    if (!identical(view, _shown)) return 0;
+    if (_isEventFrame) return eventMilliseconds;
+    if (_isDealFrame) return dealMilliseconds;
+    // A card arriving in the trick slides in.
+    if (_isCardFrame) return cardSlideMilliseconds;
+    return 0;
+  }
+
+  /// The frame on screen brought a new card onto the table.
+  bool _isCardFrame = false;
+
+  static int _cardsOnTable(PlayerViewDto view) =>
+      view.opponents.where((o) => o.cardPlayed != null).length +
+      switch (view.phase) {
+        TrickPlayPhaseViewDto(:final trick) =>
+          trick.where((c) => c.playerId == view.id).length,
+        TrickResultPhaseViewDto() => 1,
+        _ => 0,
+      };
+
+  /// How long a played card takes to slide into the trick.
+  static const cardSlideMilliseconds = 350;
+
   /// How long [view] stays up before the next queued snapshot, in
-  /// milliseconds; null to wait for [proceed].
+  /// milliseconds; null to wait for [proceed]. Never shorter than its
+  /// animation, whoever is to act.
   int? _dwell(PlayerViewDto view) {
     final normal = _normalDwell(view);
-    // A new deal with someone else first to act: the cards are dealt before
-    // play goes on. (When this player is first, the game waits on them.)
-    if (identical(view, _shown) &&
-        _isDealFrame &&
-        !view.isMyTurnToAct &&
-        normal != null) {
-      return normal > dealMilliseconds ? normal : dealMilliseconds;
-    }
-    return normal;
+    if (normal == null) return null;
+    final animation = _animation(view);
+    return normal > animation ? normal : animation;
   }
 
   int? _normalDwell(PlayerViewDto view) => switch (view.phase) {
@@ -327,6 +349,25 @@ class TableController extends ChangeNotifier {
   int dealNumber = 0;
   String? _dealtHand;
 
+  /// The latest big moment (a pick, a chop, a steal, the partner revealed,
+  /// a big trick), and a count of them, so the screen shows each once.
+  TableEvent? lastEvent;
+  int eventNumber = 0;
+
+  /// How long the screen takes to show a big moment; the table waits.
+  static const eventMilliseconds = 3000;
+
+  /// The frame on screen brought a big moment.
+  bool _isEventFrame = false;
+
+  void _noteEvent(PlayerViewDto before, PlayerViewDto after) {
+    final event = eventBetween(before, after);
+    _isEventFrame = event != null;
+    if (event == null) return;
+    lastEvent = event;
+    eventNumber++;
+  }
+
   /// How long the screen takes to show a new deal; the table waits for it.
   static const dealMilliseconds = 1700;
 
@@ -345,17 +386,16 @@ class TableController extends ChangeNotifier {
 
   bool get isHolding => (_isHeld && !_isReleased) || _stepTimer != null;
 
-  /// Skips ahead: to the next finished trick, settled hand or decision.
+  /// Moves on from a held frame (a settled hand, or a trick the player
+  /// keeps until they tap) to the next snapshot only. Nothing is skipped:
+  /// what follows comes at the usual pace, each animation in full.
   void proceed() {
     _stepTimer?.cancel();
     _stepTimer = null;
     _isHeld = false;
-    while (_buffered.isNotEmpty) {
-      final next = _buffered.removeAt(0);
-      if (_buffered.isEmpty || _isResultFrame(next) || next.isMyTurnToAct) {
-        _show(next);
-        return _schedule();
-      }
+    if (_buffered.isNotEmpty) {
+      _show(_buffered.removeAt(0));
+      return _schedule();
     }
     // Nothing yet to move on to: show whatever comes next at once.
     _isReleased = true;
@@ -365,6 +405,11 @@ class TableController extends ChangeNotifier {
   Future<void> act(CommandDto command) async {
     message = null;
     notifyListeners();
+    // A move made during an animation waits for it to finish, then goes.
+    final left =
+        (_animation(_shown) * timeScale).round() -
+        DateTime.now().difference(_shownAt).inMilliseconds;
+    if (left > 0) await Future<void>.delayed(Duration(milliseconds: left));
     final result = await _client.submit(command);
     if (result case Rejected(:final reason)) {
       message = reason;
@@ -547,6 +592,10 @@ class TableController extends ChangeNotifier {
   }
 
   void _show(PlayerViewDto view) {
+    _isCardFrame =
+        view.phase is TrickPlayPhaseViewDto &&
+        _cardsOnTable(view) > _cardsOnTable(_shown);
+    _noteEvent(_shown, view);
     _noteDeal(view);
     _notePiles(view);
     if (view.phase is! BuryPhaseViewDto) burySelection.clear();
@@ -556,18 +605,6 @@ class TableController extends ChangeNotifier {
     if (isAutoHint && view.isMyTurnToAct) message = _hintText();
     notifyListeners();
   }
-
-  bool _isResultFrame(PlayerViewDto view) => switch (view.phase) {
-    AllPassPhaseViewDto() ||
-    TrickResultPhaseViewDto() ||
-    HandResultPhaseViewDto() ||
-    LeasterResultPhaseViewDto() => true,
-    PickPhaseViewDto() ||
-    BuryPhaseViewDto() ||
-    StealPhaseViewDto() ||
-    TrickPlayPhaseViewDto() ||
-    GameResultPhaseViewDto() => false,
-  };
 
   @override
   void dispose() {

@@ -206,6 +206,12 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
   line. `apps/sheephead_web/test/no_overlap_test.dart` checks the busiest
   table at small-to-large phone sizes; extend it when adding anything to
   the table screen.
+- **Animations are never interrupted.** Every snapshot is queued and shown
+  in turn; each stays up at least as long as its animation (the deal, a big
+  event, a card arriving), whoever is to act, and a player's own move made
+  during an animation is sent when it ends. Big events (a pick, chop,
+  buried J♦, steal, the partner revealed, a trick over 30 points) each get
+  their own animation.
 - **Ask for a tap only for a real decision.** No Continue after a trick
   Only revealed cards are paced, each by the player's own choice from the
   table's top bar: how long each played card stays up before the next shows,
