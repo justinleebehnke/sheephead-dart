@@ -117,8 +117,6 @@ class TableScreen extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 900),
                   child: LayoutBuilder(
                     builder: (context, box) {
-                      // Too short for everything: scroll, never squeeze.
-                      final isShort = box.maxHeight < _comfortableHeight;
                       final table = Stack(
                         children: [
                           Positioned.fill(
@@ -164,7 +162,9 @@ class TableScreen extends StatelessWidget {
                               observingText(controller.observers),
                               Colors.purpleAccent.shade100,
                             ),
-                          if (controller.waiting case final waiting?)
+                          // Away, the computer plays: nothing to wait on.
+                          if (controller.waiting case final waiting?
+                              when !controller.isAutopilot)
                             _WaitingBanner(
                               text: waiting.text,
                               onSeatComputer: switch (waiting.openSeat) {
@@ -204,10 +204,9 @@ class TableScreen extends StatelessWidget {
                                   ? controller.askMoreTime
                                   : null,
                             ),
-                          if (isShort)
-                            SizedBox(height: _tableHeight, child: table)
-                          else
-                            Expanded(child: table),
+                          // Everything else keeps its size; the table
+                          // takes what is left, and fits itself to it.
+                          Expanded(child: table),
                           _MessageBar(controller.message),
                           _ActionPanel(controller: controller),
                           if (view.revealed case final revealed?)
@@ -222,9 +221,7 @@ class TableScreen extends StatelessWidget {
                           const SizedBox(height: 12),
                         ],
                       );
-                      return isShort
-                          ? SingleChildScrollView(child: column)
-                          : column;
+                      return column;
                     },
                   ),
                 ),
@@ -270,12 +267,6 @@ class _InfoLine extends StatelessWidget {
     );
   }
 }
-
-/// Below this height the table scrolls instead of squeezing.
-const _comfortableHeight = 640.0;
-
-/// The table's height when the screen scrolls.
-const _tableHeight = 320.0;
 
 /// A hint or refusal in one line of fixed height, so the table never jumps;
 /// tap it to read the whole thing.
@@ -646,21 +637,26 @@ class _AwayBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-    padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+    margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+    padding: const EdgeInsets.fromLTRB(10, 0, 2, 0),
     decoration: BoxDecoration(
       color: Colors.lightGreenAccent.withValues(alpha: 0.9),
       borderRadius: BorderRadius.circular(8),
     ),
+    // One line, whatever the screen: the table needs the room.
     child: Row(
       children: [
+        const Icon(Icons.smart_toy_outlined, size: 18, color: Colors.black87),
+        const SizedBox(width: 6),
         const Expanded(
           child: Text(
-            'The computer is playing for you while you are away.',
+            'Computer playing for you',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(color: Colors.black87),
           ),
         ),
-        FilledButton(onPressed: onBack, child: const Text("I'm back")),
+        TextButton(onPressed: onBack, child: const Text("I'm back")),
       ],
     ),
   );
@@ -787,9 +783,10 @@ class _TableArea extends StatelessWidget {
   int? _total(PlayerId id) =>
       view.standings.where((s) => s.id == id).firstOrNull?.runningTotal;
 
-  Widget _seat(RelativeSeat seat) {
+  Widget _seat(RelativeSeat seat, double width) {
     final p = _at(seat);
     return _Seat(
+      width: width,
       name: nameOf(p.id),
       total: _total(p.id),
       notes: seatNotes(p),
@@ -839,18 +836,25 @@ class _TableArea extends StatelessWidget {
         phase is GameResultPhaseViewDto) {
       return _Scores(view: view, nameOf: nameOf, isObserving: isObserving);
     }
-    // Seats keep a fixed size; only the space between them grows.
+    // Seats keep a fixed size; only the space between them grows, and the
+    // trick fits itself to that space.
+    return LayoutBuilder(
+      builder: (context, box) => _laidOut(_Seat.widthFor(box.maxWidth)),
+    );
+  }
+
+  Widget _laidOut(double seatWidth) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
       child: Column(
         children: [
-          _seat(RelativeSeat.across),
+          _seat(RelativeSeat.across, seatWidth),
           Expanded(
             child: Row(
               children: [
-                _seat(RelativeSeat.left),
+                _seat(RelativeSeat.left, seatWidth),
                 Expanded(child: _center()),
-                _seat(RelativeSeat.right),
+                _seat(RelativeSeat.right, seatWidth),
               ],
             ),
           ),
@@ -889,7 +893,7 @@ class _SeatName extends StatelessWidget {
       duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: isToAct ? Colors.amber.withValues(alpha: 0.25) : null,
+        color: isToAct ? Colors.amberAccent : null,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isToAct ? Colors.amberAccent : Colors.transparent,
@@ -914,8 +918,11 @@ class _SeatName extends StatelessWidget {
               if (t != null)
                 TextSpan(
                   text: '  ${t > 0 ? '+$t' : '$t'}',
-                  style: const TextStyle(
-                    color: Colors.amberAccent,
+                  style: TextStyle(
+                    // Dark on the glow, so it stays readable.
+                    color: isToAct
+                        ? const Color(0xFF8D4F00)
+                        : Colors.amberAccent,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -924,7 +931,10 @@ class _SeatName extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontSize: 15),
+          style: TextStyle(
+            color: isToAct ? Colors.black : Colors.white,
+            fontSize: 15,
+          ),
         ),
         if (notes.isNotEmpty)
           Text(
@@ -932,7 +942,10 @@ class _SeatName extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, fontSize: 12),
+            style: TextStyle(
+              color: isToAct ? Colors.black87 : Colors.white70,
+              fontSize: 12,
+            ),
           ),
       ],
     );
@@ -941,6 +954,7 @@ class _SeatName extends StatelessWidget {
 
 class _Seat extends StatelessWidget {
   const _Seat({
+    required this.width,
     required this.name,
     required this.total,
     required this.notes,
@@ -955,8 +969,11 @@ class _Seat extends StatelessWidget {
   final PartnerEstimateDto? estimate;
   final Key oddsKey;
 
-  /// Wide enough for a name and its notes; the same on every screen.
-  static const width = 128.0;
+  /// Wide enough for a name and its notes; narrower on a phone, so the
+  /// middle of the table has room for the trick.
+  static double widthFor(double tableWidth) => tableWidth < 600 ? 88 : 128;
+
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -1351,8 +1368,10 @@ class _ActionPanel extends StatelessWidget {
         'Thanks for playing!',
         [_button('Back to the lobby', () => Navigator.of(context).maybePop())],
       ),
-      _ => ('Waiting for the other players…', <Widget>[]),
+      // The glow on the seat says who the game waits on.
+      _ => ('', <Widget>[]),
     };
+    if (prompt.isEmpty && buttons.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Column(
@@ -1482,9 +1501,12 @@ class _Hand extends StatelessWidget {
       builder: (context, constraints) {
         // Fit the whole hand on a phone screen: up to eight cards in a row.
         final count = view.hand.isEmpty ? 1 : view.hand.length;
+        // Big where there is room, but never more than a ninth of the
+        // screen's height, so the table above keeps its share.
+        final tallest = MediaQuery.sizeOf(context).height / 9;
         final width = ((constraints.maxWidth - 24) / count - 6).clamp(
           40.0,
-          96.0,
+          tallest < 56 ? 56.0 : (tallest > 96 ? 96.0 : tallest),
         );
         Widget card(Card card) => switch (phase) {
           BuryPhaseViewDto() when myTurn => CardWidget(

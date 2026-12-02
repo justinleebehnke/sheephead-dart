@@ -200,6 +200,12 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
   rare events (e.g. "declined steal"); the steal is declined for a player
   unless they ask to be offered it. Settings sit behind a gear, remembered on
   the device; the first screen is for playing.
+- **Nothing overlaps or leaves the screen, on any phone.** The table never
+  scrolls: everything else keeps its size and the table fits itself to what
+  is left (trick cards sized from the space they have). Banners are one
+  line. `apps/sheephead_web/test/no_overlap_test.dart` checks the busiest
+  table at small-to-large phone sizes; extend it when adding anything to
+  the table screen.
 - **Ask for a tap only for a real decision.** No Continue after a trick
   Only revealed cards are paced, each by the player's own choice from the
   table's top bar: how long each played card stays up before the next shows,

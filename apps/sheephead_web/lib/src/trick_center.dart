@@ -36,61 +36,91 @@ class TrickCenter extends StatelessWidget {
   /// The blind was just picked, by this player: it slides to them.
   final TableSide? blindTo;
 
-  static const cardWidth = 60.0;
+  /// The largest a card on the table gets; smaller when space is short.
+  static const maxCardWidth = 64.0;
 
-  static const _rest = {
-    TableSide.me: Alignment(0, 0.55),
-    TableSide.left: Alignment(-0.5, 0),
-    TableSide.across: Alignment(0, -0.55),
-    TableSide.right: Alignment(0.5, 0),
+  /// Which way each player sits from the middle.
+  static const _toward = {
+    TableSide.me: Offset(0, 1),
+    TableSide.left: Offset(-1, 0),
+    TableSide.across: Offset(0, -1),
+    TableSide.right: Offset(1, 0),
   };
 
-  static const _edge = {
-    TableSide.me: Alignment(0, 1.6),
-    TableSide.left: Alignment(-1.6, 0),
-    TableSide.across: Alignment(0, -1.6),
-    TableSide.right: Alignment(1.6, 0),
-  };
+  /// The card size for a space: four cards in a cross, never touching.
+  /// Across, the cross is 3.2 cards wide; down, two cards and a gap tall.
+  static double cardWidthFor(Size box) {
+    final w = [
+      maxCardWidth,
+      box.width / 3.3,
+      box.height / (1.4 * 2.2),
+    ].reduce((a, b) => a < b ? a : b);
+    return w < 0 ? 0 : w;
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      LayoutBuilder(builder: (context, box) => _cross(context, box.biggest));
+
+  Widget _cross(BuildContext context, Size box) {
     final isReduced = MediaQuery.of(context).disableAnimations;
     Duration ms(int n) => isReduced ? Duration.zero : Duration(milliseconds: n);
+    final w = cardWidthFor(box);
+    final h = w * 1.4;
+    final center = box.center(Offset.zero);
+    // Left and right sit a card and a gap from the middle; me and across
+    // sit far enough down and up that the four never touch.
+    Offset restOf(TableSide side) {
+      final d = _toward[side]!;
+      return center + Offset(d.dx * w * 1.1, d.dy * h * 0.58);
+    }
+
     final winner = this.winner;
     final hold = isReduced ? null : sweepAfter;
     const sweepTime = 500;
     final holdMs = hold?.inMilliseconds ?? 0;
     final sweepStart = holdMs <= sweepTime ? 0.0 : 1 - sweepTime / holdMs;
     final blindTo = this.blindTo;
+    Widget at(Offset middle, Key key, Widget child) => Positioned(
+      key: key,
+      left: middle.dx - w / 2,
+      top: middle.dy - h / 2,
+      width: w,
+      height: h,
+      child: child,
+    );
     return Stack(
       clipBehavior: Clip.none,
       children: [
         if (isBlindShown)
-          for (final dx in const [-0.12, 0.12])
-            Align(
-              key: ValueKey('blind-$dx'),
-              alignment: Alignment(dx, 0),
-              child: const _CardBack(key: Key('blind-card')),
+          for (final dx in const [-0.55, 0.55])
+            at(
+              center + Offset(dx * w, 0),
+              ValueKey('blind-$dx'),
+              _CardBack(key: const Key('blind-card'), width: w),
             ),
         if (blindTo != null)
-          _Slide(
-            key: ValueKey('blind-to-$blindTo'),
-            from: Alignment.center,
-            to: _edge[blindTo]!,
-            duration: ms(700),
-            isFading: true,
-            child: const _CardBack(key: Key('blind-card')),
+          at(
+            center,
+            ValueKey('blind-to-$blindTo'),
+            _Slide(
+              from: Offset.zero,
+              to: _toward[blindTo]! * (box.longestSide / 2),
+              duration: ms(700),
+              isFading: true,
+              child: _CardBack(key: const Key('blind-card'), width: w),
+            ),
           ),
         // Each card keeps its own widget while it is on the table, keyed by
         // who played what, so a new card or a won trick never replays the
         // cards already there.
         for (final MapEntry(key: side, value: card) in cards.entries)
-          Align(
-            key: ValueKey('played-${side.name}-${card.label}'),
-            alignment: _rest[side]!,
-            child: _Slide(
-              from: _edge[side]!,
-              to: Alignment.center,
+          at(
+            restOf(side),
+            ValueKey('played-${side.name}-${card.label}'),
+            _Slide(
+              from: _toward[side]! * (w * 3),
+              to: Offset.zero,
               duration: ms(300),
               child: TweenAnimationBuilder<double>(
                 // Starts when the trick is won: hold the card for the
@@ -101,7 +131,7 @@ class TrickCenter extends StatelessWidget {
                 child: CardWidget(
                   card,
                   key: Key('played-${side.name}'),
-                  width: cardWidth,
+                  width: w,
                 ),
                 builder: (context, sweep, child) {
                   final t = winner == null || hold == null
@@ -111,14 +141,13 @@ class TrickCenter extends StatelessWidget {
                           1,
                           curve: Curves.easeIn,
                         ).transform(sweep);
-                  final to = winner == null ? _rest[side]! : _edge[winner]!;
-                  final from = _rest[side]!;
-                  return FractionalTranslation(
-                    // In card sizes, as the slide in is.
-                    translation: Offset(
-                      (to.x - from.x) * 3 * t,
-                      (to.y - from.y) * 3 * t,
-                    ),
+                  final away = winner == null
+                      ? Offset.zero
+                      : center +
+                            _toward[winner]! * (box.longestSide / 2) -
+                            restOf(side);
+                  return Transform.translate(
+                    offset: away * t,
                     child: Opacity(opacity: 1 - t, child: child),
                   );
                 },
@@ -130,18 +159,17 @@ class TrickCenter extends StatelessWidget {
   }
 }
 
-/// Slides its child in once, from [from] to [to].
+/// Moves its child once, by pixels, from [from] to [to].
 class _Slide extends StatelessWidget {
   const _Slide({
-    super.key,
     required this.from,
     required this.to,
     required this.duration,
     required this.child,
     this.isFading = false,
   });
-  final Alignment from;
-  final Alignment to;
+  final Offset from;
+  final Offset to;
   final Duration duration;
   final bool isFading;
   final Widget child;
@@ -152,24 +180,21 @@ class _Slide extends StatelessWidget {
     duration: duration,
     curve: Curves.easeOut,
     child: child,
-    builder: (context, t, child) => FractionalTranslation(
-      // Measured in card sizes: from a few cards off, to its place.
-      translation: Offset(
-        (from.x - to.x) * 3 * (1 - t),
-        (from.y - to.y) * 3 * (1 - t),
-      ),
+    builder: (context, t, child) => Transform.translate(
+      offset: Offset.lerp(from, to, t)!,
       child: Opacity(opacity: isFading ? 1 - t : 1, child: child),
     ),
   );
 }
 
 class _CardBack extends StatelessWidget {
-  const _CardBack({super.key});
+  const _CardBack({super.key, required this.width});
+  final double width;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: TrickCenter.cardWidth,
-    height: TrickCenter.cardWidth * 1.4,
+    width: width,
+    height: width * 1.4,
     decoration: BoxDecoration(
       color: const Color(0xFF0D47A1),
       borderRadius: BorderRadius.circular(6),
