@@ -291,6 +291,27 @@ void main() {
     expect(store.saved, '{"card":2.0,"trick":8.0}');
   });
 
+  test('a new deal holds the table while it is dealt, even when others act '
+      'first', () async {
+    // Given: a new hand, and the player to the left picks at once.
+    PlayerViewDto dealt(PhaseViewDto phase) => PlayerViewDto(
+      id: const PlayerId(0),
+      hand: const [Card(Suit.hearts, Rank.nine)],
+      opponents: const [],
+      isMyTurnToAct: false,
+      phase: phase,
+    );
+    client.push(dealt(const PickPhaseViewDto()));
+
+    // When
+    client.push(dealt(const BuryPhaseViewDto(isChopAllowed: true)));
+
+    // Then: test time runs a thousand times fast.
+    expect(controller.view.phase, isA<PickPhaseViewDto>());
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(controller.view.phase, isA<BuryPhaseViewDto>());
+  });
+
   test('other players\' picks and passes are not held back', () {
     // Given
     client.push(theirs(const PickPhaseViewDto()));

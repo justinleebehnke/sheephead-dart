@@ -122,7 +122,20 @@ class TableController extends ChangeNotifier {
 
   /// How long [view] stays up before the next queued snapshot, in
   /// milliseconds; null to wait for [proceed].
-  int? _dwell(PlayerViewDto view) => switch (view.phase) {
+  int? _dwell(PlayerViewDto view) {
+    final normal = _normalDwell(view);
+    // A new deal with someone else first to act: the cards are dealt before
+    // play goes on. (When this player is first, the game waits on them.)
+    if (identical(view, _shown) &&
+        _isDealFrame &&
+        !view.isMyTurnToAct &&
+        normal != null) {
+      return normal > dealMilliseconds ? normal : dealMilliseconds;
+    }
+    return normal;
+  }
+
+  int? _normalDwell(PlayerViewDto view) => switch (view.phase) {
     HandResultPhaseViewDto() || LeasterResultPhaseViewDto() => null,
     TrickResultPhaseViewDto() => switch (trickSeconds) {
       null => null,
@@ -289,12 +302,20 @@ class TableController extends ChangeNotifier {
   int dealNumber = 0;
   String? _dealtHand;
 
+  /// How long the screen takes to show a new deal; the table waits for it.
+  static const dealMilliseconds = 1700;
+
+  /// The frame on screen started a new deal: it stays up while it is dealt.
+  bool _isDealFrame = false;
+
   void _noteDeal(PlayerViewDto view) {
+    _isDealFrame = false;
     if (view.phase is! PickPhaseViewDto) return;
     final hand = view.hand.map((c) => c.label).join(' ');
     if (hand == _dealtHand) return;
     _dealtHand = hand;
     dealNumber++;
+    _isDealFrame = true;
   }
 
   bool get isHolding => (_isHeld && !_isReleased) || _stepTimer != null;
