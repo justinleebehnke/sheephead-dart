@@ -1288,10 +1288,12 @@ void _showPace(BuildContext context, TableController controller) {
   );
   showModalBottomSheet<void>(
     context: context,
+    // As tall as it needs, and scrolling on a short screen.
+    isScrollControlled: true,
     builder: (context) => SafeArea(
       child: ListenableBuilder(
         listenable: controller,
-        builder: (context, _) => Padding(
+        builder: (context, _) => SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1327,6 +1329,21 @@ void _showPace(BuildContext context, TableController controller) {
                 ],
                 controller.trickSeconds,
                 controller.setTrickSeconds,
+              ),
+              choices<double>(
+                'Time to watch a big moment (a pick, a chop, a steal, the '
+                    'partner, a big trick)',
+                'event',
+                const [
+                  (1, '1 s'),
+                  (1.5, '1½ s'),
+                  (2, '2 s'),
+                  (3, '3 s'),
+                  (4, '4 s'),
+                  (5, '5 s'),
+                ],
+                controller.eventSeconds,
+                controller.setEventSeconds,
               ),
             ],
           ),

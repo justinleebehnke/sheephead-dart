@@ -33,7 +33,7 @@ class _EventOverlayState extends State<EventOverlay>
         AnimationController(
           vsync: this,
           duration: const Duration(
-            milliseconds: TableController.eventMilliseconds - 200,
+            milliseconds: TableController.defaultEventMilliseconds,
           ),
         )..addStatusListener((s) {
           if (s == AnimationStatus.completed) setState(() {});
@@ -50,6 +50,10 @@ class _EventOverlayState extends State<EventOverlay>
     _shownEvent = number;
     _event = widget.controller.lastEvent;
     _view = widget.controller.view;
+    // The player's chosen time, a little under the table's hold, so the
+    // moment ends before play goes on.
+    final ms = widget.controller.eventMilliseconds - 200;
+    _show.duration = Duration(milliseconds: ms < 300 ? 300 : ms);
     _show.forward(from: 0);
   }
 

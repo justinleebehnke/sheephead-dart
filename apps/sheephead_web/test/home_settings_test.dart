@@ -27,7 +27,11 @@ class _FakeSettings implements ISettingsStore {
   void save(String json) => saved = json;
 }
 
-Future<void> _home(WidgetTester tester, ISettingsStore settings) async {
+Future<void> _home(
+  WidgetTester tester,
+  ISettingsStore settings, {
+  ISettingsStore? pace,
+}) async {
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -36,6 +40,7 @@ Future<void> _home(WidgetTester tester, ISettingsStore settings) async {
       home: HomeScreen(
         games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
         settings: settings,
+        pace: pace,
       ),
     ),
   );
@@ -87,5 +92,33 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the pace can be set from the home screen too, and is the same '
+      'pace the table uses', (tester) async {
+    // Given: a pace saved at a table, with a help switched on there.
+    final pace = _FakeSettings('{"card":3,"cardGuide":true}');
+    await _home(tester, _FakeSettings(), pace: pace);
+    await tester.tap(find.byKey(const Key('settings')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('pace-trick')), 200);
+
+    // Then
+    expect(
+      tester
+          .widget<DropdownButton<double>>(find.byKey(const Key('pace-card')))
+          .value,
+      3,
+    );
+
+    // When
+    await tester.tap(find.byKey(const Key('pace-trick')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('8 s').last);
+    await tester.pumpAndSettle();
+
+    // Then
+    expect(pace.saved, contains('"trick":8'));
+    expect(pace.saved, contains('"cardGuide":true'));
   });
 }

@@ -25,6 +25,7 @@ void main() {
           const BrowserSettingsStore('sheephead.pace'),
         ),
         settings: const BrowserSettingsStore('sheephead.settings'),
+        pace: const BrowserSettingsStore('sheephead.pace'),
       ),
     ),
   );

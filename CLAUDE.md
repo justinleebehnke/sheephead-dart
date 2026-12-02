@@ -215,7 +215,8 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
 - **Ask for a tap only for a real decision.** No Continue after a trick
   Only revealed cards are paced, each by the player's own choice from the
   table's top bar: how long each played card stays up before the next shows,
-  and, separately, how long a finished trick stays up (or "until I tap").
+  how long a finished trick stays up (or "until I tap"), and how long a big
+  moment's animation runs; all kept on the device.
   Picks, passes and other decisions are never held back.
 
 ---

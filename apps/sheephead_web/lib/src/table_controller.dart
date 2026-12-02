@@ -71,6 +71,7 @@ class TableController extends ChangeNotifier {
     try {
       final m = jsonDecode(saved) as Map<String, Object?>;
       if (m['card'] case final num card) cardSeconds = card.toDouble();
+      if (m['event'] case final num event) eventSeconds = event.toDouble();
       if (m.containsKey('trick')) {
         trickSeconds = (m['trick'] as num?)?.toDouble();
       }
@@ -93,6 +94,7 @@ class TableController extends ChangeNotifier {
     jsonEncode({
       'card': cardSeconds,
       'trick': trickSeconds,
+      'event': eventSeconds,
       'stealOffered': isStealOffered,
       'autoHint': isAutoHint,
       'cardGuide': isCardGuide,
@@ -354,8 +356,21 @@ class TableController extends ChangeNotifier {
   TableEvent? lastEvent;
   int eventNumber = 0;
 
-  /// How long the screen takes to show a big moment; the table waits.
-  static const eventMilliseconds = 3000;
+  /// How long a big moment is shown, a setting for this player; the table
+  /// waits for it.
+  double eventSeconds = 3;
+
+  int get eventMilliseconds => (eventSeconds * 1000).round();
+
+  /// A starting length for a big moment's animation, before a player's own
+  /// choice is read.
+  static const defaultEventMilliseconds = 2800;
+
+  void setEventSeconds(double seconds) {
+    eventSeconds = seconds;
+    _savePace();
+    notifyListeners();
+  }
 
   /// The frame on screen brought a big moment.
   bool _isEventFrame = false;

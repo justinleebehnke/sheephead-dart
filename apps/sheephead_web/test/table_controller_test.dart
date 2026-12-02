@@ -296,6 +296,18 @@ void main() {
     expect(saved['trick'], 8);
   });
 
+  test('the time to watch a big moment is the player\'s choice, and kept', () {
+    // Given
+    final store = _FakeStore();
+    TableController(client, advisor, pace: store).setEventSeconds(1.5);
+
+    // When
+    final next = TableController(client, advisor, pace: store);
+
+    // Then
+    expect(next.eventSeconds, 1.5);
+  });
+
   test('every help setting the player switches on is kept for their next '
       'table', () {
     // Given

@@ -198,6 +198,11 @@ void main() {
     await tester.pump();
     expect(controller.cardSeconds, 0.25);
     expect(controller.trickSeconds, 0.5);
+
+    // And how long a big moment is shown.
+    await tester.tap(find.byKey(const Key('event-1 s')));
+    await tester.pump();
+    expect(controller.eventSeconds, 1);
   });
 
   testWidgets('the dealer\'s seat shows the dealer button, and the key says '

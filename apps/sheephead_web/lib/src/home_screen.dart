@@ -15,12 +15,16 @@ import 'version.dart';
 import 'version_report.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.games, this.settings});
+  const HomeScreen({super.key, required this.games, this.settings, this.pace});
 
   final GameFactory games;
 
   /// Where the table settings are kept between visits, if anywhere.
   final ISettingsStore? settings;
+
+  /// Where the player's own settings (pace, helps) are kept: the same ones
+  /// each table reads and changes.
+  final ISettingsStore? pace;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -49,9 +53,29 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Showing the table settings instead of the ways to play.
   bool _isEditing = false;
 
+  /// The player's own settings as saved, kept whole: only the pace is
+  /// changed here, every help switched on at a table stays as it was.
+  Map<String, Object?> _pace = {};
+
+  double get _cardSeconds => (_pace['card'] as num?)?.toDouble() ?? 1.5;
+  double? get _trickSeconds =>
+      _pace.containsKey('trick') ? (_pace['trick'] as num?)?.toDouble() : 3;
+  double get _eventSeconds => (_pace['event'] as num?)?.toDouble() ?? 3;
+
+  void _setPace(String key, double? value) {
+    _pace[key] = value;
+    widget.pace?.save(jsonEncode(_pace));
+  }
+
   @override
   void initState() {
     super.initState();
+    try {
+      final saved = widget.pace?.load();
+      if (saved != null) _pace = jsonDecode(saved) as Map<String, Object?>;
+    } on Object {
+      _pace = {};
+    }
     final saved = widget.settings?.load();
     if (saved == null) return;
     try {
@@ -137,6 +161,13 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// The choices for a pace, with the saved value among them even if it is
+  /// not one of the usual ones.
+  static List<(T, String)> _pick<T>(T value, List<(T, String)> options) => [
+    if (!options.any((o) => o.$1 == value)) (value, '$value s'),
+    ...options,
+  ];
 
   Widget _section(BuildContext context, String title) => Padding(
     padding: const EdgeInsets.only(top: 16, bottom: 4),
@@ -248,6 +279,52 @@ class _HomeScreenState extends State<HomeScreen> {
               (AiKind.strongest, 'Strongest'),
             ],
             (k) => _opponents = k,
+          ),
+          _section(context, 'Pace'),
+          _dropdown<double>(
+            'Time to see each card played',
+            const Key('pace-card'),
+            _cardSeconds,
+            _pick(_cardSeconds, const [
+              (0, 'None'),
+              (0.25, '¼ s'),
+              (0.5, '½ s'),
+              (1, '1 s'),
+              (1.5, '1½ s'),
+              (2, '2 s'),
+              (3, '3 s'),
+              (5, '5 s'),
+            ]),
+            (v) => _setPace('card', v),
+          ),
+          _dropdown<double?>(
+            'Time to look at a finished trick',
+            const Key('pace-trick'),
+            _trickSeconds,
+            _pick(_trickSeconds, const [
+              (0.5, '½ s'),
+              (1, '1 s'),
+              (2, '2 s'),
+              (3, '3 s'),
+              (5, '5 s'),
+              (8, '8 s'),
+              (null, 'Until I tap'),
+            ]),
+            (v) => _setPace('trick', v),
+          ),
+          _dropdown<double>(
+            'Time to watch a big moment',
+            const Key('pace-event'),
+            _eventSeconds,
+            _pick(_eventSeconds, const [
+              (1, '1 s'),
+              (1.5, '1½ s'),
+              (2, '2 s'),
+              (3, '3 s'),
+              (4, '4 s'),
+              (5, '5 s'),
+            ]),
+            (v) => _setPace('event', v),
           ),
           _section(context, 'Scoring rules'),
           const Text('When everyone passes'),
