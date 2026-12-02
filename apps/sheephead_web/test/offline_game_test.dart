@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_web/src/card_widget.dart';
 import 'package:sheephead_web/src/game_factory.dart';
 import 'package:sheephead_web/src/home_screen.dart';
+import 'package:sheephead_web/src/partner_gauge.dart';
 import 'package:sheephead_web/src/seat_store.interface.dart';
 
 /// Plays against the computer by tapping, as a person would.
@@ -234,7 +235,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final chip = find.byWidgetPredicate(
-      (w) => w is ActionChip && '${w.key}'.contains('partner-odds'),
+      (w) => w is PartnerGauge && '${w.key}'.contains('partner-odds'),
     );
     for (var step = 0; step < 600 && chip.evaluate().isEmpty; step++) {
       final next = find.widgetWithText(FilledButton, 'Next hand');

@@ -63,6 +63,7 @@ Each letter switches one principle on top of v6 (as duelled):
 | Y | `CoverFriend(isTrumpCounted)` | +0.001 vs v7 | yes, for teaching |
 | X | `LeadAceIntoBarePicker` | +0.000 vs v7 | yes, for teaching |
 | V | `PickerCashesAcesWhenEnemiesOut` | +0.000 vs v7 | yes, for teaching |
+| K | `PickerLeadsJack(keptPartnerCard)`: a picker holding the J♦ keeps it hidden | −0.13 vs v7 | no |
 
 The shipped v7 is `v7:ABCSGFOZYXV`.
 

@@ -199,6 +199,17 @@ void main() {
       expect(table.phase, isA<StealPhaseViewDto>());
     });
 
+    test('is shown to hold it once they play it, not before', () {
+      table.bury(1, cards('AC AS'));
+      table.declineAllSteals();
+      expect(table.seen(1, by: 0).isHoldingPartnerCard, isFalse);
+
+      table.play(1, cards('JD').single);
+
+      expect(table.seen(1, by: 0).isHoldingPartnerCard, isTrue);
+      expect(table.seen(1, by: 0).isPartner, isFalse);
+    });
+
     test('goes alone, announced, by burying it', () {
       table.bury(1, cards('JD 8D'), chop: true);
       expect(table.seen(1, by: 0).isGoingAlone, isTrue);

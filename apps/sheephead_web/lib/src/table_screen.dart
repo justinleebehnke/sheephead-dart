@@ -7,6 +7,7 @@ import 'card_widget.dart';
 import 'counting.dart';
 
 import 'table_controller.dart';
+import 'partner_gauge.dart';
 import 'seat_tokens.dart';
 import 'trick_center.dart';
 
@@ -128,6 +129,8 @@ class TableScreen extends StatelessWidget {
                           Positioned.fill(
                             child: _TableArea(
                               view: view,
+                              piles: controller.pilePoints,
+                              showsPilePoints: controller.showsHandPoints,
                               sweepAfter: switch (controller.trickSeconds) {
                                 null => null,
                                 final s => Duration(
@@ -185,15 +188,13 @@ class TableScreen extends StatelessWidget {
                               'Leaster: everyone passed. Fewest points wins.',
                               Colors.lightBlueAccent,
                             ),
-                          if (view.isDoublesHand)
-                            _Banner(_doublesText(view), Colors.amber),
                           _InfoLine(
                             view: view,
                             showHighestOut: controller.isCardGuide,
                           ),
+                          // Points this hand show on each player's pile.
                           if (controller.showsCardTracker ||
-                              controller.showsTrumpCount ||
-                              controller.showsHandPoints)
+                              controller.showsTrumpCount)
                             _CountingAids(controller: controller),
                           if (controller.turnClock case final clock?)
                             _TurnClockBar(
@@ -260,15 +261,52 @@ class _InfoLine extends StatelessWidget {
             '${suitText(highest.suit)}'
             '${view.hand.contains(highest) ? ' (yours)' : ''}',
     ];
-    if (parts.isEmpty) return const SizedBox.shrink();
+    if (parts.isEmpty && !view.isDoublesHand) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: Text(
-        parts.join('   |   '),
-        textAlign: TextAlign.center,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: const TextStyle(color: Colors.white70, fontSize: 13),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              parts.join('   |   '),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+          ),
+          // A doubles hand: a small badge, not a bar; tap it for the rest.
+          if (view.isDoublesHand)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Tooltip(
+                key: const Key('doubles'),
+                message: _doublesText(view),
+                triggerMode: TooltipTriggerMode.tap,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.amber,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    view.queuedDoublesHands > 0
+                        ? '×2  +${view.queuedDoublesHands}'
+                        : '×2',
+                    style: const TextStyle(
+                      color: Colors.black87,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -568,7 +606,6 @@ class _CountingAids extends StatelessWidget {
         ),
       ),
     );
-    final points = handPoints(view) ?? const {};
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
       child: Column(
@@ -576,13 +613,6 @@ class _CountingAids extends StatelessWidget {
         children: [
           if (controller.showsTrumpCount)
             Text('Trump played: ${trumpPlayed(view)} of 14', style: style),
-          if (controller.showsHandPoints)
-            Text(
-              'Points this hand: ${[
-                for (final id in [view.id, for (final o in view.opponents) o.id]) '${id == view.id && !controller.isWatching ? 'You' : controller.nameOf(id)} ${points[id] ?? 0}',
-              ].join(' · ')}',
-              style: style,
-            ),
           if (controller.showsCardTracker) ...[
             row(const Key('tracker-trump'), 'Trump', TrumpOrders.spitzer),
             for (final suit in const [Suit.clubs, Suit.spades, Suit.hearts])
@@ -762,6 +792,8 @@ String selfNotes(PlayerViewDto v) {
 class _TableArea extends StatelessWidget {
   const _TableArea({
     this.sweepAfter,
+    this.piles = const {},
+    this.showsPilePoints = false,
     required this.view,
     required this.nameOf,
     this.isObserving = false,
@@ -771,6 +803,14 @@ class _TableArea extends StatelessWidget {
 
   /// How long a finished trick stays before its cards go to the winner.
   final Duration? sweepAfter;
+
+  /// Each player's trick pile, with its card points.
+  final Map<PlayerId, int> piles;
+
+  /// The player asked to see points this hand, on the piles.
+  final bool showsPilePoints;
+
+  int? _pileOf(PlayerId id) => piles[id];
 
   /// Watching from seat 0's chair: that seat is a player, not "You".
   final bool isObserving;
@@ -796,6 +836,8 @@ class _TableArea extends StatelessWidget {
       name: nameOf(p.id),
       total: _total(p.id),
       tokens: tokensForSeat(p),
+      pile: _pileOf(p.id),
+      showsPilePoints: showsPilePoints,
       isPassed: p.isPassed && view.phase is PickPhaseViewDto,
       isToAct: p.isToAct,
       estimate: view.partnerEstimates
@@ -869,6 +911,9 @@ class _TableArea extends StatelessWidget {
             name: isObserving ? nameOf(view.id) : 'You',
             total: _total(view.id),
             tokens: tokensForSelf(view),
+            pile: _pileOf(view.id),
+            showsPilePoints: showsPilePoints,
+            isInline: true,
             isToAct: view.isMyTurnToAct,
           ),
         ],
@@ -883,14 +928,25 @@ class _SeatName extends StatelessWidget {
     required this.name,
     required this.total,
     this.tokens = const [],
+    this.pile,
+    this.showsPilePoints = false,
     this.isPassed = false,
     this.isToAct = false,
+    this.isInline = false,
   });
+
+  /// Name, tokens and pile on one line: the viewer's own seat, which has
+  /// the width but not the height to spare.
+  final bool isInline;
   final String name;
   final int? total;
 
   /// What the player is this hand: dealer, picker, and so on, drawn.
   final List<SeatToken> tokens;
+
+  /// Card points in the player's trick pile; null before they take one.
+  final int? pile;
+  final bool showsPilePoints;
   final bool isPassed;
 
   /// The game waits on this player: their name glows.
@@ -902,7 +958,7 @@ class _SeatName extends StatelessWidget {
     return AnimatedContainer(
       key: isToAct ? const Key('to-act') : null,
       duration: const Duration(milliseconds: 250),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(
         color: isToAct ? Colors.amberAccent : null,
         borderRadius: BorderRadius.circular(12),
@@ -920,41 +976,69 @@ class _SeatName extends StatelessWidget {
   }
 
   Widget _nameAndNotes(int? t) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(text: name),
-              if (t != null)
-                TextSpan(
-                  text: '  ${t > 0 ? '+$t' : '$t'}',
-                  style: TextStyle(
-                    // Dark on the glow, so it stays readable.
-                    color: isToAct
-                        ? const Color(0xFF8D4F00)
-                        : Colors.amberAccent,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-            ],
+    final children = [
+      // The score always shows; a long name gives way to it.
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isToAct ? Colors.black : Colors.white,
+                fontSize: 15,
+              ),
+            ),
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: isToAct ? Colors.black : Colors.white,
-            fontSize: 15,
+          if (t != null)
+            Text(
+              ' ${t > 0 ? '+$t' : '$t'}',
+              style: TextStyle(
+                // Dark on the glow, so it stays readable.
+                color: isToAct ? const Color(0xFF8D4F00) : Colors.amberAccent,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+        ],
+      ),
+      if (tokens.isNotEmpty || pile != null)
+        Padding(
+          padding: isInline
+              ? const EdgeInsets.only(left: 8)
+              : const EdgeInsets.only(top: 3),
+          // Big enough to read across the table; shrinks only if a seat
+          // is too narrow for all of them.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TokenRow(tokens: tokens, size: 36),
+                if (pile case final points?)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, right: 6),
+                    child: TrickPile(
+                      key: const Key('trick-pile'),
+                      points: showsPilePoints ? points : null,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-        if (tokens.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: TokenRow(tokens: tokens, size: 20),
-          ),
-      ],
-    );
+    ];
+    return isInline
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: children.first),
+              ...children.skip(1),
+            ],
+          )
+        : Column(mainAxisSize: MainAxisSize.min, children: children);
   }
 }
 
@@ -964,6 +1048,8 @@ class _Seat extends StatelessWidget {
     required this.name,
     required this.total,
     required this.tokens,
+    required this.pile,
+    required this.showsPilePoints,
     required this.isPassed,
     required this.isToAct,
     required this.estimate,
@@ -972,6 +1058,8 @@ class _Seat extends StatelessWidget {
   final String name;
   final int? total;
   final List<SeatToken> tokens;
+  final int? pile;
+  final bool showsPilePoints;
   final bool isPassed;
   final bool isToAct;
   final PartnerEstimateDto? estimate;
@@ -995,22 +1083,23 @@ class _Seat extends StatelessWidget {
             name: name,
             total: total,
             tokens: tokens,
+            pile: pile,
+            showsPilePoints: showsPilePoints,
             isPassed: isPassed,
             isToAct: isToAct,
           ),
+          // A dial while it is in doubt; once known, the J♦ token (or
+          // nothing) says it instead.
           SizedBox(
             height: 24,
-            child: e == null
+            child: e == null || !isPartnerUncertain(e.percent)
                 ? null
-                : ActionChip(
-                    key: oddsKey,
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    padding: EdgeInsets.zero,
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                    labelStyle: const TextStyle(fontSize: 11),
-                    label: Text(partnerOddsLabel(e)),
-                    onPressed: () => _showEvidence(context, name, e),
+                : Center(
+                    child: PartnerGauge(
+                      key: oddsKey,
+                      percent: e.percent,
+                      onTap: () => _showEvidence(context, name, e),
+                    ),
                   ),
           ),
         ],
@@ -1515,12 +1604,12 @@ class _Hand extends StatelessWidget {
       builder: (context, constraints) {
         // Fit the whole hand on a phone screen: up to eight cards in a row.
         final count = view.hand.isEmpty ? 1 : view.hand.length;
-        // Big where there is room, but never more than a ninth of the
-        // screen's height, so the table above keeps its share.
-        final tallest = MediaQuery.sizeOf(context).height / 9;
+        // As big as the width allows, up to a seventh of the screen's
+        // height, so the table above keeps its share.
+        final tallest = MediaQuery.sizeOf(context).height / 7;
         final width = ((constraints.maxWidth - 24) / count - 6).clamp(
           40.0,
-          tallest < 56 ? 56.0 : (tallest > 96 ? 96.0 : tallest),
+          tallest < 56 ? 56.0 : (tallest > 150 ? 150.0 : tallest),
         );
         Widget card(Card card) => switch (phase) {
           BuryPhaseViewDto() when myTurn => CardWidget(

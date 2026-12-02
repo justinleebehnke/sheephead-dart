@@ -41,6 +41,7 @@ PlayerViewDto viewIn(PhaseViewDto phase) => PlayerViewDto(
       isRobbed: true,
       isPartner: true,
       isPartnerCardBuried: true,
+      isHoldingPartnerCard: true,
       isToAct: true,
     ),
   ],
@@ -279,6 +280,7 @@ void main() {
       expect(opponent.cardPlayed, seven);
       expect(decoded.opponents.last.cardPlayed, isNull);
       expect(decoded.opponents.last.isPartnerCardBuried, isTrue);
+      expect(decoded.opponents.last.isHoldingPartnerCard, isTrue);
       expect(decoded.opponents.last.isToAct, isTrue);
       final estimate = decoded.partnerEstimates.single;
       expect(estimate.playerId, const PlayerId(3));

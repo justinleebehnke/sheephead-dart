@@ -25,6 +25,7 @@ class TableController extends ChangeNotifier {
   }) : _shown = _client.view {
     _loadPace();
     _noteDeal(_shown);
+    _notePiles(_shown);
     _arm();
     _declineStealUnlessAsked(_shown);
     _views = _client.views.listen(_arrived);
@@ -424,8 +425,28 @@ class TableController extends ChangeNotifier {
     _schedule();
   }
 
+  /// Each player's trick pile this hand, with the card points in it: a
+  /// player with no entry has taken no trick. Kept through the frames that
+  /// carry no trick history (a finished trick), cleared at a new deal.
+  Map<PlayerId, int> pilePoints = const {};
+
+  void _notePiles(PlayerViewDto view) {
+    switch (view.phase) {
+      case TrickPlayPhaseViewDto(:final history):
+        final piles = <PlayerId, int>{};
+        for (final t in history) {
+          piles[t.winnerId] = (piles[t.winnerId] ?? 0) + t.points;
+        }
+        pilePoints = piles;
+      case PickPhaseViewDto() || AllPassPhaseViewDto():
+        pilePoints = const {};
+      case _:
+    }
+  }
+
   void _show(PlayerViewDto view) {
     _noteDeal(view);
+    _notePiles(view);
     if (view.phase is! BuryPhaseViewDto) burySelection.clear();
     _shown = view;
     _arm();

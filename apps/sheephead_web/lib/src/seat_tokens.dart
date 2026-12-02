@@ -29,9 +29,10 @@ List<SeatToken> tokensForSeat(SeatedPlayer p) => [
         ? SeatToken.buriedJack
         : p.isGoingAlone
         ? SeatToken.chopped
-        : SeatToken.picker
-  else if (p.isPartner)
-    SeatToken.partner,
+        : SeatToken.picker,
+  // A picker who turned out to hold the J♦: their own partner, shown so.
+  if (p.isPicker && p.isHoldingPartnerCard) SeatToken.partner,
+  if (!p.isPicker && p.isPartner) SeatToken.partner,
 ];
 
 /// What the viewer's own seat shows.
@@ -46,10 +47,26 @@ List<SeatToken> tokensForSelf(PlayerViewDto v) => [
         ? SeatToken.buriedJack
         : v.isIGoingAlone
         ? SeatToken.chopped
-        : SeatToken.picker
-  else if (v.isIPartner)
+        : SeatToken.picker,
+  if (v.isIPartner || (v.isIPicker && !v.isIRobbed && _heldByMe(v)))
     SeatToken.partner,
 ];
+
+const _jackOfDiamonds = Card(Suit.diamonds, Rank.jack);
+
+/// This player holds the J♦, or has played it this hand.
+bool _heldByMe(PlayerViewDto v) {
+  final phase = v.phase;
+  final played = switch (phase) {
+    TrickPlayPhaseViewDto(:final history, :final trick) => [
+      for (final t in history) ...t.plays,
+      ...trick,
+    ],
+    _ => const <PlayedCardDto>[],
+  };
+  return v.hand.contains(_jackOfDiamonds) ||
+      played.any((p) => p.playerId == v.id && p.card == _jackOfDiamonds);
+}
 
 /// A seat's tokens in a row; tap one to see what it means.
 class TokenRow extends StatelessWidget {
@@ -318,4 +335,90 @@ class _TokenPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TokenPainter old) => old.token != token;
+}
+
+/// A player's pile of tricks taken this hand, face down, like the pile in
+/// front of a player at a real table; with [points] on it when the player
+/// has asked to see points this hand.
+class TrickPile extends StatelessWidget {
+  const TrickPile({super.key, this.points, this.size = 36});
+  final int? points;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = points;
+    return Semantics(
+      label: p == null ? 'Tricks taken' : 'Tricks taken: $p points',
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CustomPaint(size: Size.square(size), painter: _PilePainter()),
+            if (p != null)
+              Positioned(
+                right: -size * 0.12,
+                bottom: -size * 0.08,
+                child: Container(
+                  key: const Key('pile-points'),
+                  constraints: BoxConstraints(minWidth: size * 0.56),
+                  padding: EdgeInsets.symmetric(horizontal: size * 0.08),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(size * 0.3),
+                    border: Border.all(color: Colors.black54),
+                  ),
+                  child: Text(
+                    '$p',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontSize: size * 0.36,
+                      fontWeight: FontWeight.w900,
+                      height: 1.2,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PilePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    // Three cards, face down, squared up a little crooked: a pile.
+    for (final (dx, dy, turn) in const [
+      (0.16, 0.36, -0.12),
+      (0.18, 0.30, 0.06),
+      (0.2, 0.24, -0.02),
+    ]) {
+      canvas.save();
+      canvas.translate(s * 0.5, s * 0.5);
+      canvas.rotate(turn);
+      canvas.translate(-s * 0.5, -s * 0.5);
+      final card = RRect.fromRectAndRadius(
+        Rect.fromLTWH(s * dx, s * dy - s * 0.12, s * 0.62, s * 0.62),
+        Radius.circular(s * 0.06),
+      );
+      canvas.drawRRect(card, Paint()..color = const Color(0xFF0D47A1));
+      canvas.drawRRect(
+        card,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.05,
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PilePainter old) => false;
 }

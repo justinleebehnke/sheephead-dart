@@ -37,7 +37,7 @@ class TrickCenter extends StatelessWidget {
   final TableSide? blindTo;
 
   /// The largest a card on the table gets; smaller when space is short.
-  static const maxCardWidth = 64.0;
+  static const maxCardWidth = 150.0;
 
   /// Which way each player sits from the middle.
   static const _toward = {

@@ -14,6 +14,7 @@ SeatedPlayer _player({
   bool isPartner = false,
   bool isStealer = false,
   bool isRobbed = false,
+  bool isHoldingPartnerCard = false,
 }) => SeatedPlayer(
   id: const PlayerId(1),
   seat: RelativeSeat.left,
@@ -25,6 +26,7 @@ SeatedPlayer _player({
   isPartner: isPartner,
   isStealer: isStealer,
   isRobbed: isRobbed,
+  isHoldingPartnerCard: isHoldingPartnerCard,
 );
 
 PlayerViewDto _me({
@@ -83,6 +85,13 @@ void main() {
       expect(tokensForSeat(_player(isPartner: true)), [SeatToken.partner]);
     });
 
+    test('the blind and the J♦, for a picker shown to hold it', () {
+      expect(
+        tokensForSeat(_player(isPicker: true, isHoldingPartnerCard: true)),
+        [SeatToken.picker, SeatToken.partner],
+      );
+    });
+
     test('a hand on the blind, for a stealer', () {
       expect(tokensForSeat(_player(isStealer: true)), [SeatToken.stole]);
     });
@@ -100,6 +109,18 @@ void main() {
         SeatToken.dealer,
         SeatToken.chopped,
       ]);
+    });
+
+    test('the J♦ beside the blind, for a picker who holds it', () {
+      final me = PlayerViewDto(
+        id: const PlayerId(0),
+        hand: const [Card(Suit.diamonds, Rank.jack)],
+        opponents: const [],
+        isMyTurnToAct: false,
+        phase: const TrickPlayPhaseViewDto(),
+        isIPicker: true,
+      );
+      expect(tokensForSelf(me), [SeatToken.picker, SeatToken.partner]);
     });
 
     test('a buried J♦ as buried', () {
@@ -133,5 +154,22 @@ void main() {
     // Then
     expect(find.text(SeatToken.chopped.meaning), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a trick pile shows its points only when asked to', (
+    tester,
+  ) async {
+    // When
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(children: [TrickPile(), TrickPile(points: 17)]),
+        ),
+      ),
+    );
+
+    // Then
+    expect(find.byKey(const Key('pile-points')), findsOneWidget);
+    expect(find.text('17'), findsOneWidget);
   });
 }

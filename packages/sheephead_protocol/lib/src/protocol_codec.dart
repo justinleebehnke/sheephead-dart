@@ -286,6 +286,7 @@ class ProtocolCodec implements IProtocolCodec {
     'isRobbed': p.isRobbed,
     'isPartner': p.isPartner,
     'isPartnerCardBuried': p.isPartnerCardBuried,
+    'isHoldingPartnerCard': p.isHoldingPartnerCard,
     'cardPlayed': p.cardPlayed == null ? null : encodeCard(p.cardPlayed!),
     'isToAct': p.isToAct,
   };
@@ -305,6 +306,7 @@ class ProtocolCodec implements IProtocolCodec {
       isRobbed: _bool(map['isRobbed']),
       isPartner: _bool(map['isPartner']),
       isPartnerCardBuried: _bool(map['isPartnerCardBuried']),
+      isHoldingPartnerCard: _bool(map['isHoldingPartnerCard']),
       cardPlayed: cardPlayed == null ? null : _card(cardPlayed),
       isToAct: _bool(map['isToAct']),
     );

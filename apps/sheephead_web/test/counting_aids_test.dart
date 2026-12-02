@@ -121,7 +121,13 @@ void main() {
     // Then
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Trump played: 2 of 14'), findsOneWidget);
-    expect(find.textContaining('Player 1 14'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('trick-pile')),
+        matching: find.text('14'),
+      ),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('tracker-trump')), findsOneWidget);
     expect(find.byKey(const Key('tracker-hearts')), findsOneWidget);
   });
@@ -141,5 +147,7 @@ void main() {
     // Then
     expect(find.textContaining('Trump played'), findsNothing);
     expect(find.text('Card tracker'), findsNothing);
+    expect(find.byKey(const Key('trick-pile')), findsOneWidget);
+    expect(find.byKey(const Key('pile-points')), findsNothing);
   });
 }

@@ -370,6 +370,42 @@ void main() {
     expect(controller.view.phase, isA<PickPhaseViewDto>());
   });
 
+  group('trick piles', () {
+    const taken = TakenTrickDto(plays: [], winnerId: PlayerId(2), points: 17);
+
+    test('a player who takes a trick has a pile with its points', () {
+      // When
+      client.show(const TrickPlayPhaseViewDto(history: [taken]));
+
+      // Then
+      expect(controller.pilePoints, {const PlayerId(2): 17});
+    });
+
+    test('the piles stay while a finished trick is shown', () {
+      // Given
+      client.show(const TrickPlayPhaseViewDto(history: [taken]));
+
+      // When
+      client.show(_trickResult);
+
+      // Then
+      expect(controller.pilePoints, {const PlayerId(2): 17});
+    });
+
+    test('a new deal clears the piles', () async {
+      // Given
+      client.show(const TrickPlayPhaseViewDto(history: [taken]));
+      client.show(const HandResultPhaseViewDto(results: []));
+
+      // When
+      client.show(const PickPhaseViewDto());
+      controller.proceed();
+
+      // Then
+      expect(controller.pilePoints, isEmpty);
+    });
+  });
+
   test('a refusal is shown, and cleared by the next action', () async {
     client.answer = const Rejected('Must follow suit');
     await controller.act(const PassCommandDto(PlayerId(0)));

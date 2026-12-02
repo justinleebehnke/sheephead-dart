@@ -15,6 +15,7 @@ class SeatedPlayer {
     this.isRobbed = false,
     this.isPartner = false,
     this.isPartnerCardBuried = false,
+    this.isHoldingPartnerCard = false,
     this.cardPlayed,
     this.isToAct = false,
   });
@@ -32,6 +33,11 @@ class SeatedPlayer {
 
   /// This picker went alone by burying the partner card, announced.
   final bool isPartnerCardBuried;
+
+  /// This picker held the partner card themselves, which the table learns
+  /// when they play it (or when the hand is over): alone, though no one
+  /// chopped. Not a partner: there is none.
+  final bool isHoldingPartnerCard;
   final Card? cardPlayed;
 
   /// The game is waiting for this player to act.
@@ -51,6 +57,7 @@ class SeatedPlayer {
       other.isRobbed == isRobbed &&
       other.isPartner == isPartner &&
       other.isPartnerCardBuried == isPartnerCardBuried &&
+      other.isHoldingPartnerCard == isHoldingPartnerCard &&
       other.cardPlayed == cardPlayed &&
       other.isToAct == isToAct;
 
@@ -67,6 +74,7 @@ class SeatedPlayer {
     isRobbed,
     isPartner,
     isPartnerCardBuried,
+    isHoldingPartnerCard,
     cardPlayed,
     isToAct,
   );

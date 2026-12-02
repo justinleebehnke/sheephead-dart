@@ -357,6 +357,7 @@ as opponents and as the paired control):
 | F. Defender leads the suit a friend threw off | −0.02 (no effect) |
 | G. Defender trumps with a jack, not a low diamond, with an enemy behind | +0.00 (no effect) |
 | H. The hidden partner never plays the J♦ while another card will do | −0.22 |
+| K. A picker secretly holding the J♦ never leads it as their jack, keeping it hidden (raised by the maintainer, 2026-12-02: leading it on trick one reads unlike human play) | −0.13 |
 
 L is the instructive one: a jack usually beats the low diamonds the defenders
 hold, so the picker keeps the lead and can draw trump again; an 8♦ hands the

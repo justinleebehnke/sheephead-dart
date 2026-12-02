@@ -206,6 +206,10 @@ class ViewProjector implements IViewProjector {
       isRobbed: isStolen && seat == state.pickerIndex,
       isPartner:
           !isStolen && seat == state.partnerIndex && _isPartnerPublic(state),
+      isHoldingPartnerCard:
+          !isStolen &&
+          seat == state.pickerIndex &&
+          _isHeldByPickerPublic(state),
       cardPlayed: _cardOnTable(state, seat),
       isToAct: seat == state.actingIndex,
     );
@@ -218,6 +222,25 @@ class ViewProjector implements IViewProjector {
         state.phase == InternalPhase.handResult ||
         state.phase == InternalPhase.leasterResult ||
         state.phase == InternalPhase.gameResult;
+  }
+
+  /// The picker held the partner card, and the table now knows: they have
+  /// played it, or the hand is over.
+  bool _isHeldByPickerPublic(MasterGameState state) {
+    final picker = state.pickerIndex;
+    if (picker == null ||
+        state.partnerIndex != null ||
+        state.isPickerGoingAlone) {
+      return false;
+    }
+    final played = [
+      for (final trick in state.completedTricks) ...trick.plays,
+      ...state.currentTrick,
+    ];
+    return played.any(
+          (p) => p.playerIndex == picker && p.card == _config.partnerCard,
+        ) ||
+        _isPartnerPublic(state);
   }
 
   Card? _cardOnTable(MasterGameState state, int seat) {

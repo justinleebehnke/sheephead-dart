@@ -41,7 +41,13 @@ final _crowded = PlayerViewDto(
     _seat(3, RelativeSeat.right, const Card(Suit.hearts, Rank.ace)),
   ],
   isMyTurnToAct: false,
+  isCountingAidAllowed: true,
   phase: const TrickPlayPhaseViewDto(
+    history: [
+      TakenTrickDto(plays: [], winnerId: PlayerId(0), points: 21),
+      TakenTrickDto(plays: [], winnerId: PlayerId(2), points: 104),
+      TakenTrickDto(plays: [], winnerId: PlayerId(3), points: 0),
+    ],
     trick: [
       PlayedCardDto(playerId: PlayerId(0), card: Card(Suit.hearts, Rank.nine)),
     ],
@@ -57,6 +63,9 @@ final _crowded = PlayerViewDto(
     PlayerScore(id: PlayerId(3), handPoints: 0, runningTotal: -12),
   ],
   handsRemaining: 16,
+  isDoublesHand: true,
+  isCutCardDoubles: true,
+  queuedDoublesHands: 3,
 );
 
 class _Client implements IGameClient {
@@ -105,6 +114,7 @@ void main() {
     Size(375, 560),
     Size(390, 700),
     Size(430, 800),
+    Size(1600, 820),
   ]) {
     testWidgets('at ${size.width.toInt()}×${size.height.toInt()}, nothing on '
         'a crowded table overlaps or leaves the screen', (tester) async {
@@ -113,7 +123,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final client = _Client();
-      final controller = TableController(client, _NoAdvice());
+      final controller = TableController(client, _NoAdvice())
+        ..toggleHandPoints();
       await controller.setAutopilot(on: true);
 
       // When
@@ -188,6 +199,29 @@ void main() {
           );
         }
       }
+      // Where there is room, cards are big.
+      if (size.width > 1000) {
+        expect(played.first.width, greaterThanOrEqualTo(90));
+        final first = tester.getRect(
+          find.byWidget(hand.evaluate().first.widget),
+        );
+        expect(first.width, greaterThanOrEqualTo(100));
+      }
+      // Every player who took a trick has a pile, with its points, clear of
+      // the trick.
+      final piles = find.byKey(const Key('trick-pile'));
+      expect(piles, findsNWidgets(3));
+      expect(find.text('104'), findsOneWidget);
+      for (final pile in piles.evaluate()) {
+        final r = tester.getRect(find.byWidget(pile.widget));
+        expect(screen.contains(r.center), isTrue);
+        for (final card in played) {
+          expect(_overlaps(r, card), isFalse, reason: 'a pile overlaps');
+        }
+      }
+      // A long name gives way: the score is never cut off.
+      expect(find.text(' +24'), findsOneWidget);
+      expect(find.text(' -12'), findsNWidgets(2));
       await controller.setAutopilot(on: false);
     });
   }

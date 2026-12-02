@@ -83,7 +83,13 @@ IAdvisor _principled({
     if (v7.contains('P')) PickerLeadsLoser(_values),
     if (highLeads) PickerCashesBoss(_values),
     if (v7.contains('A'))
-      PickerLeadsJack(_values, isLowestTrumpLed: v7.contains('L')),
+      PickerLeadsJack(
+        _values,
+        isLowestTrumpLed: v7.contains('L'),
+        keptPartnerCard: v7.contains('K')
+            ? const Card(Suit.diamonds, Rank.jack)
+            : null,
+      ),
     if (highLeads) PickerLeadsHighTrump(_values),
     PartnerLeadsTrump(_values),
     if (v7.contains('F')) LeadFriendsThrow(_values),

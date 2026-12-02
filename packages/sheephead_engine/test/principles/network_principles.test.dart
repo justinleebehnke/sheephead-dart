@@ -156,6 +156,42 @@ void main() {
       );
     });
 
+    test('a picker holding the J♦ keeps it hidden, leading another jack', () {
+      expect(
+        _played(
+          PickerLeadsJack(
+            _values,
+            keptPartnerCard: card('JD'),
+          ).advise(_read(hand: 'QS JH JD 9D', role: PlayRole.picker)),
+        ),
+        card('JH'),
+      );
+    });
+
+    test('with the J♦ its only jack, leads its lowest other trump', () {
+      final advice = PickerLeadsJack(
+        _values,
+        keptPartnerCard: card('JD'),
+      ).advise(_read(hand: 'QS JD 9D 8D', role: PlayRole.picker));
+      expect(_played(advice), card('8D'));
+      expect(advice!.reasons.join(' '), contains('J♦ hidden'));
+    });
+
+    test('a lone picker has no secret to keep: the J♦ is just a jack', () {
+      expect(
+        _played(
+          PickerLeadsJack(_values, keptPartnerCard: card('JD')).advise(
+            _read(
+              hand: 'QS JH JD 9D',
+              role: PlayRole.picker,
+              isGoingAlone: true,
+            ),
+          ),
+        ),
+        card('JD'),
+      );
+    });
+
     test('with no jack, leads its lowest trump', () {
       expect(
         _played(
