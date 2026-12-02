@@ -20,7 +20,8 @@ class GameFactory {
   final Uri server;
   final ISeatStore _seats;
 
-  /// Where each player's pace is kept between tables, if anywhere.
+  /// Where each player's own settings (pace, helps) are kept between tables,
+  /// if anywhere.
   final ISettingsStore? _pace;
 
   TableController offline({

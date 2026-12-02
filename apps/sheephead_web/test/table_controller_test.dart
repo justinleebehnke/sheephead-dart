@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
@@ -288,7 +289,52 @@ void main() {
     paced.setTrickSeconds(8);
 
     // Then
-    expect(store.saved, '{"card":2.0,"trick":8.0}');
+    final saved = jsonDecode(store.saved!) as Map<String, Object?>;
+    expect(saved['card'], 2);
+    expect(saved['trick'], 8);
+  });
+
+  test('every help setting the player switches on is kept for their next '
+      'table', () {
+    // Given
+    client.view = PlayerViewDto(
+      id: const PlayerId(0),
+      hand: const [],
+      opponents: const [],
+      isMyTurnToAct: false,
+      phase: const PickPhaseViewDto(),
+      isCountingAidAllowed: true,
+    );
+    final store = _FakeStore();
+    TableController(client, advisor, pace: store)
+      ..toggleAutoHint()
+      ..toggleCardGuide()
+      ..toggleStealOffers()
+      ..toggleCardTracker()
+      ..toggleTrumpCount()
+      ..toggleHandPoints();
+
+    // When
+    final next = TableController(client, advisor, pace: store);
+
+    // Then
+    expect(next.isAutoHint, isTrue);
+    expect(next.isCardGuide, isTrue);
+    expect(next.isStealOffered, isTrue);
+    expect(next.showsCardTracker, isTrue);
+    expect(next.showsTrumpCount, isTrue);
+    expect(next.showsHandPoints, isTrue);
+  });
+
+  test('a setting switched back off stays off', () {
+    // Given
+    final store = _FakeStore();
+    TableController(client, advisor, pace: store)
+      ..toggleCardGuide()
+      ..toggleCardGuide();
+
+    // Then
+    expect(TableController(client, advisor, pace: store).isCardGuide, isFalse);
   });
 
   test('a new deal holds the table while it is dealt, even when others act '

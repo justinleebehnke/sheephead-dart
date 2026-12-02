@@ -60,7 +60,8 @@ class TableController extends ChangeNotifier {
   /// until the player moves on. A setting for this player.
   double? trickSeconds = 3;
 
-  /// Where this player's pace is kept between tables, if anywhere.
+  /// Where this player's own settings (pace, helps) are kept between
+  /// tables, if anywhere.
   final ISettingsStore? pace;
 
   void _loadPace() {
@@ -72,13 +73,33 @@ class TableController extends ChangeNotifier {
       if (m.containsKey('trick')) {
         trickSeconds = (m['trick'] as num?)?.toDouble();
       }
+      bool on(String key, bool fallback) =>
+          m[key] is bool ? m[key]! as bool : fallback;
+      isStealOffered = on('stealOffered', isStealOffered);
+      isAutoHint = on('autoHint', isAutoHint);
+      isCardGuide = on('cardGuide', isCardGuide);
+      _isCardTracker = on('cardTracker', _isCardTracker);
+      _isTrumpCount = on('trumpCount', _isTrumpCount);
+      _isHandPoints = on('handPoints', _isHandPoints);
     } on Object {
       // Unreadable: keep the defaults.
     }
   }
 
-  void _savePace() =>
-      pace?.save(jsonEncode({'card': cardSeconds, 'trick': trickSeconds}));
+  /// Keeps every setting this player chose for their next table: the pace
+  /// and each help they switched on.
+  void _savePace() => pace?.save(
+    jsonEncode({
+      'card': cardSeconds,
+      'trick': trickSeconds,
+      'stealOffered': isStealOffered,
+      'autoHint': isAutoHint,
+      'cardGuide': isCardGuide,
+      'cardTracker': _isCardTracker,
+      'trumpCount': _isTrumpCount,
+      'handPoints': _isHandPoints,
+    }),
+  );
 
   void setCardSeconds(double seconds) {
     cardSeconds = seconds;
@@ -110,6 +131,7 @@ class TableController extends ChangeNotifier {
 
   void toggleStealOffers() {
     isStealOffered = !isStealOffered;
+    _savePace();
     notifyListeners();
   }
 
@@ -279,16 +301,19 @@ class TableController extends ChangeNotifier {
 
   void toggleCardTracker() {
     _isCardTracker = !_isCardTracker;
+    _savePace();
     notifyListeners();
   }
 
   void toggleTrumpCount() {
     _isTrumpCount = !_isTrumpCount;
+    _savePace();
     notifyListeners();
   }
 
   void toggleHandPoints() {
     _isHandPoints = !_isHandPoints;
+    _savePace();
     notifyListeners();
   }
 
@@ -426,11 +451,13 @@ class TableController extends ChangeNotifier {
   void toggleAutoHint() {
     isAutoHint = !isAutoHint;
     if (isAutoHint && _shown.isMyTurnToAct) message = _hintText();
+    _savePace();
     notifyListeners();
   }
 
   void toggleCardGuide() {
     isCardGuide = !isCardGuide;
+    _savePace();
     notifyListeners();
   }
 
