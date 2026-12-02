@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:sheephead_engine/sheephead_engine.dart'
     show AiKind, AllPassRule, GameEndRule;
 
+import 'badge_strip.dart';
 import 'game_factory.dart';
 import 'lobby.interface.dart';
 import 'server_about.dto.dart';
@@ -137,23 +138,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Applies a preset: a starting point for the table settings, which can
-  /// still be changed one by one.
-  void _preset(_Preset preset) => _set(() {
-    _allPass = AllPassRule.doubles;
-    _cutDoubles = true;
-    _tiedHandDoubles = true;
-    _playOutDoubles = false;
-    _tricklessWin = false;
-    _autoLastTrick = true;
-    _autoLayDown = true;
-    _partnerOdds = true;
-    _countingAids = true;
-    _faceUp = preset == _Preset.teaching;
-    _allowObservers = preset == _Preset.teaching;
-    _opponents = AiKind.rules;
-  });
-
   Widget _section(BuildContext context, String title) => Padding(
     padding: const EdgeInsets.only(top: 16, bottom: 4),
     child: Text(title, style: Theme.of(context).textTheme.titleSmall),
@@ -234,28 +218,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return widget.games.online(code, _name.text);
   }
 
-  /// The table settings, kept on this device; the presets are starting
-  /// points.
+  /// The table settings, kept on this device.
   Widget _settingsView(BuildContext context) => Center(
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 480),
       child: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24 + badgeStrip),
         children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final (preset, label) in const [
-                (_Preset.standard, 'Standard'),
-                (_Preset.beginner, 'Beginner'),
-                (_Preset.teaching, 'Teaching'),
-              ])
-                ActionChip(
-                  label: Text(label),
-                  onPressed: () => _preset(preset),
-                ),
-            ],
-          ),
           _section(context, 'Game'),
           _dropdown<int>('Rounds', const Key('rounds'), _rounds, [
             for (final n in const [1, 2, 4, 8, 12, 20]) (n, '$n'),
@@ -414,15 +383,16 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? 'Table settings' : 'Sheephead'),
-        leading: _isEditing
-            ? IconButton(
-                key: const Key('settings-done'),
-                tooltip: 'Done',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => setState(() => _isEditing = false),
-              )
-            : null,
+        // Nothing on the left: the hosting badge sits there.
+        automaticallyImplyLeading: false,
         actions: [
+          if (_isEditing)
+            TextButton.icon(
+              key: const Key('settings-done'),
+              icon: const Icon(Icons.check),
+              label: const Text('Done'),
+              onPressed: () => setState(() => _isEditing = false),
+            ),
           if (!_isEditing)
             IconButton(
               key: const Key('settings'),
@@ -438,7 +408,12 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: ListView(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.fromLTRB(
+                    24,
+                    24,
+                    24,
+                    24 + badgeStrip,
+                  ),
                   children: [
                     Text(
                       '4-player Spitzer Sheephead',
@@ -537,6 +512,3 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
-/// Starting points for the table settings.
-enum _Preset { standard, beginner, teaching }

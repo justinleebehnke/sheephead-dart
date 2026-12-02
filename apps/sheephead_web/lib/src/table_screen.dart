@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 
 import 'card_guide.dart';
+import 'badge_strip.dart';
 import 'card_widget.dart';
 import 'counting.dart';
 
@@ -229,7 +230,8 @@ class TableScreen extends StatelessWidget {
                             ),
                           if (!controller.isWatching)
                             _Hand(controller: controller),
-                          const SizedBox(height: 12),
+                          // Clear space for the hosting badge.
+                          const SizedBox(height: badgeStrip),
                         ],
                       );
                       return column;
@@ -326,9 +328,9 @@ class _MessageBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = message;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
       child: SizedBox(
-        height: 40,
+        height: 34,
         child: text == null
             ? null
             : Material(
@@ -1287,6 +1289,8 @@ void _showPace(BuildContext context, TableController controller) {
                 'Time to see each card played',
                 'card',
                 const [
+                  (0, 'None'),
+                  (0.25, '¼ s'),
                   (0.5, '½ s'),
                   (1, '1 s'),
                   (1.5, '1½ s'),
@@ -1301,6 +1305,7 @@ void _showPace(BuildContext context, TableController controller) {
                 'Time to look at a finished trick',
                 'trick',
                 const [
+                  (0.5, '½ s'),
                   (1, '1 s'),
                   (2, '2 s'),
                   (3, '3 s'),

@@ -148,8 +148,8 @@ void main() {
     expect(find.textContaining('playing for you'), findsNothing);
   });
 
-  testWidgets('a game can be 20 rounds, and the Teaching preset sets up a '
-      'face-up table that allows observers', (tester) async {
+  testWidgets('a game can be 20 rounds, set in the settings, which offer '
+      'no presets', (tester) async {
     tester.view.physicalSize = const Size(1200, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -163,19 +163,15 @@ void main() {
 
     // When
     await _customize(tester);
-    await tester.tap(find.text('Teaching'));
-    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('rounds')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('20').last);
     await tester.pumpAndSettle();
 
     // Then
-    bool on(String title) => tester
-        .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
-        .value;
-    expect(on('Face up, for teaching'), isTrue);
-    expect(on('Allow observers'), isTrue);
+    for (final preset in ['Standard', 'Beginner', 'Teaching']) {
+      expect(find.text(preset), findsNothing);
+    }
     expect(
       tester.widget<DropdownButton<int>>(find.byKey(const Key('rounds'))).value,
       20,

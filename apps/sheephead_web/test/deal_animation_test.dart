@@ -190,6 +190,14 @@ void main() {
     // Then
     expect(controller.cardSeconds, 3);
     expect(controller.trickSeconds, 8);
+
+    // And the quickest pace is there too.
+    await tester.tap(find.byKey(const Key('card-¼ s')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('trick-½ s')));
+    await tester.pump();
+    expect(controller.cardSeconds, 0.25);
+    expect(controller.trickSeconds, 0.5);
   });
 
   testWidgets('the dealer\'s seat shows the dealer button, and the key says '

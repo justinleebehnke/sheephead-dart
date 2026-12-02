@@ -7,6 +7,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
+import 'package:sheephead_web/src/badge_strip.dart';
 import 'package:sheephead_web/src/card_widget.dart';
 import 'package:sheephead_web/src/game_client.interface.dart';
 import 'package:sheephead_web/src/table_controller.dart';
@@ -184,9 +185,11 @@ void main() {
       for (final card in hand.evaluate()) {
         final r = tester.getRect(find.byWidget(card.widget));
         expect(
-          r.bottom <= size.height && r.left >= 0 && r.right <= size.width,
+          r.bottom <= size.height - badgeStrip + 0.5 &&
+              r.left >= 0 &&
+              r.right <= size.width,
           isTrue,
-          reason: 'a hand card is off screen: $r',
+          reason: 'a hand card is off screen or under the badge: $r',
         );
       }
       for (final name in ['Player 1', 'Player 2', 'Kratos']) {
