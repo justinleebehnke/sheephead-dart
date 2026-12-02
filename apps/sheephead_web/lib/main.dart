@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'src/browser_seat_store.dart';
+import 'src/browser_settings_store.dart';
 import 'src/game_factory.dart';
 import 'src/home_screen.dart';
 
@@ -18,7 +19,12 @@ void main() {
       title: 'Sheephead',
       theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
       home: HomeScreen(
-        games: GameFactory(Uri.parse(_api), const BrowserSeatStore()),
+        games: GameFactory(
+          Uri.parse(_api),
+          const BrowserSeatStore(),
+          const BrowserSettingsStore('sheephead.pace'),
+        ),
+        settings: const BrowserSettingsStore('sheephead.settings'),
       ),
     ),
   );

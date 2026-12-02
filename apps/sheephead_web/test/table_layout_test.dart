@@ -204,5 +204,6 @@ void main() {
       find.textContaining('will win all remaining tricks'),
       findsOneWidget,
     );
+    await tester.pump(const Duration(seconds: 2));
   });
 }

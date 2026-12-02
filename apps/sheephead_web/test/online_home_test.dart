@@ -37,9 +37,15 @@ void main() {
         home: HomeScreen(games: GameFactory(server.baseUri, _MemorySeats())),
       ),
     );
-    await tester.tap(find.text('0').last);
+    await tester.tap(find.byKey(const Key('settings')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('ai-seats')));
+    await tester.tap(find.byKey(const Key('ai-seats')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('3').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('settings-done')));
     await tester.pumpAndSettle();
 
     // When
@@ -65,6 +71,7 @@ void main() {
           : (error.evaluate().first.widget as Text).data,
     );
     expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 30));
   });
 
   testWidgets('watching a table that allows observers shows it face up', (

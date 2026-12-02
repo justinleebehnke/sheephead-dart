@@ -69,7 +69,7 @@ void main() {
     },
   );
 
-  test('an announced J♦ bury still offers the steal', () async {
+  test('an announced J♦ bury blocks the steal, like a chop', () async {
     final table = await game().createTable(
       deal:
           '9C KC 9S KS 9H KH '
@@ -84,8 +84,8 @@ void main() {
     await bob.buries('JD 8D', goingAlone: true);
 
     await carol.isShown(
-      (v) => v.isMyTurnToAct && v.phase is StealPhaseViewDto,
-      what: 'the steal offer',
+      (v) => v.phase is TrickPlayPhaseViewDto,
+      what: 'trick play, with no steal offer',
     );
     final seen = alice.latestView!.opponents.firstWhere((o) => o.id.value == 1);
     expect(seen.isPartnerCardBuried, isTrue);

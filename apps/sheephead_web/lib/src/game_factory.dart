@@ -9,14 +9,18 @@ import 'local_game_client.dart';
 import 'lobby.interface.dart';
 import 'seat_store.interface.dart';
 import 'server_info.interface.dart';
+import 'settings_store.interface.dart';
 import 'table_controller.dart';
 
 /// Builds games for the app: offline against the AI, or online.
 class GameFactory {
-  const GameFactory(this.server, this._seats);
+  const GameFactory(this.server, this._seats, [this._pace]);
 
   final Uri server;
   final ISeatStore _seats;
+
+  /// Where each player's pace is kept between tables, if anywhere.
+  final ISettingsStore? _pace;
 
   TableController offline({
     required int rounds,
@@ -71,6 +75,7 @@ class GameFactory {
         ),
       ),
       ais.createAdvisor(config),
+      pace: _pace,
     );
     for (final opponent in opponents) {
       opponent.onChanged();
@@ -90,6 +95,7 @@ class GameFactory {
       const AiFactory().createAdvisor(GameConfig.spitzer4()),
       tableCode: code.trim().toUpperCase(),
       isObserving: true,
+      pace: _pace,
     );
   }
 
@@ -99,6 +105,7 @@ class GameFactory {
       client,
       const AiFactory().createAdvisor(GameConfig.spitzer4()),
       tableCode: code.trim().toUpperCase(),
+      pace: _pace,
     );
   }
 }

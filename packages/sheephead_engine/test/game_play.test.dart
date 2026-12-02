@@ -209,17 +209,10 @@ void main() {
       expect(table.seen(1, by: 0).isPartnerCardBuried, isTrue);
     });
 
-    test('burying it announced still offers the steal, unlike a chop', () {
+    test('burying it announced blocks the steal, like a chop', () {
       table.bury(1, cards('JD 8D'), chop: true);
-      expect(table.phase, isA<StealPhaseViewDto>());
-      expect(table.acting, 2);
-    });
-
-    test('a stealer then plays alone against the picker too', () {
-      table.bury(1, cards('JD 8D'), chop: true);
-      expect(table.steal(2), isA<Accepted>());
-      expect(table.seen(2, by: 0).isStealer, isTrue);
-      expect(table.seen(1, by: 0).isRobbed, isTrue);
+      expect(table.phase, isA<TrickPlayPhaseViewDto>());
+      expect(table.acting, 1);
     });
   });
 

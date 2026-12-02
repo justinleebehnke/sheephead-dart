@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:sheephead_web/src/game_client.interface.dart';
+import 'package:sheephead_web/src/settings_store.interface.dart';
 import 'package:sheephead_web/src/table_controller.dart';
 
 PlayerViewDto _view(PhaseViewDto phase) => PlayerViewDto(
@@ -21,6 +22,26 @@ const _trickResult = TrickResultPhaseViewDto(
   cardPlayed: Card(Suit.clubs, Rank.ace),
   trickWinnerId: PlayerId(1),
 );
+
+/// Another player's move, seen by this player.
+PlayerViewDto theirs(PhaseViewDto phase) => PlayerViewDto(
+  id: const PlayerId(0),
+  hand: const [],
+  opponents: const [],
+  isMyTurnToAct: false,
+  phase: phase,
+);
+
+class _FakeStore implements ISettingsStore {
+  _FakeStore([this.saved]);
+  String? saved;
+
+  @override
+  String? load() => saved;
+
+  @override
+  void save(String json) => saved = json;
+}
 
 class _FakeClient implements IGameClient {
   final _views = StreamController<PlayerViewDto>.broadcast(sync: true);
@@ -124,7 +145,7 @@ void main() {
   setUp(() {
     client = _FakeClient();
     advisor = _FakeAdvisor();
-    controller = TableController(client, advisor);
+    controller = TableController(client, advisor, timeScale: 0.001);
   });
 
   test('starts on the client\'s current view', () {
@@ -136,15 +157,197 @@ void main() {
     expect(controller.view.phase, isA<TrickPlayPhaseViewDto>());
   });
 
-  test('a result frame is held until the player proceeds', () {
+  test('a settled hand is held until the player proceeds', () {
+    // Given
+    client.show(const HandResultPhaseViewDto(results: []));
+
+    // When
+    client.show(const PickPhaseViewDto());
+
+    // Then
+    expect(controller.view.phase, isA<HandResultPhaseViewDto>());
+    expect(controller.isHolding, isTrue);
+    controller.proceed();
+    expect(controller.view.phase, isA<PickPhaseViewDto>());
+  });
+
+  test('a finished trick moves on by itself after a short pause', () async {
+    // Given
     client.show(_trickResult);
     client.show(const TrickPlayPhaseViewDto());
-
     expect(controller.view.phase, isA<TrickResultPhaseViewDto>());
-    expect(controller.isHolding, isTrue);
 
-    controller.proceed();
+    // When
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    // Then
     expect(controller.view.phase, isA<TrickPlayPhaseViewDto>());
+  });
+
+  test('after the pause, what arrives next shows at once', () async {
+    // Given
+    client.show(_trickResult);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    // When
+    client.show(const TrickPlayPhaseViewDto());
+
+    // Then
+    expect(controller.view.phase, isA<TrickPlayPhaseViewDto>());
+  });
+
+  test('the other players\' moves are shown one at a time', () async {
+    // Given
+    final first = theirs(const TrickPlayPhaseViewDto(leadSuit: Suit.clubs));
+    client.push(first);
+
+    // When
+    client.push(theirs(const TrickPlayPhaseViewDto(leadSuit: Suit.hearts)));
+
+    // Then
+    expect(controller.view, same(first));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(
+      (controller.view.phase as TrickPlayPhaseViewDto).leadSuit,
+      Suit.hearts,
+    );
+  });
+
+  test('the time to see each played card is the player\'s choice', () async {
+    // Given: test time runs a thousand times fast, so 30 s is 30 ms.
+    controller.setCardSeconds(30);
+    client.push(theirs(const TrickPlayPhaseViewDto(leadSuit: Suit.clubs)));
+
+    // When
+    client.push(theirs(const TrickPlayPhaseViewDto(leadSuit: Suit.hearts)));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    // Then
+    expect(
+      (controller.view.phase as TrickPlayPhaseViewDto).leadSuit,
+      Suit.clubs,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    expect(
+      (controller.view.phase as TrickPlayPhaseViewDto).leadSuit,
+      Suit.hearts,
+    );
+  });
+
+  test(
+    'the time to look at a finished trick is set apart from card time',
+    () async {
+      // Given
+      controller.setCardSeconds(0.5);
+      controller.setTrickSeconds(30);
+
+      // When
+      client.show(_trickResult);
+      client.show(const TrickPlayPhaseViewDto());
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      // Then
+      expect(controller.cardSeconds, 0.5);
+      expect(controller.view.phase, isA<TrickResultPhaseViewDto>());
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(controller.view.phase, isA<TrickPlayPhaseViewDto>());
+    },
+  );
+
+  test('the pace saved on this device is used at the next table', () {
+    // When
+    final paced = TableController(
+      client,
+      advisor,
+      pace: _FakeStore('{"card":3,"trick":null}'),
+    );
+
+    // Then
+    expect(paced.cardSeconds, 3);
+    expect(paced.trickSeconds, isNull);
+  });
+
+  test('a change of pace is saved on this device', () {
+    // Given
+    final store = _FakeStore();
+    final paced = TableController(client, advisor, pace: store);
+
+    // When
+    paced.setCardSeconds(2);
+    paced.setTrickSeconds(8);
+
+    // Then
+    expect(store.saved, '{"card":2.0,"trick":8.0}');
+  });
+
+  test('other players\' picks and passes are not held back', () {
+    // Given
+    client.push(theirs(const PickPhaseViewDto()));
+
+    // When
+    client.push(theirs(const BuryPhaseViewDto(isChopAllowed: true)));
+
+    // Then
+    expect(controller.view.phase, isA<BuryPhaseViewDto>());
+  });
+
+  test('moving on before the next deal arrives shows it as it comes', () {
+    // Given
+    client.show(const HandResultPhaseViewDto(results: []));
+    controller.proceed();
+
+    // When
+    client.show(const PickPhaseViewDto());
+
+    // Then
+    expect(controller.view.phase, isA<PickPhaseViewDto>());
+  });
+
+  test('a passed-out deal moves on by itself too', () async {
+    // Given
+    client.show(const AllPassPhaseViewDto());
+    client.show(const PickPhaseViewDto());
+
+    // When
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    // Then
+    expect(controller.view.phase, isA<PickPhaseViewDto>());
+  });
+
+  test('a player may choose to pause after each trick', () async {
+    // Given
+    controller.setTrickSeconds(null);
+
+    // When
+    client.show(_trickResult);
+    client.show(const TrickPlayPhaseViewDto());
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    // Then
+    expect(controller.isPausedAfterTrick, isTrue);
+    expect(controller.view.phase, isA<TrickResultPhaseViewDto>());
+  });
+
+  test('the steal is declined for the player unless they ask to be offered '
+      'it', () {
+    // When
+    client.show(const StealPhaseViewDto());
+
+    // Then
+    expect(client.submitted.single, isA<DeclineStealCommandDto>());
+  });
+
+  test('a player who asks to be offered the steal decides it', () {
+    // Given
+    controller.toggleStealOffers();
+
+    // When
+    client.show(const StealPhaseViewDto());
+
+    // Then
+    expect(controller.isStealOffered, isTrue);
+    expect(client.submitted, isEmpty);
   });
 
   test('a Leaster result is held until the player proceeds', () {
@@ -274,6 +477,39 @@ void main() {
 
     // Then
     expect(controller.isCardGuide, isTrue);
+  });
+
+  group('new deals', () {
+    PlayerViewDto dealt(List<Card> hand) => PlayerViewDto(
+      id: const PlayerId(0),
+      hand: hand,
+      opponents: const [],
+      isMyTurnToAct: false,
+      phase: const PickPhaseViewDto(),
+    );
+
+    test('the first hand counts as a deal', () {
+      expect(controller.dealNumber, 1);
+    });
+
+    test('a new hand in the pick phase is a new deal', () {
+      // When
+      client.push(dealt(const [Card(Suit.hearts, Rank.nine)]));
+
+      // Then
+      expect(controller.dealNumber, 2);
+    });
+
+    test('another view of the same hand is not', () {
+      // Given
+      client.push(dealt(const [Card(Suit.hearts, Rank.nine)]));
+
+      // When
+      client.push(dealt(const [Card(Suit.hearts, Rank.nine)]));
+
+      // Then
+      expect(controller.dealNumber, 2);
+    });
   });
 
   group('counting aids', () {

@@ -49,12 +49,14 @@ void main() {
         ),
       ),
     );
+    await _customize(tester);
     await tester.tap(find.byKey(const Key('opponents')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Strongest').last);
     await tester.pumpAndSettle();
 
     // When
+    await _done(tester);
     await tester.tap(find.text('Play against the computer'));
     await tester.pumpAndSettle();
     for (var step = 0; step < 300; step++) {
@@ -78,12 +80,14 @@ void main() {
         ),
       ),
     );
+    await _customize(tester);
     await tester.tap(find.byKey(const Key('seats')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('5 (dealer sits)').last);
     await tester.pumpAndSettle();
 
     // When
+    await _done(tester);
     await tester.tap(find.text('Play against the computer'));
     await tester.pumpAndSettle();
 
@@ -143,6 +147,40 @@ void main() {
     expect(find.textContaining('playing for you'), findsNothing);
   });
 
+  testWidgets('a game can be 20 rounds, and the Teaching preset sets up a '
+      'face-up table that allows observers', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
+        ),
+      ),
+    );
+
+    // When
+    await _customize(tester);
+    await tester.tap(find.text('Teaching'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('rounds')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('20').last);
+    await tester.pumpAndSettle();
+
+    // Then
+    bool on(String title) => tester
+        .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
+        .value;
+    expect(on('Face up, for teaching'), isTrue);
+    expect(on('Allow observers'), isTrue);
+    expect(
+      tester.widget<DropdownButton<int>>(find.byKey(const Key('rounds'))).value,
+      20,
+    );
+  });
+
   testWidgets('the last trick and lay downs play themselves by default', (
     tester,
   ) async {
@@ -158,6 +196,7 @@ void main() {
       ),
     );
 
+    await _customize(tester);
     for (final setting in [
       'Play the last trick automatically',
       'Lay down automatically',
@@ -212,7 +251,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.search), findsWidgets);
+    await tester.pump(const Duration(seconds: 30));
   });
+}
+
+/// Opens the table settings, as a person would.
+Future<void> _customize(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('settings')));
+  await tester.pumpAndSettle();
+}
+
+/// Closes the table settings, back to the ways to play.
+Future<void> _done(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('settings-done')));
+  await tester.pumpAndSettle();
 }
 
 /// Does whatever the screen asks: decide, bury, play, or continue.
@@ -250,6 +302,8 @@ Future<void> _takeATurn(WidgetTester tester) async {
       if (find.textContaining('tap a card').evaluate().isEmpty) return;
     }
   }
+  // Let the other players' moves come through, at the game's pace.
+  await tester.pump(const Duration(seconds: 2));
   await tester.pumpAndSettle();
 }
 

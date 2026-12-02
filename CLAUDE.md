@@ -179,12 +179,32 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
   "the engine has already moved on" holds and why **AI never pauses** (it reacts
   only to snapshots where it must act, ignoring result frames). The *human* client
   gets its pacing by **buffering the snapshot stream** in the presenter — holding a
-  result frame on screen until the player presses Enter, then revealing the next
-  buffered frame. So e.g. playing the 4th card of a trick emits a `TrickResult`
+  result frame on screen (a finished trick or passed-out deal for a short pause,
+  then on by itself; a settled hand until the player taps "Next hand"), then
+  revealing the next buffered frame. So e.g. playing the 4th card of a trick emits a `TrickResult`
   snapshot and then the next `TrickPlay` (or `HandResult` → auto-dealt next
   `Pick`) snapshot; the engine rests only at the next lead/decision, and the
   presenter paces the frames between. This buffering is a UI-layer concern; the
   engine and AI are unaffected.
+
+---
+
+## UI principles (from beta feedback, 2026-12-02)
+
+- **Show state with motion, not text.** Every change to the cards is shown as
+  cards moving: dealt from the dealer, played in from the player's side, a
+  trick swept to its winner, the blind to the picker. Text is a fallback.
+- **One glance answers "whose turn, what now".** The seat the game waits on
+  glows; play happens in the middle of the table.
+- **Rare things stay invisible until they happen.** No standing labels for
+  rare events (e.g. "declined steal"); the steal is declined for a player
+  unless they ask to be offered it. Settings sit behind a gear, remembered on
+  the device; the first screen is for playing.
+- **Ask for a tap only for a real decision.** No Continue after a trick
+  Only revealed cards are paced, each by the player's own choice from the
+  table's top bar: how long each played card stays up before the next shows,
+  and, separately, how long a finished trick stays up (or "until I tap").
+  Picks, passes and other decisions are never held back.
 
 ---
 
@@ -266,7 +286,10 @@ configuration, not by changing these.
 - **Steal the blind:** offered only to players who never got a chance to pick —
   i.e., whoever comes after the picker in the pick/pass turn order (left of
   dealer → ... → dealer last); if the dealer picked, no one is offered a steal.
-  Never offered at all if the picker declared chop. Offered only after the bury
+  Never offered at all if the picker went alone openly: declared chop, or
+  buried the J♦ (announced). It **must** be offered when the picker secretly
+  holds the J♦, because skipping it would tell the table the picker has it.
+  Offered only after the bury
   concludes (not before — gated on the chop/J♦ rules above), in turn order
   starting left of the picker and ending at the dealer; default is decline (no
   prompt friction); the first player to accept gets it and no one else is asked.

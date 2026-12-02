@@ -7,6 +7,7 @@ import 'card_widget.dart';
 import 'counting.dart';
 
 import 'table_controller.dart';
+import 'trick_center.dart';
 
 class TableScreen extends StatelessWidget {
   const TableScreen({super.key, required this.controller});
@@ -64,6 +65,12 @@ class TableScreen extends StatelessWidget {
                     icon: const Icon(Icons.lightbulb_outline),
                     label: const Text('Hint'),
                   ),
+                IconButton(
+                  key: const Key('speed'),
+                  tooltip: 'Pace',
+                  icon: const Icon(Icons.speed),
+                  onPressed: () => _showPace(context, controller),
+                ),
                 PopupMenuButton<VoidCallback>(
                   tooltip: 'Help settings',
                   onSelected: (toggle) => toggle(),
@@ -72,6 +79,11 @@ class TableScreen extends StatelessWidget {
                       value: controller.toggleAutoHint,
                       checked: controller.isAutoHint,
                       child: const Text('Hint automatically'),
+                    ),
+                    CheckedPopupMenuItem(
+                      value: controller.toggleStealOffers,
+                      checked: controller.isStealOffered,
+                      child: const Text('Offer me the blind steal'),
                     ),
                     CheckedPopupMenuItem(
                       value: controller.toggleCardGuide,
@@ -107,10 +119,25 @@ class TableScreen extends StatelessWidget {
                     builder: (context, box) {
                       // Too short for everything: scroll, never squeeze.
                       final isShort = box.maxHeight < _comfortableHeight;
-                      final table = _TableArea(
-                        view: view,
-                        nameOf: controller.nameOf,
-                        isObserving: controller.isWatching,
+                      final table = Stack(
+                        children: [
+                          Positioned.fill(
+                            child: _TableArea(
+                              view: view,
+                              sweepAfter: switch (controller.trickSeconds) {
+                                null => null,
+                                final s => Duration(
+                                  milliseconds: (s * 1000).round(),
+                                ),
+                              },
+                              nameOf: controller.nameOf,
+                              isObserving: controller.isWatching,
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: _DealOverlay(controller: controller),
+                          ),
+                        ],
                       );
                       final column = Column(
                         children: [
@@ -346,6 +373,165 @@ class _WaitingBanner extends StatelessWidget {
   );
 }
 
+/// Shows each new deal arriving: card backs fly from the dealer to every
+/// seat in turn, with a caption saying who deals and who picks first. A tap
+/// skips it; with reduced motion only the caption shows.
+class _DealOverlay extends StatefulWidget {
+  const _DealOverlay({required this.controller});
+  final TableController controller;
+
+  @override
+  State<_DealOverlay> createState() => _DealOverlayState();
+}
+
+class _DealOverlayState extends State<_DealOverlay>
+    with SingleTickerProviderStateMixin {
+  static const _duration = Duration(milliseconds: 1600);
+  late final AnimationController _deal =
+      AnimationController(vsync: this, duration: _duration)
+        ..addStatusListener((status) {
+          if (status == AnimationStatus.completed) setState(() {});
+        });
+  int _shownDeal = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(_DealOverlay old) {
+    super.didUpdateWidget(old);
+    _start();
+  }
+
+  void _start() {
+    final deal = widget.controller.dealNumber;
+    if (deal == _shownDeal || deal == 0) return;
+    _shownDeal = deal;
+    _deal.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _deal.dispose();
+    super.dispose();
+  }
+
+  /// Where each seat sits on screen: you at the bottom, then clockwise.
+  static const _spots = [
+    Alignment(0, 0.95),
+    Alignment(-0.95, 0),
+    Alignment(0, -0.95),
+    Alignment(0.95, 0),
+  ];
+
+  String _caption(PlayerViewDto view) {
+    final nameOf = widget.controller.nameOf;
+    final dealer = view.isIDealer
+        ? 'You deal.'
+        : switch (view.opponents.where((o) => o.isDealer).firstOrNull) {
+            final SeatedPlayer o => '${nameOf(o.id)} deals.',
+            null => switch (view.sittingOutId) {
+              final PlayerId id => '${nameOf(id)} deals and sits out.',
+              null => 'A new hand is dealt.',
+            },
+          };
+    final first = view.isMyTurnToAct
+        ? 'You pick first.'
+        : switch (view.opponents.where((o) => o.isToAct).firstOrNull) {
+            final SeatedPlayer o => '${nameOf(o.id)} picks first.',
+            null => '',
+          };
+    final doubles = view.isCutCardDoubles
+        ? ' The K♦ was cut: a round of doubles starts.'
+        : '';
+    return '$dealer $first$doubles'.trim();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_deal.isAnimating) return const SizedBox.shrink();
+    final view = widget.controller.view;
+    final isReduced = MediaQuery.of(context).disableAnimations;
+    final dealerSpot = view.isIDealer
+        ? 0
+        : switch (view.opponents.where((o) => o.isDealer).firstOrNull) {
+            final SeatedPlayer o => switch (o.seat) {
+              RelativeSeat.left => 1,
+              RelativeSeat.across => 2,
+              RelativeSeat.right => 3,
+            },
+            null => -1,
+          };
+    const cards = 24;
+    return GestureDetector(
+      key: const Key('deal-overlay'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(_deal.stop),
+      child: AnimatedBuilder(
+        animation: _deal,
+        builder: (context, _) => Stack(
+          children: [
+            if (!isReduced)
+              for (var k = 0; k < cards; k++) _flyingCard(k, cards, dealerSpot),
+            Align(
+              alignment: const Alignment(0, 0.35),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _caption(view),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 15),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Card [k] goes to the seat after the dealer, one card at a time round
+  /// the table, landing then fading.
+  Widget _flyingCard(int k, int cards, int dealerSpot) {
+    final from = dealerSpot < 0 ? Alignment.center : _spots[dealerSpot];
+    final seat = ((dealerSpot < 0 ? 0 : dealerSpot) + 1 + k) % 4;
+    final start = 0.75 * k / cards;
+    final t = ((_deal.value - start) / 0.2).clamp(0.0, 1.0);
+    if (t == 0) return const SizedBox.shrink();
+    final fade = _deal.value > 0.9 ? (1 - _deal.value) / 0.1 : 1.0;
+    return Align(
+      key: Key('dealt-card-$k'),
+      alignment: Alignment.lerp(
+        from,
+        _spots[seat],
+        Curves.easeOut.transform(t),
+      )!,
+      child: Opacity(
+        opacity: fade.clamp(0.0, 1.0),
+        child: Container(
+          width: 28,
+          height: 40,
+          decoration: BoxDecoration(
+            color: const Color(0xFF0D47A1),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: Colors.white, width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Counting aids the player switched on: the trump count, points taken
 /// this hand, and every card with the played ones crossed off. Shown in
 /// trick play, where the tricks to count from are known.
@@ -544,8 +730,6 @@ String seatNotes(SeatedPlayer p) {
           : 'picker'
     else if (p.isPartner)
       'partner'
-    else if (p.isDeclinedSteal)
-      'declined steal'
     else if (p.isPassed)
       'passed',
   ];
@@ -575,12 +759,16 @@ String selfNotes(PlayerViewDto v) {
 
 class _TableArea extends StatelessWidget {
   const _TableArea({
+    this.sweepAfter,
     required this.view,
     required this.nameOf,
     this.isObserving = false,
   });
   final PlayerViewDto view;
   final String Function(PlayerId) nameOf;
+
+  /// How long a finished trick stays before its cards go to the winner.
+  final Duration? sweepAfter;
 
   /// Watching from seat 0's chair: that seat is a player, not "You".
   final bool isObserving;
@@ -605,11 +793,41 @@ class _TableArea extends StatelessWidget {
       name: nameOf(p.id),
       total: _total(p.id),
       notes: seatNotes(p),
-      card: p.cardPlayed,
+      isToAct: p.isToAct,
       estimate: view.partnerEstimates
           .where((e) => e.playerId == p.id)
           .firstOrNull,
       oddsKey: Key('partner-odds-${p.id.value}'),
+    );
+  }
+
+  TableSide _sideOf(PlayerId id) => id == view.id
+      ? TableSide.me
+      : switch (view.opponents.firstWhere((o) => o.id == id).seat) {
+          RelativeSeat.left => TableSide.left,
+          RelativeSeat.across => TableSide.across,
+          RelativeSeat.right => TableSide.right,
+        };
+
+  Widget _center() {
+    final phase = view.phase;
+    final mine = _myCard();
+    final picker = view.isIPicker
+        ? view.id
+        : view.opponents.where((o) => o.isPicker).firstOrNull?.id;
+    return TrickCenter(
+      cards: {
+        TableSide.me: ?mine,
+        for (final o in view.opponents) _sideOf(o.id): ?o.cardPlayed,
+      },
+      winner: phase is TrickResultPhaseViewDto
+          ? _sideOf(phase.trickWinnerId)
+          : null,
+      sweepAfter: sweepAfter,
+      isBlindShown: phase is PickPhaseViewDto,
+      blindTo: phase is BuryPhaseViewDto && picker != null
+          ? _sideOf(picker)
+          : null,
     );
   }
 
@@ -631,9 +849,7 @@ class _TableArea extends StatelessWidget {
             child: Row(
               children: [
                 _seat(RelativeSeat.left),
-                Expanded(
-                  child: Center(child: _PlayedSlot(card: _myCard())),
-                ),
+                Expanded(child: _center()),
                 _seat(RelativeSeat.right),
               ],
             ),
@@ -642,6 +858,7 @@ class _TableArea extends StatelessWidget {
             name: isObserving ? nameOf(view.id) : 'You',
             total: _total(view.id),
             notes: isObserving ? watchedNotes(view) : selfNotes(view),
+            isToAct: view.isMyTurnToAct,
           ),
         ],
       ),
@@ -651,14 +868,42 @@ class _TableArea extends StatelessWidget {
 
 /// A name with its running total, and what the player did, small beneath.
 class _SeatName extends StatelessWidget {
-  const _SeatName({required this.name, required this.total, this.notes = ''});
+  const _SeatName({
+    required this.name,
+    required this.total,
+    this.notes = '',
+    this.isToAct = false,
+  });
   final String name;
   final int? total;
   final String notes;
 
+  /// The game waits on this player: their name glows.
+  final bool isToAct;
+
   @override
   Widget build(BuildContext context) {
     final t = total;
+    return AnimatedContainer(
+      key: isToAct ? const Key('to-act') : null,
+      duration: const Duration(milliseconds: 250),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: isToAct ? Colors.amber.withValues(alpha: 0.25) : null,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isToAct ? Colors.amberAccent : Colors.transparent,
+          width: 2,
+        ),
+        boxShadow: isToAct
+            ? const [BoxShadow(color: Colors.amberAccent, blurRadius: 12)]
+            : null,
+      ),
+      child: _nameAndNotes(t),
+    );
+  }
+
+  Widget _nameAndNotes(int? t) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -699,14 +944,14 @@ class _Seat extends StatelessWidget {
     required this.name,
     required this.total,
     required this.notes,
-    required this.card,
+    required this.isToAct,
     required this.estimate,
     required this.oddsKey,
   });
   final String name;
   final int? total;
   final String notes;
-  final Card? card;
+  final bool isToAct;
   final PartnerEstimateDto? estimate;
   final Key oddsKey;
 
@@ -721,7 +966,7 @@ class _Seat extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _SeatName(name: name, total: total, notes: notes),
+          _SeatName(name: name, total: total, notes: notes, isToAct: isToAct),
           SizedBox(
             height: 24,
             child: e == null
@@ -737,8 +982,6 @@ class _Seat extends StatelessWidget {
                     onPressed: () => _showEvidence(context, name, e),
                   ),
           ),
-          const SizedBox(height: 4),
-          _PlayedSlot(card: card),
         ],
       ),
     );
@@ -782,24 +1025,79 @@ void _showEvidence(
   );
 }
 
-/// Where a played card lands; cards fade and grow in as they are played.
-class _PlayedSlot extends StatelessWidget {
-  const _PlayedSlot({required this.card});
-  final Card? card;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 64,
-    width: 48,
-    child: AnimatedSwitcher(
-      duration: const Duration(milliseconds: 250),
-      transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(scale: animation, child: child),
+/// How long the player wants to look at each played card, and at each
+/// finished trick: their own pace, chosen apart.
+void _showPace(BuildContext context, TableController controller) {
+  Widget choices<T>(
+    String title,
+    String key,
+    List<(T, String)> options,
+    T current,
+    void Function(T) choose,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: Theme.of(context).textTheme.titleSmall),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [
+          for (final (value, label) in options)
+            ChoiceChip(
+              key: Key('$key-$label'),
+              label: Text(label),
+              selected: value == current,
+              onSelected: (_) => choose(value),
+            ),
+        ],
       ),
-      child: card == null
-          ? const SizedBox.shrink()
-          : CardWidget(card!, key: ValueKey(card!.label), small: true),
+      const SizedBox(height: 16),
+    ],
+  );
+  showModalBottomSheet<void>(
+    context: context,
+    builder: (context) => SafeArea(
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              choices<double>(
+                'Time to see each card played',
+                'card',
+                const [
+                  (0.5, '½ s'),
+                  (1, '1 s'),
+                  (1.5, '1½ s'),
+                  (2, '2 s'),
+                  (3, '3 s'),
+                  (5, '5 s'),
+                ],
+                controller.cardSeconds,
+                controller.setCardSeconds,
+              ),
+              choices<double?>(
+                'Time to look at a finished trick',
+                'trick',
+                const [
+                  (1, '1 s'),
+                  (2, '2 s'),
+                  (3, '3 s'),
+                  (5, '5 s'),
+                  (8, '8 s'),
+                  (null, 'Until I tap'),
+                ],
+                controller.trickSeconds,
+                controller.setTrickSeconds,
+              ),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -1030,13 +1328,16 @@ class _ActionPanel extends StatelessWidget {
                 ? 'You take the trick!'
                 : '${controller.nameOf(p.trickWinnerId)} takes the trick.',
         },
-        [_button('Continue', controller.proceed)],
+        [
+          if (controller.isPausedAfterTrick)
+            _button('Continue', controller.proceed),
+        ],
       ),
       AllPassPhaseViewDto p => (
         p.isRedealDoubles
             ? 'Everyone passed — redealing as a doubles hand.'
             : 'Everyone passed — the hand is scrapped and redealt.',
-        [_button('Continue', controller.proceed)],
+        <Widget>[],
       ),
       LeasterResultPhaseViewDto() => (
         '',
@@ -1182,8 +1483,8 @@ class _Hand extends StatelessWidget {
         // Fit the whole hand on a phone screen: up to eight cards in a row.
         final count = view.hand.isEmpty ? 1 : view.hand.length;
         final width = ((constraints.maxWidth - 24) / count - 6).clamp(
-          36.0,
-          64.0,
+          40.0,
+          96.0,
         );
         Widget card(Card card) => switch (phase) {
           BuryPhaseViewDto() when myTurn => CardWidget(

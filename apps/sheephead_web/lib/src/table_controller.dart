@@ -1,22 +1,32 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 import 'game_client.interface.dart';
+import 'settings_store.interface.dart';
 
-/// Paces the game for a person, exactly as the terminal does: decision
-/// snapshots show at once; a result frame (a finished trick, a settled
-/// hand, a passed-out deal) stays up until [proceed], with what follows
-/// buffered behind it.
+/// Paces the game for a person. Every snapshot is queued and shown in turn.
+/// Only new cards on the table are paced, each at the player's own choice:
+/// a played card stays up [cardSeconds] before the next one shows; a
+/// finished trick stays up [trickSeconds] (or until [proceed]). Picks,
+/// passes and the player's own decisions show at once; a settled hand
+/// waits for [proceed].
 class TableController extends ChangeNotifier {
   TableController(
     this._client,
     this._advisor, {
     this.tableCode,
     this.isObserving = false,
+    this.timeScale = 1,
+    this.pace,
   }) : _shown = _client.view {
+    _loadPace();
+    _noteDeal(_shown);
+    _arm();
+    _declineStealUnlessAsked(_shown);
     _views = _client.views.listen(_arrived);
     _statuses = _client.status.listen((s) {
       connection = s;
@@ -31,6 +41,133 @@ class TableController extends ChangeNotifier {
       notifyListeners();
     });
     _clockWatch = _client.turnClock.listen(_clockArrived);
+  }
+
+  /// Scales every pause; tests make it tiny.
+  final double timeScale;
+
+  /// How long each card played by someone else stays up before the next
+  /// one shows, a setting for this player.
+  double cardSeconds = 1.5;
+
+  /// How long a finished trick stays up to be looked at; null keeps it up
+  /// until the player moves on. A setting for this player.
+  double? trickSeconds = 3;
+
+  /// Where this player's pace is kept between tables, if anywhere.
+  final ISettingsStore? pace;
+
+  void _loadPace() {
+    final saved = pace?.load();
+    if (saved == null) return;
+    try {
+      final m = jsonDecode(saved) as Map<String, Object?>;
+      if (m['card'] case final num card) cardSeconds = card.toDouble();
+      if (m.containsKey('trick')) {
+        trickSeconds = (m['trick'] as num?)?.toDouble();
+      }
+    } on Object {
+      // Unreadable: keep the defaults.
+    }
+  }
+
+  void _savePace() =>
+      pace?.save(jsonEncode({'card': cardSeconds, 'trick': trickSeconds}));
+
+  void setCardSeconds(double seconds) {
+    cardSeconds = seconds;
+    _savePace();
+    notifyListeners();
+  }
+
+  void setTrickSeconds(double? seconds) {
+    trickSeconds = seconds;
+    _savePace();
+    if (_shown.phase is TrickResultPhaseViewDto) {
+      _isHeld = _dwell(_shown) == null;
+      _schedule();
+    }
+    notifyListeners();
+  }
+
+  /// A finished trick waits for the player to move on.
+  bool get isPausedAfterTrick => trickSeconds == null;
+
+  Timer? _stepTimer;
+
+  /// The shown frame waits for [proceed].
+  bool _isHeld = false;
+
+  /// Be asked whether to steal the blind; otherwise it is declined for this
+  /// player at once, the house default. A setting for this player.
+  bool isStealOffered = false;
+
+  void toggleStealOffers() {
+    isStealOffered = !isStealOffered;
+    notifyListeners();
+  }
+
+  void _declineStealUnlessAsked(PlayerViewDto view) {
+    if (isStealOffered || isWatching || !view.isMyTurnToAct) return;
+    if (view.phase is StealPhaseViewDto) {
+      unawaited(act(DeclineStealCommandDto(view.id)));
+    }
+  }
+
+  /// How long [view] stays up before the next queued snapshot, in
+  /// milliseconds; null to wait for [proceed].
+  int? _dwell(PlayerViewDto view) => switch (view.phase) {
+    HandResultPhaseViewDto() || LeasterResultPhaseViewDto() => null,
+    TrickResultPhaseViewDto() => switch (trickSeconds) {
+      null => null,
+      final s => (s * 1000).round(),
+    },
+    // A passed-out deal: the same look as a finished trick.
+    AllPassPhaseViewDto() => ((trickSeconds ?? 3) * 1000).round(),
+    TrickPlayPhaseViewDto() when !view.isMyTurnToAct =>
+      (cardSeconds * 1000).round(),
+    PickPhaseViewDto() ||
+    BuryPhaseViewDto() ||
+    StealPhaseViewDto() ||
+    TrickPlayPhaseViewDto() ||
+    GameResultPhaseViewDto() => 0,
+  };
+
+  /// When the shown frame went up.
+  DateTime _shownAt = DateTime.now();
+
+  /// Starts the shown frame's stay.
+  void _arm() {
+    _stepTimer?.cancel();
+    _stepTimer = null;
+    _shownAt = DateTime.now();
+    _isHeld = _dwell(_shown) == null;
+    _isReleased = false;
+  }
+
+  /// The player moved on before anything had arrived to move on to.
+  bool _isReleased = false;
+
+  /// Shows the next queued snapshot once the shown frame has had its stay.
+  void _schedule() {
+    if (_isReleased && _buffered.isNotEmpty) return _next();
+    final dwell = _dwell(_shown);
+    if (_stepTimer != null || _isHeld || dwell == null || _buffered.isEmpty) {
+      return;
+    }
+    final gone = DateTime.now().difference(_shownAt).inMilliseconds;
+    final left = (dwell * timeScale).round() - gone;
+    if (left <= 0) return _next();
+    _stepTimer = Timer(Duration(milliseconds: left), () {
+      _stepTimer = null;
+      _next();
+    });
+  }
+
+  void _next() {
+    if (_buffered.isEmpty) return;
+    _show(_buffered.removeAt(0));
+    _schedule();
   }
 
   final IGameClient _client;
@@ -141,15 +278,36 @@ class TableController extends ChangeNotifier {
 
   PlayerViewDto get view => _shown;
 
-  bool get isHolding => _isResultFrame(_shown);
+  /// Counts the deals this player has seen, so the screen can show each new
+  /// deal arriving.
+  int dealNumber = 0;
+  String? _dealtHand;
 
+  void _noteDeal(PlayerViewDto view) {
+    if (view.phase is! PickPhaseViewDto) return;
+    final hand = view.hand.map((c) => c.label).join(' ');
+    if (hand == _dealtHand) return;
+    _dealtHand = hand;
+    dealNumber++;
+  }
+
+  bool get isHolding => (_isHeld && !_isReleased) || _stepTimer != null;
+
+  /// Skips ahead: to the next finished trick, settled hand or decision.
   void proceed() {
-    var next = _shown;
+    _stepTimer?.cancel();
+    _stepTimer = null;
+    _isHeld = false;
     while (_buffered.isNotEmpty) {
-      next = _buffered.removeAt(0);
-      if (_isResultFrame(next)) break;
+      final next = _buffered.removeAt(0);
+      if (_buffered.isEmpty || _isResultFrame(next) || next.isMyTurnToAct) {
+        _show(next);
+        return _schedule();
+      }
     }
-    _show(next);
+    // Nothing yet to move on to: show whatever comes next at once.
+    _isReleased = true;
+    notifyListeners();
   }
 
   Future<void> act(CommandDto command) async {
@@ -262,16 +420,16 @@ class TableController extends ChangeNotifier {
       _buffered.clear();
       return _show(view);
     }
-    if (_isResultFrame(_shown)) {
-      _buffered.add(view);
-    } else {
-      _show(view);
-    }
+    _buffered.add(view);
+    _schedule();
   }
 
   void _show(PlayerViewDto view) {
+    _noteDeal(view);
     if (view.phase is! BuryPhaseViewDto) burySelection.clear();
     _shown = view;
+    _arm();
+    _declineStealUnlessAsked(view);
     if (isAutoHint && view.isMyTurnToAct) message = _hintText();
     notifyListeners();
   }
@@ -296,6 +454,7 @@ class TableController extends ChangeNotifier {
     _observerWatch.cancel();
     _clockWatch.cancel();
     _ticker?.cancel();
+    _stepTimer?.cancel();
     _client.close();
     super.dispose();
   }

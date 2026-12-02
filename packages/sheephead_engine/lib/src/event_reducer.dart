@@ -154,12 +154,13 @@ class EventReducer implements IEventReducer {
       }
     }
 
-    // A chop blocks the steal. Burying the partner card, announced, does
-    // not: the picker is alone, but the table may still try to steal.
-    final isChop = event.isGoingAlone && !event.isPartnerCardBuried;
+    // Going alone openly (a chop, or burying the partner card announced)
+    // blocks the steal. A picker who secretly holds the partner card is not
+    // going alone openly, so the steal is offered: skipping it would tell
+    // the table the picker holds it.
     final isStealOffered =
         _config.isStealTheBlindEnabled &&
-        !isChop &&
+        !event.isGoingAlone &&
         event.playerIndex != _order.last(dealer: state.dealerIndex);
 
     return _copy(

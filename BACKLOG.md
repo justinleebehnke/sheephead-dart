@@ -160,10 +160,10 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       also removes any possible partner, since the card leaves every active hand). *Done
       when:* burying J♦ without the announcement flag is rejected; with it, the bury
       succeeds and is recorded as partner-less.
-- [x] **6.5** An announced J♦ bury does **not** block the steal (decided by the
-      maintainer). The announcement is part of the bury itself, so the table knows
-      before anyone is offered a choice; the steal is then offered as usual to the
-      players after the picker. Only an explicit chop blocks it. The table shows
+- [x] **6.5** An announced J♦ bury **blocks** the steal, like a chop (revised by
+      the maintainer, 2026-12-02; it was first decided the other way). The picker
+      has openly gone alone. A picker who secretly *holds* the J♦ must still be
+      offered the steal, or skipping it would tell the table they hold it. The table shows
       the picker as `picked (buried J♦)`, distinct from `picked (chop)`.
 
 ## Epic 7 — Steal the blind
@@ -171,7 +171,7 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 > Offered only to players who never got a chance to pick — i.e., whoever comes after the
 > picker in the pick/pass turn order (left of dealer → ... → dealer last); if the dealer
 > picked, no one is offered a steal at all. Never offered if the picker declared chop
-> (Epic 6.2); still offered after an announced J♦ bury (Epic 6.5). Offered only after the bury concludes, in turn order starting left of the
+> (Epic 6.2); not offered after an announced J♦ bury either (Epic 6.5). Offered only after the bury concludes, in turn order starting left of the
 > picker and ending at the dealer; default is decline (no prompt friction — skip via a
 > single keypress); the first player to accept gets it and no one else is asked. A picker
 > who secretly holds J♦ (and so cannot legally chop, per 6.3) has no way to block the offer

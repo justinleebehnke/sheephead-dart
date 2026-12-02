@@ -34,7 +34,9 @@ class CardGuideScope extends InheritedWidget {
   bool updateShouldNotify(CardGuideScope old) => old.isOn != isOn;
 }
 
-/// A playing card: corner indices and a large centre pip. Dimmed when
+/// A playing card, always shown upright, so it is drawn to be read at a
+/// glance rather than from both ends: a large rank and suit at the top
+/// left, and a big suit filling the lower card. Dimmed when
 /// [enabled] is false, lifted when [selected]. Trump carries a small gold
 /// star; with the guide on, the card shows its strength and points.
 class CardWidget extends StatelessWidget {
@@ -64,10 +66,11 @@ class CardWidget extends StatelessWidget {
     final w = width ?? (small ? 44.0 : 64.0);
     final rank = rankText(card.rank);
     final suit = suitText(card.suit);
-    final corner = TextStyle(
+    final index = TextStyle(
       color: color,
-      fontSize: w * 0.24,
-      fontWeight: FontWeight.bold,
+      fontSize: w * (rank.length > 1 ? 0.36 : 0.42),
+      fontWeight: FontWeight.w900,
+      letterSpacing: rank.length > 1 ? -w * 0.03 : 0,
       height: 1,
     );
     final isTrump = isTrumpCard(card);
@@ -112,22 +115,31 @@ class CardWidget extends StatelessWidget {
                 child: Stack(
                   children: [
                     Positioned(
-                      left: w * 0.07,
-                      top: w * 0.06,
-                      child: Text('$rank\n$suit', style: corner),
-                    ),
-                    Positioned(
-                      right: w * 0.07,
-                      bottom: w * 0.06,
-                      child: RotatedBox(
-                        quarterTurns: 2,
-                        child: Text('$rank\n$suit', style: corner),
+                      left: w * 0.08,
+                      top: w * 0.05,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Text(rank, style: index),
+                          Text(
+                            suit,
+                            style: index.copyWith(
+                              fontSize: w * 0.3,
+                              letterSpacing: 0,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Center(
+                    Align(
+                      alignment: const Alignment(0.35, 0.7),
                       child: Text(
                         suit,
-                        style: TextStyle(color: color, fontSize: w * 0.5),
+                        style: TextStyle(
+                          color: color,
+                          fontSize: w * 0.62,
+                          height: 1,
+                        ),
                       ),
                     ),
                     if (guide)
