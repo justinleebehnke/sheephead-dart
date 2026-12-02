@@ -1,0 +1,321 @@
+import 'package:flutter/material.dart' hide Card;
+import 'package:sheephead_engine/sheephead_engine.dart';
+
+/// A token beside a player's name, like the objects in front of a player
+/// at a real table. Drawn, never written; tap one, or open the key, for
+/// what it means.
+enum SeatToken {
+  dealer('Dealer'),
+  picker('Picked the blind'),
+  partner('Partner: holds the J♦'),
+  chopped('Picked and chopped: going alone'),
+  buriedJack('Picked and buried the J♦: going alone'),
+  stole('Stole the blind: going alone'),
+  robbed('Picked, but the blind was stolen');
+
+  const SeatToken(this.meaning);
+  final String meaning;
+}
+
+/// What another player's seat shows.
+List<SeatToken> tokensForSeat(SeatedPlayer p) => [
+  if (p.isDealer) SeatToken.dealer,
+  if (p.isStealer)
+    SeatToken.stole
+  else if (p.isRobbed)
+    SeatToken.robbed
+  else if (p.isPicker)
+    p.isPartnerCardBuried
+        ? SeatToken.buriedJack
+        : p.isGoingAlone
+        ? SeatToken.chopped
+        : SeatToken.picker
+  else if (p.isPartner)
+    SeatToken.partner,
+];
+
+/// What the viewer's own seat shows.
+List<SeatToken> tokensForSelf(PlayerViewDto v) => [
+  if (v.isIDealer) SeatToken.dealer,
+  if (v.isIStealer)
+    SeatToken.stole
+  else if (v.isIRobbed)
+    SeatToken.robbed
+  else if (v.isIPicker)
+    v.isIPartnerCardBuried
+        ? SeatToken.buriedJack
+        : v.isIGoingAlone
+        ? SeatToken.chopped
+        : SeatToken.picker
+  else if (v.isIPartner)
+    SeatToken.partner,
+];
+
+/// A seat's tokens in a row; tap one to see what it means.
+class TokenRow extends StatelessWidget {
+  const TokenRow({super.key, required this.tokens, this.size = 22});
+  final List<SeatToken> tokens;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final token in tokens)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Tooltip(
+            message: token.meaning,
+            triggerMode: TooltipTriggerMode.tap,
+            child: TokenIcon(token, size: size),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Every token and what it means.
+void showTokenKey(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text('Key', style: Theme.of(context).textTheme.titleMedium),
+          for (final token in SeatToken.values)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1B5E20),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: TokenIcon(token, size: 32),
+              ),
+              title: Text(token.meaning),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// One token, drawn.
+class TokenIcon extends StatelessWidget {
+  const TokenIcon(this.token, {super.key, this.size = 22});
+  final SeatToken token;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: token.meaning,
+    child: CustomPaint(size: Size.square(size), painter: _TokenPainter(token)),
+  );
+}
+
+class _TokenPainter extends CustomPainter {
+  _TokenPainter(this.token);
+  final SeatToken token;
+
+  static const _blue = Color(0xFF0D47A1);
+  static const _gold = Color(0xFFFFC107);
+  static const _red = Color(0xFFC62828);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    switch (token) {
+      case SeatToken.dealer:
+        _dealer(canvas, s);
+      case SeatToken.picker:
+        _blind(canvas, s);
+      case SeatToken.partner:
+        _jack(canvas, s, Offset(s * 0.2, s * 0.08), s * 0.6);
+      case SeatToken.chopped:
+        _blind(canvas, s, scale: 0.8);
+        _axe(canvas, s);
+      case SeatToken.buriedJack:
+        _blind(canvas, s, scale: 0.7);
+        _buried(canvas, s);
+      case SeatToken.stole:
+        _blind(canvas, s, scale: 0.8);
+        _hand(canvas, s);
+      case SeatToken.robbed:
+        _blind(canvas, s, isDotted: true);
+    }
+  }
+
+  void _dealer(Canvas canvas, double s) {
+    final c = Offset(s / 2, s / 2);
+    canvas.drawCircle(c, s * 0.46, Paint()..color = Colors.white);
+    canvas.drawCircle(
+      c,
+      s * 0.46,
+      Paint()
+        ..color = Colors.black87
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.07,
+    );
+    final text = TextPainter(
+      text: TextSpan(
+        text: 'D',
+        style: TextStyle(
+          color: Colors.black87,
+          fontSize: s * 0.55,
+          fontWeight: FontWeight.w900,
+          height: 1,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text.paint(canvas, c - Offset(text.width / 2, text.height / 2));
+  }
+
+  /// The blind: two cards, face down. Dotted and empty once stolen.
+  void _blind(
+    Canvas canvas,
+    double s, {
+    double scale = 1,
+    bool isDotted = false,
+  }) {
+    final w = s * 0.46 * scale;
+    final h = s * 0.66 * scale;
+    for (final origin in [
+      Offset(s * 0.06, s * 0.26),
+      Offset(s * 0.06 + w * 0.55, s * 0.26 - h * 0.25),
+    ]) {
+      final card = RRect.fromRectAndRadius(
+        origin & Size(w, h),
+        Radius.circular(s * 0.06),
+      );
+      if (isDotted) {
+        _dotted(canvas, card, s);
+      } else {
+        canvas.drawRRect(card, Paint()..color = _blue);
+        canvas.drawRRect(
+          card,
+          Paint()
+            ..color = _gold
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = s * 0.06,
+        );
+      }
+    }
+  }
+
+  void _dotted(Canvas canvas, RRect card, double s) {
+    final paint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.06;
+    final dash = s * 0.07;
+    for (final metric in (Path()..addRRect(card)).computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += dash * 2) {
+        canvas.drawPath(metric.extractPath(d, d + dash), paint);
+      }
+    }
+  }
+
+  void _jack(Canvas canvas, double s, Offset origin, double w) {
+    final card = RRect.fromRectAndRadius(
+      origin & Size(w, w * 1.4),
+      Radius.circular(s * 0.06),
+    );
+    canvas.drawRRect(card, Paint()..color = Colors.white);
+    canvas.drawRRect(
+      card,
+      Paint()
+        ..color = Colors.black26
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.03,
+    );
+    final text = TextPainter(
+      text: TextSpan(
+        text: 'J♦',
+        style: TextStyle(
+          color: _red,
+          fontSize: w * 0.5,
+          fontWeight: FontWeight.w900,
+          height: 1,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text.paint(canvas, card.center - Offset(text.width / 2, text.height / 2));
+  }
+
+  /// An axe across the blind: the partner cut off.
+  void _axe(Canvas canvas, double s) {
+    canvas.drawLine(
+      Offset(s * 0.42, s * 0.98),
+      Offset(s * 0.9, s * 0.32),
+      Paint()
+        ..color = const Color(0xFF8D6E63)
+        ..strokeWidth = s * 0.11
+        ..strokeCap = StrokeCap.round,
+    );
+    final head = Path()
+      ..moveTo(s * 0.7, s * 0.3)
+      ..lineTo(s * 0.86, s * 0.12)
+      ..quadraticBezierTo(s * 1.08, s * 0.26, s * 1.0, s * 0.62)
+      ..lineTo(s * 0.86, s * 0.48)
+      ..close();
+    canvas.drawPath(head, Paint()..color = const Color(0xFFCFD8DC));
+    canvas.drawPath(
+      head,
+      Paint()
+        ..color = Colors.black54
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.04,
+    );
+  }
+
+  /// The J♦, half under the ground: buried, and the table told.
+  void _buried(Canvas canvas, double s) {
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, s * 1.1, s * 0.78));
+    _jack(canvas, s, Offset(s * 0.5, s * 0.3), s * 0.46);
+    canvas.restore();
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(s * 0.38, s * 0.76, s * 0.7, s * 0.16),
+        Radius.circular(s * 0.05),
+      ),
+      Paint()..color = const Color(0xFF6D4C41),
+    );
+  }
+
+  /// A big hand closing over the blind: taken.
+  void _hand(Canvas canvas, double s) {
+    const skin = Color(0xFFF1C27D);
+    final outline = Paint()
+      ..color = const Color(0xFF6D4C41)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = s * 0.035;
+    final palm = RRect.fromRectAndRadius(
+      Rect.fromLTWH(s * 0.46, s * 0.46, s * 0.5, s * 0.46),
+      Radius.circular(s * 0.14),
+    );
+    final fingers = [
+      for (var i = 0; i < 4; i++)
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(s * (0.44 + i * 0.13), s * 0.2, s * 0.12, s * 0.36),
+          Radius.circular(s * 0.06),
+        ),
+    ];
+    final thumb = RRect.fromRectAndRadius(
+      Rect.fromLTWH(s * 0.3, s * 0.52, s * 0.26, s * 0.13),
+      Radius.circular(s * 0.06),
+    );
+    for (final part in [...fingers, thumb, palm]) {
+      canvas.drawRRect(part, Paint()..color = skin);
+      canvas.drawRRect(part, outline);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TokenPainter old) => old.token != token;
+}

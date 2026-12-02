@@ -7,6 +7,7 @@ import 'card_widget.dart';
 import 'counting.dart';
 
 import 'table_controller.dart';
+import 'seat_tokens.dart';
 import 'trick_center.dart';
 
 class TableScreen extends StatelessWidget {
@@ -74,7 +75,12 @@ class TableScreen extends StatelessWidget {
                 PopupMenuButton<VoidCallback>(
                   tooltip: 'Help settings',
                   onSelected: (toggle) => toggle(),
-                  itemBuilder: (context) => [
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      key: const Key('table-key'),
+                      value: () => showTokenKey(context),
+                      child: const Text('Key to the table'),
+                    ),
                     CheckedPopupMenuItem(
                       value: controller.toggleAutoHint,
                       checked: controller.isAutoHint,
@@ -789,7 +795,8 @@ class _TableArea extends StatelessWidget {
       width: width,
       name: nameOf(p.id),
       total: _total(p.id),
-      notes: seatNotes(p),
+      tokens: tokensForSeat(p),
+      isPassed: p.isPassed && view.phase is PickPhaseViewDto,
       isToAct: p.isToAct,
       estimate: view.partnerEstimates
           .where((e) => e.playerId == p.id)
@@ -861,7 +868,7 @@ class _TableArea extends StatelessWidget {
           _SeatName(
             name: isObserving ? nameOf(view.id) : 'You',
             total: _total(view.id),
-            notes: isObserving ? watchedNotes(view) : selfNotes(view),
+            tokens: tokensForSelf(view),
             isToAct: view.isMyTurnToAct,
           ),
         ],
@@ -875,12 +882,16 @@ class _SeatName extends StatelessWidget {
   const _SeatName({
     required this.name,
     required this.total,
-    this.notes = '',
+    this.tokens = const [],
+    this.isPassed = false,
     this.isToAct = false,
   });
   final String name;
   final int? total;
-  final String notes;
+
+  /// What the player is this hand: dealer, picker, and so on, drawn.
+  final List<SeatToken> tokens;
+  final bool isPassed;
 
   /// The game waits on this player: their name glows.
   final bool isToAct;
@@ -903,7 +914,8 @@ class _SeatName extends StatelessWidget {
             ? const [BoxShadow(color: Colors.amberAccent, blurRadius: 12)]
             : null,
       ),
-      child: _nameAndNotes(t),
+      // Passed, while players are still picking: the name fades.
+      child: Opacity(opacity: isPassed ? 0.5 : 1, child: _nameAndNotes(t)),
     );
   }
 
@@ -936,16 +948,10 @@ class _SeatName extends StatelessWidget {
             fontSize: 15,
           ),
         ),
-        if (notes.isNotEmpty)
-          Text(
-            notes,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: isToAct ? Colors.black87 : Colors.white70,
-              fontSize: 12,
-            ),
+        if (tokens.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: TokenRow(tokens: tokens, size: 20),
           ),
       ],
     );
@@ -957,14 +963,16 @@ class _Seat extends StatelessWidget {
     required this.width,
     required this.name,
     required this.total,
-    required this.notes,
+    required this.tokens,
+    required this.isPassed,
     required this.isToAct,
     required this.estimate,
     required this.oddsKey,
   });
   final String name;
   final int? total;
-  final String notes;
+  final List<SeatToken> tokens;
+  final bool isPassed;
   final bool isToAct;
   final PartnerEstimateDto? estimate;
   final Key oddsKey;
@@ -983,7 +991,13 @@ class _Seat extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _SeatName(name: name, total: total, notes: notes, isToAct: isToAct),
+          _SeatName(
+            name: name,
+            total: total,
+            tokens: tokens,
+            isPassed: isPassed,
+            isToAct: isToAct,
+          ),
           SizedBox(
             height: 24,
             child: e == null

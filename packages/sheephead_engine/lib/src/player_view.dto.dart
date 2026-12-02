@@ -20,6 +20,7 @@ class PlayerViewDto {
     this.isIDealer = false,
     this.isIPicker = false,
     this.isIGoingAlone = false,
+    this.isIPartnerCardBuried = false,
     this.isIPartner = false,
     this.isIStealer = false,
     this.isIRobbed = false,
@@ -52,6 +53,9 @@ class PlayerViewDto {
   final bool isIDealer;
   final bool isIPicker;
   final bool isIGoingAlone;
+
+  /// This picker buried the partner card, announced: alone, not a chop.
+  final bool isIPartnerCardBuried;
   final bool isIPartner;
   final bool isIStealer;
   final bool isIRobbed;

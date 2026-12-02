@@ -98,6 +98,7 @@ class ViewProjector implements IViewProjector {
     isIDealer: view.isIDealer,
     isIPicker: view.isIPicker,
     isIGoingAlone: view.isIGoingAlone,
+    isIPartnerCardBuried: view.isIPartnerCardBuried,
     isIPartner: view.isIPartner,
     isIStealer: view.isIStealer,
     isIRobbed: view.isIRobbed,
@@ -149,6 +150,8 @@ class ViewProjector implements IViewProjector {
       isIDealer: me == state.dealerIndex,
       isIPicker: me == state.pickerIndex,
       isIGoingAlone: me == state.pickerIndex && state.isPickerGoingAlone,
+      isIPartnerCardBuried:
+          me == state.pickerIndex && state.isPartnerCardBuried,
       // A partner always knows it: they are holding the partner card.
       isIPartner: !isStolen && me == state.partnerIndex,
       isIStealer: me == state.stealerIndex,

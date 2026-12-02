@@ -209,6 +209,16 @@ void main() {
       expect(table.seen(1, by: 0).isPartnerCardBuried, isTrue);
     });
 
+    test('the picker\'s own view knows the J♦ was buried, not chopped', () {
+      table.bury(1, cards('JD 8D'), chop: true);
+      expect(table.view(1).isIPartnerCardBuried, isTrue);
+    });
+
+    test('holding it is not burying it', () {
+      table.bury(1, cards('AC AS'));
+      expect(table.view(1).isIPartnerCardBuried, isFalse);
+    });
+
     test('burying it announced blocks the steal, like a chop', () {
       table.bury(1, cards('JD 8D'), chop: true);
       expect(table.phase, isA<TrickPlayPhaseViewDto>());

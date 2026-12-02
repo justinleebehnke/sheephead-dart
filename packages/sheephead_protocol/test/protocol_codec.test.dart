@@ -353,6 +353,24 @@ void main() {
       expect(roundTrip(viewIn(const PickPhaseViewDto())).revealed, isNull);
     });
 
+    test('a picker\'s own announced J♦ bury crosses the wire', () {
+      // Given
+      final view = PlayerViewDto(
+        id: const PlayerId(0),
+        hand: const [],
+        opponents: const [],
+        isMyTurnToAct: false,
+        phase: const PickPhaseViewDto(),
+        isIPartnerCardBuried: true,
+      );
+
+      // When
+      final decoded = roundTrip(view);
+
+      // Then
+      expect(decoded.isIPartnerCardBuried, isTrue);
+    });
+
     test('a view from an older server, without estimates, has none', () {
       final old = codec.encodeView(viewIn(const PickPhaseViewDto()))
         ..remove('partnerEstimates');

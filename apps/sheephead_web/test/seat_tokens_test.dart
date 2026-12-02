@@ -1,0 +1,137 @@
+@TestOn('vm')
+library;
+
+import 'package:flutter/material.dart' hide Card;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:sheephead_web/src/seat_tokens.dart';
+
+SeatedPlayer _player({
+  bool isDealer = false,
+  bool isPicker = false,
+  bool isGoingAlone = false,
+  bool isPartnerCardBuried = false,
+  bool isPartner = false,
+  bool isStealer = false,
+  bool isRobbed = false,
+}) => SeatedPlayer(
+  id: const PlayerId(1),
+  seat: RelativeSeat.left,
+  isPassed: false,
+  isDealer: isDealer,
+  isPicker: isPicker,
+  isGoingAlone: isGoingAlone,
+  isPartnerCardBuried: isPartnerCardBuried,
+  isPartner: isPartner,
+  isStealer: isStealer,
+  isRobbed: isRobbed,
+);
+
+PlayerViewDto _me({
+  bool isIPicker = false,
+  bool isIGoingAlone = false,
+  bool isIPartnerCardBuried = false,
+}) => PlayerViewDto(
+  id: const PlayerId(0),
+  hand: const [],
+  opponents: const [],
+  isMyTurnToAct: false,
+  phase: const TrickPlayPhaseViewDto(),
+  isIDealer: true,
+  isIPicker: isIPicker,
+  isIGoingAlone: isIGoingAlone,
+  isIPartnerCardBuried: isIPartnerCardBuried,
+);
+
+void main() {
+  group('a seat shows', () {
+    test('nothing, for a player who has done nothing of note', () {
+      expect(tokensForSeat(_player()), isEmpty);
+    });
+
+    test('the dealer button', () {
+      expect(tokensForSeat(_player(isDealer: true)), [SeatToken.dealer]);
+    });
+
+    test('the blind, for the picker, beside the dealer button', () {
+      expect(tokensForSeat(_player(isDealer: true, isPicker: true)), [
+        SeatToken.dealer,
+        SeatToken.picker,
+      ]);
+    });
+
+    test('the blind and an axe, for a chop', () {
+      expect(tokensForSeat(_player(isPicker: true, isGoingAlone: true)), [
+        SeatToken.chopped,
+      ]);
+    });
+
+    test('the buried J♦, which is not a chop', () {
+      expect(
+        tokensForSeat(
+          _player(
+            isPicker: true,
+            isGoingAlone: true,
+            isPartnerCardBuried: true,
+          ),
+        ),
+        [SeatToken.buriedJack],
+      );
+    });
+
+    test('the J♦, for a partner once revealed', () {
+      expect(tokensForSeat(_player(isPartner: true)), [SeatToken.partner]);
+    });
+
+    test('a hand on the blind, for a stealer', () {
+      expect(tokensForSeat(_player(isStealer: true)), [SeatToken.stole]);
+    });
+
+    test('a dotted blind, for a picker whose blind was stolen', () {
+      expect(tokensForSeat(_player(isPicker: true, isRobbed: true)), [
+        SeatToken.robbed,
+      ]);
+    });
+  });
+
+  group('the player\'s own seat shows', () {
+    test('a chop as a chop', () {
+      expect(tokensForSelf(_me(isIPicker: true, isIGoingAlone: true)), [
+        SeatToken.dealer,
+        SeatToken.chopped,
+      ]);
+    });
+
+    test('a buried J♦ as buried', () {
+      expect(
+        tokensForSelf(
+          _me(isIPicker: true, isIGoingAlone: true, isIPartnerCardBuried: true),
+        ),
+        [SeatToken.dealer, SeatToken.buriedJack],
+      );
+    });
+  });
+
+  test('every token has a meaning for the key', () {
+    for (final token in SeatToken.values) {
+      expect(token.meaning, isNotEmpty);
+    }
+  });
+
+  testWidgets('tapping a token says what it means', (tester) async {
+    // Given
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: TokenRow(tokens: [SeatToken.chopped])),
+      ),
+    );
+
+    // When
+    await tester.tap(find.byType(TokenIcon));
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // Then
+    expect(find.text(SeatToken.chopped.meaning), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+}

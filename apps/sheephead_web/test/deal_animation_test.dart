@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:sheephead_web/src/game_client.interface.dart';
+import 'package:sheephead_web/src/seat_tokens.dart';
 import 'package:sheephead_web/src/table_controller.dart';
 import 'package:sheephead_web/src/table_screen.dart';
 
@@ -179,5 +180,31 @@ void main() {
     // Then
     expect(controller.cardSeconds, 3);
     expect(controller.trickSeconds, 8);
+  });
+
+  testWidgets('the dealer\'s seat shows the dealer button, and the key says '
+      'what every token means', (tester) async {
+    // Given
+    await _show(tester, TableController(_Client(newDeal()), _NoAdvice()));
+    await tester.pump(const Duration(seconds: 2));
+
+    // Then
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is TokenIcon && w.token == SeatToken.dealer,
+      ),
+      findsOneWidget,
+    );
+
+    // When
+    await tester.tap(find.byTooltip('Help settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('table-key')));
+    await tester.pumpAndSettle();
+
+    // Then
+    for (final token in SeatToken.values) {
+      expect(find.text(token.meaning), findsOneWidget);
+    }
   });
 }
