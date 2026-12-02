@@ -7,6 +7,8 @@ import 'package:shelf_web_socket/shelf_web_socket.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'create_table_parser.dart';
+import 'feedback_desk.interface.dart';
+import 'game_archive.interface.dart';
 import 'game_table.interface.dart';
 import 'player_socket.dart';
 import 'spectator_socket.dart';
@@ -22,6 +24,12 @@ import 'table_registry.interface.dart';
 ///     POST /tables/{code}/observers {name} → 201 {token}, 403 if the
 ///                                        table does not allow observers
 ///     GET  /tables/{code}/play?token=  → WebSocket
+///     POST /feedback {…}               → 200 {id}; 400 if not an object,
+///                                        413 if too big
+///     GET  /feedback?token=            → 200 {reports}, the maintainer's
+///                                        token only; 404 otherwise
+///     GET  /games?token=               → 200 {games}: every archived game,
+///                                        the maintainer's token only
 ///
 /// On the WebSocket the server pushes `{type: view}`, `{type: seats}`
 /// (who sits where, who is connected) and `{type: observers, names}`; an
@@ -34,11 +42,19 @@ class Api {
   Api(
     this._tables,
     this._parser,
-    this._codec, {
+    this._codec,
+    this._feedback,
+    this._archive, {
     required bool testMode,
     String build = 'dev',
   }) : _testMode = testMode,
        _build = build;
+
+  final IFeedbackDesk _feedback;
+  final IGameArchive _archive;
+
+  /// Room for a game's state and a screenshot; more is not a report.
+  static const _maxReportBytes = 3 << 20;
 
   final ITableRegistry _tables;
   final ICreateTableParser _parser;
@@ -93,7 +109,45 @@ class Api {
     if (path case ['tables', final code, 'play'] when method == 'GET') {
       return _withTable(code, (table) => _play(table, request));
     }
+    if (path case ['feedback'] when method == 'POST') {
+      return _receiveFeedback(request);
+    }
+    if (path case ['games'] when method == 'GET') {
+      final games = _archive.games(request.url.queryParameters['token'] ?? '');
+      return games == null
+          ? _json(404, {'error': 'Not found.'})
+          : _json(200, {'games': games});
+    }
+    if (path case ['feedback'] when method == 'GET') {
+      final reports = _feedback.reports(
+        request.url.queryParameters['token'] ?? '',
+      );
+      return reports == null
+          ? _json(404, {'error': 'Not found.'})
+          : _json(200, {'reports': reports});
+    }
     return _json(404, {'error': 'Not found.'});
+  }
+
+  Future<Response> _receiveFeedback(Request request) async {
+    final length = request.contentLength;
+    if (length != null && length > _maxReportBytes) {
+      return _json(413, {'error': 'That report is too big.'});
+    }
+    final text = await request.readAsString();
+    if (text.length > _maxReportBytes) {
+      return _json(413, {'error': 'That report is too big.'});
+    }
+    Object? body;
+    try {
+      body = jsonDecode(text);
+    } on FormatException {
+      body = null;
+    }
+    final id = _feedback.receive(body);
+    return id == null
+        ? _json(400, {'error': 'A report is a JSON object.'})
+        : _json(200, {'id': id});
   }
 
   Future<Response> _openTable(Request request) async {

@@ -78,6 +78,10 @@ class TableScreen extends StatelessWidget {
                   onSelected: (toggle) => toggle(),
                   itemBuilder: (_) => [
                     PopupMenuItem(
+                      value: () => _showFeedback(context, controller),
+                      child: const Text('Send feedback'),
+                    ),
+                    PopupMenuItem(
                       key: const Key('table-key'),
                       value: () => showTokenKey(context),
                       child: const Text('Key to the table'),
@@ -1140,6 +1144,99 @@ void _showEvidence(
               title: Text(line),
             ),
         ],
+      ),
+    ),
+  );
+}
+
+/// Tells the maintainer what a player thinks, with the game attached: a few
+/// tags to tap, a comment, and one line saying what goes with it.
+void _showFeedback(BuildContext context, TableController controller) {
+  const tags = [
+    'Computer played oddly',
+    'Something broke',
+    'Rules look wrong',
+    'Confusing screen',
+    'Idea',
+  ];
+  final chosen = <String>{};
+  final comment = TextEditingController();
+  final messenger = ScaffoldMessenger.of(context);
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (sheet) => StatefulBuilder(
+      builder: (sheet, setState) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.viewInsetsOf(sheet).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Send feedback', style: Theme.of(sheet).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final tag in tags)
+                  FilterChip(
+                    label: Text(tag),
+                    selected: chosen.contains(tag),
+                    onSelected: (on) => setState(
+                      () => on ? chosen.add(tag) : chosen.remove(tag),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: comment,
+              minLines: 2,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                hintText: 'What happened, or what would be better?',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Sent with it: the game as you see it right now, the latest '
+              'moves, your settings and the app version.',
+              style: TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                onPressed: () async {
+                  Navigator.of(sheet).pop();
+                  final id = await controller.sendFeedback(
+                    tags: [
+                      for (final t in tags)
+                        if (chosen.contains(t)) t,
+                    ],
+                    comment: comment.text.trim(),
+                  );
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        id == null
+                            ? 'Could not send it. Please try again.'
+                            : 'Thanks! It has been sent.',
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Send'),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

@@ -9,3 +9,4 @@ mutation-test-report/
 
 # Local Netlify folder
 .netlify
+.secrets.txt

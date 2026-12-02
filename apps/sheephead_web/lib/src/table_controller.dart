@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
+import 'feedback_sender.interface.dart';
 import 'game_client.interface.dart';
 import 'settings_store.interface.dart';
+import 'version.dart';
 
 /// Paces the game for a person. Every snapshot is queued and shown in turn.
 /// Only new cards on the table are paced, each at the player's own choice:
@@ -22,7 +24,10 @@ class TableController extends ChangeNotifier {
     this.isObserving = false,
     this.timeScale = 1,
     this.pace,
+    this.feedback,
+    this.codec = const ProtocolCodec(),
   }) : _shown = _client.view {
+    _remember(_shown);
     _loadPace();
     _noteDeal(_shown);
     _notePiles(_shown);
@@ -415,7 +420,56 @@ class TableController extends ChangeNotifier {
         : 'Hint: ${advice.summary}. ${advice.reasons.join(' ')}';
   }
 
+  /// Where feedback goes, if anywhere.
+  final IFeedbackSender? feedback;
+
+  /// Writes views as the wire does, for a feedback report.
+  final IProtocolCodec codec;
+
+  /// The latest snapshots this player was sent, for a feedback report.
+  final List<PlayerViewDto> _recent = [];
+  static const _recentKept = 60;
+
+  void _remember(PlayerViewDto view) {
+    _recent.add(view);
+    if (_recent.length > _recentKept) _recent.removeAt(0);
+  }
+
+  /// Sends the player's feedback, with the game as they saw it: the view on
+  /// screen, the latest moves, their settings and this app's version.
+  Future<String?> sendFeedback({
+    required List<String> tags,
+    required String comment,
+  }) async {
+    final sender = feedback;
+    if (sender == null) return null;
+    return sender.send({
+      'tags': tags,
+      'comment': comment,
+      'state': {
+        'view': codec.encodeView(_shown),
+        'recent': [for (final v in _recent) codec.encodeView(v)],
+        'tableCode': tableCode,
+        'isObserving': isObserving,
+        'settings': {
+          'cardSeconds': cardSeconds,
+          'trickSeconds': trickSeconds,
+          'isStealOffered': isStealOffered,
+          'isAutoHint': isAutoHint,
+          'isCardGuide': isCardGuide,
+          'isAutopilot': isAutopilot,
+          'showsCardTracker': showsCardTracker,
+          'showsTrumpCount': showsTrumpCount,
+          'showsHandPoints': showsHandPoints,
+        },
+        'appVersion': webAppVersion,
+        'appBuild': webAppBuild,
+      },
+    });
+  }
+
   void _arrived(PlayerViewDto view) {
+    _remember(view);
     // Nobody is there to press Continue: follow the game as it goes.
     if (isAutopilot) {
       _buffered.clear();

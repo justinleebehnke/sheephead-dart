@@ -12,7 +12,8 @@ class TableJournal implements ITableJournal {
     : _code = record['code']! as String,
       _request = record['request'],
       _seats = [...?(record['seats'] as List?)],
-      _commands = [...?(record['commands'] as List?)];
+      _commands = [...?(record['commands'] as List?)],
+      _isArchived = record['archived'] == true;
 
   final ITableStore _store;
   final IProtocolCodec _codec;
@@ -20,6 +21,7 @@ class TableJournal implements ITableJournal {
   final Object? _request;
   final List<Object?> _seats;
   final List<Object?> _commands;
+  bool _isArchived;
 
   @override
   void recordJoin(int seat, String name, String token) {
@@ -48,10 +50,30 @@ class TableJournal implements ITableJournal {
   @override
   void discard() => _store.delete(_code);
 
+  @override
+  Map<String, Object?> get forStudy => {
+    'code': _code,
+    'request': _request,
+    'seats': [
+      for (final seat in _seats.cast<Map<Object?, Object?>>())
+        {'seat': seat['seat'], 'name': seat['name']},
+    ],
+  };
+
+  @override
+  bool get isArchived => _isArchived;
+
+  @override
+  void markArchived() {
+    _isArchived = true;
+    _save();
+  }
+
   void _save() => _store.save(_code, {
     'code': _code,
     'request': _request,
     'seats': _seats,
     'commands': _commands,
+    if (_isArchived) 'archived': true,
   });
 }

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
+import 'http_feedback_sender.dart';
 import 'http_lobby.dart';
 import 'http_server_info.dart';
 import 'local_game_client.dart';
@@ -76,6 +77,7 @@ class GameFactory {
       ),
       ais.createAdvisor(config),
       pace: _pace,
+      feedback: HttpFeedbackSender(server),
     );
     for (final opponent in opponents) {
       opponent.onChanged();
@@ -96,6 +98,7 @@ class GameFactory {
       tableCode: code.trim().toUpperCase(),
       isObserving: true,
       pace: _pace,
+      feedback: HttpFeedbackSender(server),
     );
   }
 
@@ -106,6 +109,7 @@ class GameFactory {
       const AiFactory().createAdvisor(GameConfig.spitzer4()),
       tableCode: code.trim().toUpperCase(),
       pace: _pace,
+      feedback: HttpFeedbackSender(server),
     );
   }
 }

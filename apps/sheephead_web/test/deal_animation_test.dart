@@ -7,6 +7,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
+import 'package:sheephead_web/src/feedback_sender.interface.dart';
 import 'package:sheephead_web/src/game_client.interface.dart';
 import 'package:sheephead_web/src/seat_tokens.dart';
 import 'package:sheephead_web/src/table_controller.dart';
@@ -53,6 +54,15 @@ class _Client implements IGameClient {
       const Accepted();
   @override
   void close() {}
+}
+
+class _Sender implements IFeedbackSender {
+  final sent = <Map<String, Object?>>[];
+  @override
+  Future<String?> send(Map<String, Object?> report) async {
+    sent.add(report);
+    return 'r1';
+  }
 }
 
 class _NoAdvice implements IAdvisor {
@@ -206,5 +216,33 @@ void main() {
     for (final token in SeatToken.values) {
       expect(find.text(token.meaning), findsOneWidget);
     }
+  });
+
+  testWidgets('a player sends feedback from the table in a few taps, told '
+      'what goes with it', (tester) async {
+    // Given
+    final sender = _Sender();
+    await _show(
+      tester,
+      TableController(_Client(newDeal()), _NoAdvice(), feedback: sender),
+    );
+    await tester.pump(const Duration(seconds: 2));
+
+    // When
+    await tester.tap(find.byTooltip('Help settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send feedback'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Computer played oddly'));
+    await tester.enterText(find.byType(TextField), 'Why the J♦?');
+    expect(find.textContaining('the game as you see it'), findsOneWidget);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+
+    // Then
+    expect(sender.sent.single['tags'], ['Computer played oddly']);
+    expect(sender.sent.single['comment'], 'Why the J♦?');
+    expect(find.textContaining('Thanks'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
   });
 }

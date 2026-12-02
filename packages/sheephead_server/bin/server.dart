@@ -10,7 +10,11 @@ Usage: server [--port <n>] [--host <address>] [--data-dir <path>] [--test-mode]
   --host <address>  Address to bind (default 127.0.0.1; 0.0.0.0 for all)
   --data-dir <path> Keep tables in this directory so they survive a restart
                     (default: memory only)
-  --test-mode       Accept the seed and stacked-deal test hooks''';
+  --test-mode       Accept the seed and stacked-deal test hooks
+
+Environment:
+  ADMIN_TOKEN       The maintainer's secret for reading feedback
+                    (GET /feedback?token=…); unset, nobody can read it''';
 
 Future<void> main(List<String> arguments) async {
   var port = 8080;
@@ -43,6 +47,7 @@ Future<void> main(List<String> arguments) async {
     host: host,
     testMode: testMode,
     dataDir: dataDir,
+    adminToken: Platform.environment['ADMIN_TOKEN'],
     // Set when the binary is compiled: dart compile exe -DBUILD=<commit>.
     build: const String.fromEnvironment('BUILD', defaultValue: 'dev'),
   );

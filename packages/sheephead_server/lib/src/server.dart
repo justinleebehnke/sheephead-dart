@@ -7,7 +7,11 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 
 import 'api.dart';
 import 'create_table_parser.dart';
+import 'feedback_desk.dart';
+import 'game_archive_desk.dart';
+import 'file_record_store.dart';
 import 'file_table_store.dart';
+import 'memory_record_store.dart';
 import 'no_table_store.dart';
 import 'random_token_source.dart';
 import 'system_clock.dart';
@@ -40,18 +44,28 @@ Future<IRunningServer> startServer({
   String host = '127.0.0.1',
   String? dataDir,
   String build = 'dev',
+  String? adminToken,
 }) async {
   const codec = ProtocolCodec();
   final tokens = RandomTokenSource(Random.secure());
   final store = dataDir == null
       ? const NoTableStore()
       : FileTableStore(dataDir);
+  final archive = GameArchiveDesk(
+    dataDir == null
+        ? MemoryRecordStore()
+        : FileRecordStore('$dataDir/games', timeKey: 'archivedAt'),
+    tokens,
+    const SystemClock(),
+    adminToken: adminToken,
+  );
   final tables = TableFactory(
     const EngineFactory(),
     const AiFactory(),
     tokens,
     store,
     codec,
+    archive: archive,
   );
   final registry = TableRegistry(
     tables,
@@ -64,10 +78,20 @@ Future<IRunningServer> startServer({
     final table = tables.restore(record);
     if (table != null) registry.adopt(table);
   }
+  final feedback = FeedbackDesk(
+    dataDir == null
+        ? MemoryRecordStore()
+        : FileRecordStore('$dataDir/feedback'),
+    tokens,
+    const SystemClock(),
+    adminToken: adminToken,
+  );
   final api = Api(
     registry,
     const CreateTableParser(codec),
     codec,
+    feedback,
+    archive,
     testMode: testMode,
     build: build,
   );

@@ -16,6 +16,10 @@ import 'turn_timers.interface.dart';
 import 'session_ai_seater.dart';
 import 'session_autopilots.dart';
 import 'table_factory.interface.dart';
+import 'archiving_journal.dart';
+import 'game_archive.interface.dart';
+import 'move_recording_session.dart';
+import 'no_game_archive.dart';
 import 'table_journal.dart';
 import 'table_store.interface.dart';
 import 'token_source.interface.dart';
@@ -29,8 +33,13 @@ class TableFactory implements ITableFactory {
     this._codec, {
     ITurnTimers timers = const DartTurnTimers(),
     IClock clock = const SystemClock(),
+    IGameArchive archive = const NoGameArchive(),
   }) : _timers = timers,
-       _clock = clock;
+       _clock = clock,
+       _archive = archive;
+
+  /// Where finished (and abandoned) games are kept for study.
+  final IGameArchive _archive;
 
   final IEngineFactory _engines;
   final IAiFactory _ais;
@@ -101,9 +110,14 @@ class TableFactory implements ITableFactory {
     final seed = request.seed!;
     final shuffled = _engines.createShuffler(seed);
     final deal = request.deal;
-    final session = _engines.createSession(
-      config,
-      deal == null ? shuffled : StatedDealShuffler(deal, shuffled),
+    // Everyone plays through the recorder, so every move is noted for the
+    // archive: people's, the computer players' and the autopilot's.
+    final session = MoveRecordingSession(
+      _engines.createSession(
+        config,
+        deal == null ? shuffled : StatedDealShuffler(deal, shuffled),
+      ),
+      _codec,
     );
 
     final players = [
@@ -121,7 +135,12 @@ class TableFactory implements ITableFactory {
     }
 
     final aiSeater = SessionAiSeater(_ais, session, config, seed);
-    final journal = TableJournal(_store, _codec, record);
+    final journal = ArchivingJournal(
+      TableJournal(_store, _codec, record),
+      _archive,
+      session,
+      session,
+    );
     final autopilots = SessionAutopilots(_ais, session, journal, config, seed);
     final autopilotSeats = <int, bool>{};
     final seatedLater = <int, AiKind>{};
@@ -190,6 +209,9 @@ class TableFactory implements ITableFactory {
     // The table times decisions from here on, starting with this one.
     session.addObserver(table);
     table.onChanged();
+    // The game is archived when it ends (or, restored already over, now).
+    session.addObserver(journal);
+    journal.onChanged();
     return table;
   }
 

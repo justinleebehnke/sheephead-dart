@@ -75,6 +75,37 @@ volume: `fly volumes create sheephead_data --region ord --size 1` (deploy fails
 without it). Keep exactly one machine — a volume belongs to one machine.
 `fly logs` shows the server's output.
 
+### Reading players' feedback
+
+Players send feedback from the table menu; each report is kept on the volume
+(`/data/feedback`) with the game state it was sent from. **Once**, set the
+maintainer's secret (pick any long random string and keep it private):
+
+```bash
+fly secrets set ADMIN_TOKEN=<your-secret>
+```
+
+Then read every report, oldest first:
+
+```bash
+curl -s "https://api.sheephead.club/feedback?token=<your-secret>" | jq .
+```
+
+Without `ADMIN_TOKEN` set, reports are still kept but nobody can read them
+over the API.
+
+### Downloading the game archive
+
+Every online game is archived when it ends (and an abandoned one when its
+table is dropped after 6 idle hours) in `/data/games`: the table settings and
+seed, who sat where (names, never tokens), every move by everyone, and the
+final standings. The moves replay the whole game exactly from the seed. With
+the same `ADMIN_TOKEN`:
+
+```bash
+curl -s "https://api.sheephead.club/games?token=<your-secret>" > games.json
+```
+
 ## The web app (play.sheephead.club)
 
 `apps/sheephead_web` is a Flutter web app: play the computer offline (the engine

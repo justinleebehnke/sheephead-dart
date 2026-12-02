@@ -5,11 +5,15 @@ import 'package:test/test.dart';
 /// Starts a real server for each test — in this process, but listening on a
 /// real port (chosen by the OS) — and hands the spec a [Game] that reaches it
 /// over HTTP and WebSockets only.
-Game Function() useServer({bool testMode = true}) {
+Game Function() useServer({bool testMode = true, String? adminToken}) {
   late IRunningServer server;
   late Game game;
   setUp(() async {
-    server = await startServer(port: 0, testMode: testMode);
+    server = await startServer(
+      port: 0,
+      testMode: testMode,
+      adminToken: adminToken,
+    );
     game = Game(server.baseUri);
   });
   tearDown(() async {

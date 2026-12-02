@@ -467,6 +467,39 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       on "More time" extends it (to 60 s). At zero the AI acts for the player. It covers every
       decision: pick/pass, bury, steal and card play.
 
+## Epic L — Learning from real players
+
+> Decided 2026-12-02: real players are the main source of truth for the AI
+> and the teaching. Some players are widely regarded as great in real life;
+> their games matter most, so player identity is kept (pseudonymously), not
+> stripped.
+
+- [x] **L.1** *Feedback with the game attached.* "Send feedback" in the table
+      menu: tags, a comment, and the game as the player saw it (view, the latest
+      60 snapshots, settings, app version). Kept on the server
+      (`POST /feedback`); the maintainer reads them with `ADMIN_TOKEN`.
+- [ ] **L.2** Feedback adds a screenshot, and the full game record (seed and
+      commands) so a report replays to its exact moment.
+- [x] **L.3** *Archive finished online games* instead of discarding the
+      journal: settings, seed, seat names (never tokens), every move by
+      everyone (people, computer players, autopilot) and the final standings;
+      an abandoned table is archived unfinished when dropped. The moves replay
+      the game exactly from the seed (checked by `game_archive.test.dart`).
+      Kept in `/data/games`; the maintainer reads them with `GET /games`.
+- [ ] **L.4** *Offline games too*, uploaded when finished, after asking the
+      player once ("Help improve the computer player?").
+- [ ] **L.5** *Player identity:* a stable random player ID per device, with the
+      name played under, so a player's games link together. Players are told
+      games are recorded with their player name.
+- [ ] **L.6** *Notable players:* a list the maintainer curates of players known
+      to be great; analysis can filter and weight by them.
+- [ ] **L.7** Per-decision context: think time, hints asked and followed,
+      autopilot.
+- [ ] **L.8** *Analysis tools:* replay the archive into one row per decision
+      (the situation, the human choice, the rules AI's and Strongest's choices,
+      look-ahead values); disagreement studies on human play.
+- [ ] **L.9** Imitation learning from human (and notable players') games.
+
 ## Epic A — Acceptance tests (Dave Farley's four layers)
 
 > One spec suite in domain language → one DSL → a protocol driver per channel

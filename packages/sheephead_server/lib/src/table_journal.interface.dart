@@ -15,4 +15,12 @@ abstract interface class ITableJournal {
 
   /// The table is gone for good: forget its record.
   void discard();
+
+  /// The table as kept for study: its code, settings and who sat where,
+  /// never a seat's secret token.
+  Map<String, Object?> get forStudy;
+
+  /// The game has been archived for study.
+  bool get isArchived;
+  void markArchived();
 }

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:sheephead_web/src/game_client.interface.dart';
+import 'package:sheephead_web/src/feedback_sender.interface.dart';
 import 'package:sheephead_web/src/settings_store.interface.dart';
 import 'package:sheephead_web/src/table_controller.dart';
 
@@ -31,6 +32,16 @@ PlayerViewDto theirs(PhaseViewDto phase) => PlayerViewDto(
   isMyTurnToAct: false,
   phase: phase,
 );
+
+class _FakeSender implements IFeedbackSender {
+  final sent = <Map<String, Object?>>[];
+
+  @override
+  Future<String?> send(Map<String, Object?> report) async {
+    sent.add(report);
+    return 'r1';
+  }
+}
 
 class _FakeStore implements ISettingsStore {
   _FakeStore([this.saved]);
@@ -368,6 +379,66 @@ void main() {
     expect(controller.view.phase, isA<HandResultPhaseViewDto>());
     controller.proceed();
     expect(controller.view.phase, isA<PickPhaseViewDto>());
+  });
+
+  group('feedback', () {
+    late _FakeSender sender;
+    late TableController reporting;
+
+    setUp(() {
+      sender = _FakeSender();
+      reporting = TableController(
+        client,
+        advisor,
+        tableCode: 'ABCD',
+        feedback: sender,
+      );
+    });
+
+    test('a report says what the player said', () async {
+      // When
+      final id = await reporting.sendFeedback(
+        tags: ['computer played oddly'],
+        comment: 'Why that card?',
+      );
+
+      // Then
+      expect(id, 'r1');
+      expect(sender.sent.single['tags'], ['computer played oddly']);
+      expect(sender.sent.single['comment'], 'Why that card?');
+    });
+
+    test('a report carries the game as the player saw it, and how they '
+        'had it set up', () async {
+      // Given
+      client.show(const TrickPlayPhaseViewDto(leadSuit: Suit.clubs));
+      reporting.setCardSeconds(3);
+
+      // When
+      await reporting.sendFeedback(tags: const [], comment: '');
+
+      // Then
+      final state = sender.sent.single['state']! as Map<String, Object?>;
+      expect((state['view']! as Map)['phase'], isNotNull);
+      expect(state['recent'], hasLength(2));
+      expect(state['tableCode'], 'ABCD');
+      expect((state['settings']! as Map)['cardSeconds'], 3);
+      expect(state['appVersion'], isA<String>());
+    });
+
+    test('only the latest moves are kept for a report', () async {
+      // Given
+      for (var i = 0; i < 100; i++) {
+        client.show(const PickPhaseViewDto());
+      }
+
+      // When
+      await reporting.sendFeedback(tags: const [], comment: '');
+
+      // Then
+      final state = sender.sent.single['state']! as Map<String, Object?>;
+      expect(state['recent'], hasLength(60));
+    });
   });
 
   group('trick piles', () {

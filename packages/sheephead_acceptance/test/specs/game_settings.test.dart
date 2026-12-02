@@ -59,6 +59,10 @@ void main() {
     final table = await game().createTable(
       deal: stackedDeal,
       allPass: AllPassRule.redeal,
+      // The redeal is shuffled at random, and a K♦ cut card would rightly
+      // start a round of doubles (1 deal in 26): rule that out, so only the
+      // all-pass rule is under test.
+      cutDoubles: false,
     );
     final [alice, ..._] = await table.seatFourPlayers();
     await table.everyonePasses();
