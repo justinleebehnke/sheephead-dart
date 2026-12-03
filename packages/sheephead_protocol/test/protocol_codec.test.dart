@@ -212,6 +212,7 @@ void main() {
           PlayerScore(id: PlayerId(1), handPoints: -3, runningTotal: 4),
         ],
         pickingSideCardPoints: 61,
+        pickingSideTricks: TricksTaken.all,
         isNoTrickPenalty: true,
         isTiedHand: true,
       ),

@@ -178,6 +178,33 @@ void main() {
     });
   }
 
+  for (final (tricks, points, said) in [
+    (TricksTaken.all, 120, 'The picking side took all the tricks.'),
+    (TricksTaken.none, 0, 'The picking side took no tricks.'),
+    (TricksTaken.some, 120, 'The picking side took 120 card points.'),
+  ]) {
+    testWidgets('a hand where the picking side took ${tricks.name} of the '
+        'tricks is told as "$said"', (tester) async {
+      // Given
+      final result = _busyIn(
+        HandResultPhaseViewDto(
+          pickingSideCardPoints: points,
+          pickingSideTricks: tricks,
+          results: const [],
+        ),
+      );
+      final controller = TableController(_Client(result), _LongWinded());
+
+      // When
+      await tester.pumpWidget(
+        MaterialApp(home: TableScreen(controller: controller)),
+      );
+
+      // Then
+      expect(find.text(said), findsOneWidget);
+    });
+  }
+
   testWidgets('a lay down is announced at the trick result, and fits a '
       'phone', (tester) async {
     // Given

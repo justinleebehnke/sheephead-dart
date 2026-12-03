@@ -348,6 +348,7 @@ class ProtocolCodec implements IProtocolCodec {
       'type': 'handResult',
       'results': [for (final s in p.results) _encodeScore(s)],
       'pickingSideCardPoints': p.pickingSideCardPoints,
+      'pickingSideTricks': p.pickingSideTricks.name,
       'isNoTrickPenalty': p.isNoTrickPenalty,
       'isTiedHand': p.isTiedHand,
     },
@@ -401,6 +402,10 @@ class ProtocolCodec implements IProtocolCodec {
       'handResult' => HandResultPhaseViewDto(
         results: [for (final s in _list(map['results'])) _decodeScore(s)],
         pickingSideCardPoints: _int(map['pickingSideCardPoints']),
+        // Older servers do not say: told by card points, as before.
+        pickingSideTricks: map['pickingSideTricks'] == null
+            ? TricksTaken.some
+            : _enum(TricksTaken.values, map['pickingSideTricks']),
         isNoTrickPenalty: _bool(map['isNoTrickPenalty']),
         isTiedHand: _bool(map['isTiedHand']),
       ),

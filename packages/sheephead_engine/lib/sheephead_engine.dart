@@ -78,6 +78,7 @@ export 'src/game_config.dart';
 export 'src/game_observer.interface.dart';
 export 'src/game_session.interface.dart';
 export 'src/phase_view.dto.dart';
+export 'src/tricks_taken.dart';
 export 'src/partner_estimate.dto.dart';
 export 'src/played_card.dto.dart';
 export 'src/player_id.dart';

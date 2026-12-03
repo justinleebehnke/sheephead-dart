@@ -1485,10 +1485,15 @@ class _Scores extends StatelessWidget {
                 ],
                 if (phase is HandResultPhaseViewDto) ...[
                   const SizedBox(height: 4),
-                  Text(
-                    'The picking side took ${phase.pickingSideCardPoints} '
-                    'card points.',
-                  ),
+                  // A sweep, or a shut-out, is told by tricks: a trick
+                  // worth nothing still counts.
+                  Text(switch (phase.pickingSideTricks) {
+                    TricksTaken.all => 'The picking side took all the tricks.',
+                    TricksTaken.none => 'The picking side took no tricks.',
+                    TricksTaken.some =>
+                      'The picking side took ${phase.pickingSideCardPoints} '
+                          'card points.',
+                  }),
                   if (phase.isNoTrickPenalty)
                     const Text(
                       'The picker took no trick: they pay everyone the penalty.',

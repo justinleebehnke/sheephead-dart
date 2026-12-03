@@ -3,6 +3,7 @@ import 'played_card.dto.dart';
 import 'player_id.dart';
 import 'player_score.dart';
 import 'taken_trick.dto.dart';
+import 'tricks_taken.dart';
 
 sealed class PhaseViewDto {
   const PhaseViewDto();
@@ -77,6 +78,7 @@ class HandResultPhaseViewDto extends PhaseViewDto {
   const HandResultPhaseViewDto({
     required this.results,
     this.pickingSideCardPoints = 0,
+    this.pickingSideTricks = TricksTaken.some,
     this.isNoTrickPenalty = false,
     this.isTiedHand = false,
   });
@@ -85,6 +87,10 @@ class HandResultPhaseViewDto extends PhaseViewDto {
 
   /// Card points taken by the picker's (or stealer's) side, bury included.
   final int pickingSideCardPoints;
+
+  /// All, some or none of the tricks: a sweep, or a side shut out, is told
+  /// by tricks, not by card points.
+  final TricksTaken pickingSideTricks;
   final bool isNoTrickPenalty;
 
   /// The hand ended 60/60: a round of doubles follows.

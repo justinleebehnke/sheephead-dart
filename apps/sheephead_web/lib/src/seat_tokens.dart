@@ -152,20 +152,28 @@ class _TokenPainter extends CustomPainter {
       case SeatToken.partner:
         _jack(canvas, s, Offset(s * 0.2, s * 0.08), s * 0.6);
       case SeatToken.chopped:
-        _blind(canvas, s, scale: 0.7);
-        paintSplitJack(
-          canvas,
-          Offset(s * 0.42, s * 0.16),
-          s * 0.5,
-          gap: s * 0.12,
-          tilt: 0.16,
-        );
+        // Going alone from the start: the little blind on a bright disc,
+        // with what made it so.
+        _disc(canvas, s);
+        _littleBlind(canvas, s);
+        canvas.save();
+        canvas.translate(s / 2, s / 2);
+        canvas.rotate(0.35);
+        canvas.translate(-s * 0.24, -s * 0.36);
+        paintAxe(canvas, s * 0.62);
+        canvas.restore();
       case SeatToken.buriedJack:
-        _blind(canvas, s, scale: 0.7);
+        _disc(canvas, s);
+        _littleBlind(canvas, s);
         _buried(canvas, s);
       case SeatToken.stole:
-        _blind(canvas, s, scale: 0.8);
-        _hand(canvas, s);
+        _disc(canvas, s);
+        // The blind sits a little right and up, for the crook to curl round.
+        canvas.save();
+        canvas.translate(s * 0.14, -s * 0.06);
+        _littleBlind(canvas, s);
+        canvas.restore();
+        _crook(canvas, s);
       case SeatToken.robbed:
         _blind(canvas, s, isDotted: true);
     }
@@ -270,46 +278,67 @@ class _TokenPainter extends CustomPainter {
     text.paint(canvas, card.center - Offset(text.width / 2, text.height / 2));
   }
 
-  /// The J♦, half under the ground: buried, and the table told.
+  /// The J♦, half under a mound of earth: buried, and the table told.
   void _buried(Canvas canvas, double s) {
     canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, s * 1.1, s * 0.78));
-    _jack(canvas, s, Offset(s * 0.5, s * 0.3), s * 0.46);
+    canvas.clipRect(Rect.fromLTWH(0, 0, s, s * 0.66));
+    _jack(canvas, s, Offset(s * 0.5, s * 0.24), s * 0.3);
     canvas.restore();
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(s * 0.38, s * 0.76, s * 0.7, s * 0.16),
-        Radius.circular(s * 0.05),
+        Rect.fromLTWH(s * 0.4, s * 0.62, s * 0.46, s * 0.14),
+        Radius.circular(s * 0.07),
       ),
       Paint()..color = const Color(0xFF6D4C41),
     );
   }
 
-  /// A big hand closing over the blind: taken.
-  void _hand(Canvas canvas, double s) {
-    const skin = Color(0xFFF1C27D);
-    final outline = Paint()
-      ..color = const Color(0xFF6D4C41)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.035;
-    final palm = RRect.fromRectAndRadius(
-      Rect.fromLTWH(s * 0.46, s * 0.46, s * 0.5, s * 0.46),
-      Radius.circular(s * 0.14),
+  /// The little blind, low on the left of a disc: picked.
+  void _littleBlind(Canvas canvas, double s) {
+    canvas.save();
+    canvas.translate(s * 0.06, s * 0.2);
+    _blind(canvas, s, scale: 0.55);
+    canvas.restore();
+  }
+
+  /// A white disc with a red ring: a going-alone token, bright on the felt.
+  void _disc(Canvas canvas, double s) {
+    final c = Offset(s / 2, s / 2);
+    canvas.drawCircle(c, s * 0.48, Paint()..color = Colors.white);
+    canvas.drawCircle(
+      c,
+      s * 0.48,
+      Paint()
+        ..color = _red
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = s * 0.08,
     );
-    final fingers = [
-      for (var i = 0; i < 4; i++)
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(s * (0.44 + i * 0.13), s * 0.2, s * 0.12, s * 0.36),
-          Radius.circular(s * 0.06),
-        ),
-    ];
-    final thumb = RRect.fromRectAndRadius(
-      Rect.fromLTWH(s * 0.3, s * 0.52, s * 0.26, s * 0.13),
-      Radius.circular(s * 0.06),
-    );
-    for (final part in [...fingers, thumb, palm]) {
-      canvas.drawRRect(part, Paint()..color = skin);
-      canvas.drawRRect(part, outline);
+  }
+
+  /// A shepherd's crook dragging the blind away: stolen.
+  void _crook(Canvas canvas, double s) {
+    final path = Path()
+      // Lying flat, its curl round the blind's far side, dragging it off.
+      ..moveTo(s * 0.8, s * 0.78)
+      ..lineTo(s * 0.27, s * 0.78)
+      ..arcToPoint(
+        Offset(s * 0.27, s * 0.48),
+        radius: Radius.circular(s * 0.15),
+        largeArc: true,
+      )
+      ..lineTo(s * 0.33, s * 0.48);
+    for (final (color, width) in [
+      (const Color(0xFF3E2723), s * 0.13),
+      (const Color(0xFFA1693A), s * 0.08),
+    ]) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round,
+      );
     }
   }
 

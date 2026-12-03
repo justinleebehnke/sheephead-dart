@@ -526,6 +526,7 @@ void main() {
         handPoints: const [-1, 3, -1, -1],
         totals: const [4, 2, -3, -3],
         pickingSideCardPoints: 77,
+        pickingSideTricks: TricksTaken.none,
         isNoTrickPenalty: true,
       );
 
@@ -534,6 +535,7 @@ void main() {
       expect(phase.results.map((r) => r.handPoints), [-1, 3, -1, -1]);
       expect(phase.results.map((r) => r.runningTotal), [4, 2, -3, -3]);
       expect(phase.pickingSideCardPoints, 77);
+      expect(phase.pickingSideTricks, TricksTaken.none);
       expect(phase.isNoTrickPenalty, isTrue);
     });
 

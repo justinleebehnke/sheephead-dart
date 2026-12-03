@@ -12,23 +12,29 @@ import 'package:sheephead_web/src/game_client.interface.dart';
 import 'package:sheephead_web/src/seat_tokens.dart';
 import 'package:sheephead_web/src/table_controller.dart';
 
-PlayerViewDto _table({required bool picked, bool alone = false}) =>
-    PlayerViewDto(
-      id: const PlayerId(0),
-      hand: const [],
-      opponents: [
-        SeatedPlayer(
-          id: const PlayerId(1),
-          seat: RelativeSeat.left,
-          isPassed: false,
-          isDealer: false,
-          isPicker: picked,
-          isGoingAlone: alone,
-        ),
-      ],
-      isMyTurnToAct: true,
-      phase: const TrickPlayPhaseViewDto(),
-    );
+PlayerViewDto _table({
+  required bool picked,
+  bool alone = false,
+  bool stole = false,
+  bool buried = false,
+}) => PlayerViewDto(
+  id: const PlayerId(0),
+  hand: const [],
+  opponents: [
+    SeatedPlayer(
+      id: const PlayerId(1),
+      seat: RelativeSeat.left,
+      isPassed: false,
+      isDealer: false,
+      isPicker: picked,
+      isGoingAlone: alone,
+      isStealer: stole,
+      isPartnerCardBuried: buried,
+    ),
+  ],
+  isMyTurnToAct: true,
+  phase: const TrickPlayPhaseViewDto(),
+);
 
 class _Client implements IGameClient {
   final views_ = StreamController<PlayerViewDto>.broadcast(sync: true);
@@ -132,4 +138,52 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 3));
   });
+
+  for (final (name, change, key, token) in [
+    (
+      'a steal is acted out, a crook dragging the blind away, then its '
+          'token goes to the stealer',
+      _table(picked: false, stole: true, alone: true),
+      'steal-scene',
+      SeatToken.stole,
+    ),
+    (
+      'a buried J♦ is acted out, the card sinking into the ground, then its '
+          'token goes to the picker',
+      _table(picked: true, alone: true, buried: true),
+      'bury-scene',
+      SeatToken.buriedJack,
+    ),
+  ]) {
+    testWidgets(name, (tester) async {
+      // Given
+      final client = _Client()..view = _table(picked: true);
+      final controller = TableController(client, _NoAdvice());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: controller,
+              builder: (_, _) => EventOverlay(controller: controller),
+            ),
+          ),
+        ),
+      );
+
+      // When
+      client.views_.add(client.view = change);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // Then
+      expect(find.byKey(Key(key)), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1800));
+      expect(find.byKey(Key(key)), findsNothing);
+      expect(
+        find.byWidgetPredicate((w) => w is TokenIcon && w.token == token),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 3));
+    });
+  }
 }

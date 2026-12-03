@@ -161,17 +161,28 @@ class _EventOverlayState extends State<EventOverlay>
       alignment: Alignment.lerp(Alignment.center, seat, leave)!,
       child: Opacity(
         opacity: (1 - leave * 0.6).clamp(0, 1),
-        child: event.kind == TableEventKind.chopped && t < 0.7
-            // A chop is acted out first, then its token flies.
-            ? ChopScene(
-                key: const Key('chop-scene'),
-                progress: t / 0.7,
-                size: big * 1.4,
-              )
-            : Transform.scale(
-                scale: grow * (1 - leave * 0.75),
-                child: _token(event, big),
-              ),
+        // A going-alone moment is acted out first, then its token flies.
+        child: switch (t < 0.7 ? event.kind : null) {
+          TableEventKind.chopped => ChopScene(
+            key: const Key('chop-scene'),
+            progress: t / 0.7,
+            size: big * 1.4,
+          ),
+          TableEventKind.stole => _Scene(
+            key: const Key('steal-scene'),
+            painter: _StealPainter(t / 0.7),
+            size: big * 1.4,
+          ),
+          TableEventKind.buriedJack => _Scene(
+            key: const Key('bury-scene'),
+            painter: _BuryPainter(t / 0.7),
+            size: big * 1.4,
+          ),
+          _ => Transform.scale(
+            scale: grow * (1 - leave * 0.75),
+            child: _token(event, big),
+          ),
+        },
       ),
     );
   }
@@ -239,4 +250,177 @@ class _ChopPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ChopPainter old) => old.t != t;
+}
+
+/// A moment acted out by [painter], in a square of [size].
+class _Scene extends StatelessWidget {
+  const _Scene({super.key, required this.painter, required this.size});
+  final CustomPainter painter;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: painter);
+}
+
+double _between(double t, double from, double to) =>
+    ((t - from) / (to - from)).clamp(0.0, 1.0);
+
+/// Two cards face down: the blind, its top-left corner at [at].
+void _paintBlind(Canvas canvas, Offset at, double w) {
+  final h = w * 1.4;
+  for (final o in [at, at + Offset(w * 0.55, -h * 0.2)]) {
+    final card = RRect.fromRectAndRadius(
+      o & Size(w, h),
+      Radius.circular(w * 0.1),
+    );
+    canvas.drawRRect(card, Paint()..color = const Color(0xFF0D47A1));
+    canvas.drawRRect(
+      card,
+      Paint()
+        ..color = const Color(0xFFFFC107)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.1,
+    );
+  }
+}
+
+/// A steal, acted out: a shepherd's crook drops in flat, curls round the
+/// blind, and drags it away.
+class _StealPainter extends CustomPainter {
+  _StealPainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final w = s * 0.2;
+    // The crook drops in from above round the blind's near edge, catches,
+    // then pulls.
+    final reach = Curves.easeOut.transform(_between(t, 0, 0.35));
+    final pull = Curves.easeIn.transform(_between(t, 0.5, 1));
+    final fade = 1 - _between(t, 0.8, 1);
+    final drag = s * 0.7 * pull;
+    canvas.saveLayer(
+      Offset.zero & size,
+      Paint()..color = Color.fromRGBO(0, 0, 0, fade),
+    );
+    // A little jolt as the hook catches.
+    final jolt = math.sin(_between(t, 0.35, 0.5) * math.pi) * s * 0.02;
+    _paintBlind(canvas, Offset(s * 0.3 + drag + jolt, s * 0.36), w);
+    final hookX = s * 0.28 + drag + jolt;
+    final y = s * 0.74 - s * 0.9 * (1 - reach);
+    final path = Path()
+      ..moveTo(hookX + s * 0.75, y)
+      ..lineTo(hookX, y)
+      ..arcToPoint(
+        Offset(hookX, y - s * 0.3),
+        radius: Radius.circular(s * 0.15),
+        largeArc: true,
+      )
+      ..lineTo(hookX + s * 0.06, y - s * 0.3);
+    for (final (color, width) in [
+      (const Color(0xFF3E2723), s * 0.07),
+      (const Color(0xFFA1693A), s * 0.045),
+    ]) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_StealPainter old) => old.t != t;
+}
+
+/// A buried J♦, acted out: the card drops into the ground, sinks out of
+/// sight, and earth is thrown up over it.
+class _BuryPainter extends CustomPainter {
+  _BuryPainter(this.t);
+  final double t;
+
+  static const _earth = Color(0xFF6D4C41);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final ground = s * 0.7;
+    final w = s * 0.3;
+    final h = w * 1.4;
+    // Falls to the ground, then sinks, wobbling a little as it goes.
+    final fall = Curves.bounceOut.transform(_between(t, 0, 0.3));
+    final sink = Curves.easeIn.transform(_between(t, 0.35, 0.75));
+    final top =
+        -h + (ground - h * 0.6 + h) * fall + h * 0.6 * sink + h * 0.1 * sink;
+    final wobble = math.sin(t * 40) * 0.05 * sink * (1 - sink);
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, s, ground));
+    canvas.translate(s / 2, top + h / 2);
+    canvas.rotate(wobble);
+    final card = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset.zero, width: w, height: h),
+      Radius.circular(w * 0.1),
+    );
+    canvas.drawRRect(card, Paint()..color = Colors.white);
+    canvas.drawRRect(
+      card,
+      Paint()
+        ..color = Colors.black38
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.04,
+    );
+    final text = TextPainter(
+      text: TextSpan(
+        text: 'J♦',
+        style: TextStyle(
+          color: const Color(0xFFC62828),
+          fontSize: w * 0.5,
+          fontWeight: FontWeight.w900,
+          height: 1,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    text.paint(canvas, Offset(-text.width / 2, -text.height / 2));
+    canvas.restore();
+    // The mound, growing as the card goes under.
+    final mound = s * (0.08 + 0.08 * sink);
+    canvas.drawPath(
+      Path()
+        ..moveTo(s * 0.1, ground + s * 0.04)
+        ..quadraticBezierTo(
+          s / 2,
+          ground - mound * 1.6,
+          s * 0.9,
+          ground + s * 0.04,
+        )
+        ..close(),
+      Paint()..color = _earth,
+    );
+    // Clods of earth thrown up, arcing back down.
+    final throw_ = _between(t, 0.4, 0.95);
+    if (throw_ > 0 && throw_ < 1) {
+      for (var i = 0; i < 7; i++) {
+        final side = i.isEven ? 1 : -1;
+        final spread = (0.08 + 0.05 * i) * side;
+        final x = s / 2 + s * spread * throw_ * 1.6;
+        final y =
+            ground - s * 0.35 * math.sin(throw_ * math.pi) * (0.6 + 0.08 * i);
+        canvas.drawCircle(
+          Offset(x, y),
+          s * (0.022 + 0.004 * (i % 3)),
+          Paint()..color = _earth,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BuryPainter old) => old.t != t;
 }

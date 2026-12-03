@@ -3,6 +3,7 @@ import 'hand_outcome.dart';
 import 'hand_scorer.interface.dart';
 import 'master_game_state.dart';
 import 'seat_order.interface.dart';
+import 'tricks_taken.dart';
 import 'trump_evaluator.interface.dart';
 
 /// Points-only settlement, after the house payout table: each defender pays
@@ -71,6 +72,11 @@ class HandScorer implements IHandScorer {
             -perDefender + penalty,
       ],
       pickingSideCardPoints: sidePoints,
+      pickingSideTricks: sideTricks == 0
+          ? TricksTaken.none
+          : sideTricks == state.completedTricks.length
+          ? TricksTaken.all
+          : TricksTaken.some,
       isNoTrickPenalty: isNoTrickPenalty,
       isTiedHand: sidePoints * 2 == deckPoints,
     );

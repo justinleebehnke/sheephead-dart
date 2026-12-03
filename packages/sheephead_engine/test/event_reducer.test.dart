@@ -17,6 +17,7 @@ class _FakeScorer implements IHandScorer {
   HandOutcome score(MasterGameState state) => HandOutcome(
     points: const [0, 0, 0, 0],
     pickingSideCardPoints: 60,
+    pickingSideTricks: TricksTaken.all,
     isNoTrickPenalty: false,
     isTiedHand: isTied,
   );
@@ -57,6 +58,14 @@ void main() {
       ).apply(lastTrickTaken(), const TrickCollectedEvent());
 
       expect(state.isTiedHand, isTrue);
+    });
+
+    test('tells how many of the tricks the picking side took', () {
+      final state = reducer(
+        isTied: true,
+      ).apply(lastTrickTaken(), const TrickCollectedEvent());
+
+      expect(state.pickingSideTricks, TricksTaken.all);
     });
 
     test('queues a round of doubles starting with the next hand', () {

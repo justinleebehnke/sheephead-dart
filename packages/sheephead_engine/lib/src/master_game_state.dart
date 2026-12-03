@@ -1,5 +1,6 @@
 import 'card.dart';
 import 'trick_play.dart';
+import 'tricks_taken.dart';
 
 enum InternalPhase {
   notDealt,
@@ -47,6 +48,7 @@ class MasterGameState {
     this.completedTricks = const [],
     this.handPoints = const [],
     this.pickingSideCardPoints = 0,
+    this.pickingSideTricks = TricksTaken.some,
     this.isNoTrickPenalty = false,
     this.isTiedHand = false,
     this.totals = const [],
@@ -85,6 +87,7 @@ class MasterGameState {
   /// By seat: the settlement of the hand that just finished.
   final List<int> handPoints;
   final int pickingSideCardPoints;
+  final TricksTaken pickingSideTricks;
   final bool isNoTrickPenalty;
 
   /// The hand that just finished ended 60/60.

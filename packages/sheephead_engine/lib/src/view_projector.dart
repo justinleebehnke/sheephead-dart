@@ -282,6 +282,7 @@ class ViewProjector implements IViewProjector {
       InternalPhase.handResult => HandResultPhaseViewDto(
         results: _scores(state),
         pickingSideCardPoints: state.pickingSideCardPoints,
+        pickingSideTricks: state.pickingSideTricks,
         isNoTrickPenalty: state.isNoTrickPenalty,
         isTiedHand: state.isTiedHand,
       ),

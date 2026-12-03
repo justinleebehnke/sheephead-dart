@@ -8,6 +8,7 @@ import 'master_game_state.dart';
 import 'seat_order.interface.dart';
 import 'trick_play.dart';
 import 'trick_resolver.interface.dart';
+import 'tricks_taken.dart';
 import 'trump_evaluator.interface.dart';
 
 class EventReducer implements IEventReducer {
@@ -274,6 +275,7 @@ class EventReducer implements IEventReducer {
       clearActing: true,
       handPoints: outcome.points,
       pickingSideCardPoints: outcome.pickingSideCardPoints,
+      pickingSideTricks: outcome.pickingSideTricks,
       isNoTrickPenalty: outcome.isNoTrickPenalty,
       isTiedHand: outcome.isTiedHand,
       totals: List.unmodifiable([
@@ -332,6 +334,7 @@ class EventReducer implements IEventReducer {
     List<CompletedTrick>? completedTricks,
     List<int>? handPoints,
     int? pickingSideCardPoints,
+    TricksTaken? pickingSideTricks,
     bool? isNoTrickPenalty,
     bool? isTiedHand,
     List<int>? totals,
@@ -362,6 +365,7 @@ class EventReducer implements IEventReducer {
       handPoints: handPoints ?? state.handPoints,
       pickingSideCardPoints:
           pickingSideCardPoints ?? state.pickingSideCardPoints,
+      pickingSideTricks: pickingSideTricks ?? state.pickingSideTricks,
       isNoTrickPenalty: isNoTrickPenalty ?? state.isNoTrickPenalty,
       isTiedHand: isTiedHand ?? state.isTiedHand,
       totals: totals ?? state.totals,

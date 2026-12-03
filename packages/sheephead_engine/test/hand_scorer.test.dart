@@ -81,6 +81,19 @@ void main() {
       final outcome = scorer.score(twoVsTwo([trick(1, 120), trick(3, 0)]));
 
       expect(outcome.points, [-2, 2, 2, -2]);
+      expect(outcome.pickingSideTricks, TricksTaken.some);
+    });
+
+    test('every trick taken is told as all the tricks', () {
+      final outcome = scorer.score(twoVsTwo([trick(1, 100), trick(2, 20)]));
+
+      expect(outcome.pickingSideTricks, TricksTaken.all);
+    });
+
+    test('no trick taken is told as no tricks', () {
+      final outcome = scorer.score(twoVsTwo([trick(0, 100), trick(3, 20)]));
+
+      expect(outcome.pickingSideTricks, TricksTaken.none);
     });
 
     test('the partner\'s tricks count for the picking side', () {
