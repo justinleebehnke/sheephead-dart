@@ -110,4 +110,42 @@ void main() {
     expect(line.decisions.first.aiChoice, isA<PassCommandDto>());
     expect(replayed.decisions.map((d) => d.isAsAi), everyElement(isTrue));
   });
+
+  test('a pick decision offers picking and passing', () {
+    // Then
+    expect(aiLine.decisions.first.options.map((o) => o.runtimeType).toSet(), {
+      PickCommandDto,
+      PassCommandDto,
+    });
+  });
+
+  test('a card decision offers each card the player may play, the AI\'s '
+      'among them', () {
+    // Given
+    final play = aiLine.decisions.lastWhere(
+      (d) => d.aiChoice is PlayCardCommandDto,
+    );
+
+    // Then
+    expect(play.options, everyElement(isA<PlayCardCommandDto>()));
+    expect(
+      play.options.map((o) => (o as PlayCardCommandDto).card),
+      contains((play.aiChoice as PlayCardCommandDto).card),
+    );
+  });
+
+  test('a bury decision offers every pair of cards, each with and without '
+      'a chop where a chop is allowed', () {
+    // Given: a seed where seat 1 picks and buries
+    final picked = [
+      for (var s = 1; s < 60; s++) replayer.replay(config, s, seat, const []),
+    ].firstWhere((l) => l.decisions.any((d) => d.aiChoice is BuryCommandDto));
+    final bury = picked.decisions.firstWhere(
+      (d) => d.aiChoice is BuryCommandDto,
+    );
+
+    // Then: 8 cards make 28 pairs; chop doubles them unless not allowed
+    expect(bury.options, everyElement(isA<BuryCommandDto>()));
+    expect(bury.options.length, anyOf(28, 56));
+  });
 }

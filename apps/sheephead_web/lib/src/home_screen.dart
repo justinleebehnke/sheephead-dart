@@ -14,6 +14,7 @@ import 'lobby.interface.dart';
 import 'server_about.dto.dart';
 import 'settings_store.interface.dart';
 import 'table_controller.dart';
+import 'review_screen.dart';
 import 'table_screen.dart';
 import 'version.dart';
 import 'version_report.dart';
@@ -179,6 +180,22 @@ class _HomeScreenState extends State<HomeScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Hands where our AI came out behind, for a signed-in player to review.
+  Future<void> _review(IAccountKeeper account) async {
+    final session = account.session;
+    if (session == null) return;
+    final games = widget.games;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReviewScreen(
+          review: games.scenarioReview(),
+          session: session,
+          open: games.review,
+        ),
+      ),
+    );
   }
 
   /// The choices for a pace, with the saved value among them even if it is
@@ -558,6 +575,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           () async =>
                               games.practice(seed: hand.seed, seat: hand.seat),
                         ),
+                        onReview: () => _review(account),
                         share: games.shareText(),
                         clipboard: games.clipboard(),
                       ),

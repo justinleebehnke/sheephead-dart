@@ -604,6 +604,87 @@ which the sim may now use.
 
 Decided: players log in by email magic link (M.3).
 
+## Epic H — Players help train the AI
+
+> Decided 2026-12-03: our AI sometimes comes out well behind on a hand, and
+> a human can often tell whether it made a mistake or was just unlucky.
+> Signed-in players review those moments, one decision each, and say which
+> and why; their answers become duel candidates (as the oracle's leads did,
+> see `AI_PRINCIPLES.md`). We never tell a player they were "right": we
+> can't know, and the point is their judgement.
+
+**A scenario** is one decision by the rules AI in a stand-alone hand (the
+daily match's rules: `GameConfig.daily()`, the AI in every seat seeded
+`seed + seat`) where changing **only that decision**, the AI playing on
+as before, scores clearly better on that deal. The difference is the
+scenario's **impact**. Swapping one decision, not searching every line,
+throws out most hindsight: a line that wins only by also "knowing" the
+rest of the hand is not a scenario. What remains is for people to judge:
+was the better choice knowable, or luck?
+
+**The rule that matters most:** the reviewer sees everything the AI's
+seat knew at that moment and nothing it didn't: who dealt, who passed (in
+order), who picked, any steal, a chop or announced J♦ bury, their own
+bury, every earlier trick (who led, the lead card, every card, who took
+it), the trick so far. So the scenario is replayed on the real engine and
+shown through that seat's own `PlayerView` on the normal table screen:
+nothing hidden can leak, nothing known can be left out.
+
+**The flow:**
+1. *Watch*: the hand plays out from the seat's chair at the reviewer's own
+   pace (the table's pacing settings); nothing is clickable.
+2. *Decide*: at the decision, the reviewer makes it, as in a game.
+3. *The AI's choice*: "Our AI played the 9♦" (what, not how it turned
+   out). If the reviewer chose the same, "Agree with the AI?".
+4. *Opinion*: "Just luck", "The AI was wrong" or "Not sure", and an
+   optional sentence.
+5. *Submit*, then the impact: "On this deal, that decision made an
+   18-point difference."
+6. *Next scenario.*
+
+- [x] **H.1** *Finding scenarios, locally.* `dart run bin/scenarios.dart
+      <first seed> <count>` (in `sheephead_sim`) replays each seed from
+      seat `seed % 4` with the AI, tries every other option at each of the
+      seat's decisions (the AI playing on), and prints a **scenario file**
+      (format in `sheephead_protocol`): for each seed whose best single
+      swap gains at least 10 points, the seed, seat, which decision, the
+      AI's choice, the better choice and the impact. The engine's replay
+      lists each decision's legal options for this.
+      First run (2026-12-03, v9.1): 247 scenarios in 3,000 seeds (8%),
+      median impact 16; pass 87, bury 65, card 59, pick 28, steal 8.
+      **Look-ahead's second opinion** (decided 2026-12-03, option C): the
+      brute force knows the hidden cards; look-ahead plays from what the
+      seat saw, so it is the fair judge. `tool/ml/judge.dart` values each
+      card scenario's choices over deals sampled from the seat's view: of
+      the first 59, the better card was better on average in 14, the AI's
+      in 21, too close in 24: most swaps are luck. The review file holds
+      every scenario look-ahead calls a mistake, plus one luck-or-close
+      control per two, mixed in; each carries its `lookAhead` verdict, kept
+      with every answer. Look-ahead can't yet judge picks, buries or
+      steals, so those wait.
+- [x] **H.2** *Serving scenarios.* The maintainer uploads scenario files
+      (`ADMIN_TOKEN`). A signed-in player asks for their next scenario and
+      is never given one they have answered; answers are stored with the
+      player's account: the scenario, their choice, their opinion and
+      their sentence. The server returns the impact only with the answer.
+      Done: `POST /scenarios?token=`, `GET /scenarios/next?session=` (the
+      least-answered first), `POST /scenarios/answer`.
+- [x] **H.3** *Offered after the daily match.* Once the day is finished:
+      "Help train our AI: review a few hands where it came out behind."
+- [x] **H.4** *The review screen.* The flow above, offline on the device:
+      the seat played by the AI up to the decision, then the reviewer.
+      Done: `ReviewGameClient` plays the seat to the decision and catches
+      the reviewer's choice; the table is in review mode (no hint or
+      autopilot, which would give the AI away; trick history on; the
+      steal always offered). A one-time explainer opens the first hand.
+      Left: no acceptance spec yet (sheephead_acceptance).
+- [ ] **H.5** *Answers back to the maintainer.* Raw export done
+      (`GET /scenarios/answers?token=`). Left: a summary by scenario: choices, opinions, sentences, counts. Scenarios where
+      most say "the AI was wrong" with a shared reason become duel
+      candidates.
+- [ ] **H.6** Later: after answering, show how others answered ("68% said
+      the AI was wrong"); tell players when a rule they found ships.
+
 ## Epic A — Acceptance tests (Dave Farley's four layers)
 
 > One spec suite in domain language → one DSL → a protocol driver per channel

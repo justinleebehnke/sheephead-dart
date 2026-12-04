@@ -18,6 +18,7 @@ class DailyMatchCard extends StatefulWidget {
     required this.account,
     required this.onPlay,
     required this.onPractise,
+    required this.onReview,
     required this.share,
     required this.clipboard,
   });
@@ -30,6 +31,9 @@ class DailyMatchCard extends StatefulWidget {
 
   /// Opens a finished [hand] again, offline with helps on.
   final Future<void> Function(DailyHandResultDto hand) onPractise;
+
+  /// Opens hands where our AI came out behind, for the player to review.
+  final Future<void> Function() onReview;
 
   /// What a finished day says when shared, and where it is copied.
   final IShareText share;
@@ -258,6 +262,22 @@ class _DailyMatchCardState extends State<DailyMatchCard> {
                 icon: const Icon(Icons.share),
                 label: const Text('Share'),
                 onPressed: () => _share(match, results),
+              ),
+            ),
+            const Divider(),
+            const Text(
+              'Help train our AI: review a few hands where it came out '
+              'behind, and tell us whether it made a mistake or was just '
+              'unlucky.',
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: const Key('review-ai'),
+                icon: const Icon(Icons.psychology_alt_outlined),
+                label: const Text('Review hands'),
+                onPressed: widget.onReview,
               ),
             ),
           ] else

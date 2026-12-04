@@ -27,8 +27,10 @@ class TableController extends ChangeNotifier {
     this.pace,
     this.feedback,
     this.codec = const ProtocolCodec(),
-    this.areHelpsAllowed = true,
-  }) : _shown = _client.view {
+    bool areHelpsAllowed = true,
+    this.isReview = false,
+  }) : areHelpsAllowed = areHelpsAllowed && !isReview,
+       _shown = _client.view {
     _remember(_shown);
     _loadPace();
     _noteDeal(_shown);
@@ -140,7 +142,9 @@ class TableController extends ChangeNotifier {
   }
 
   void _declineStealUnlessAsked(PlayerViewDto view) {
-    if (isStealOffered || isWatching || !view.isMyTurnToAct) return;
+    if (isStealOffered || isReview || isWatching || !view.isMyTurnToAct) {
+      return;
+    }
     if (view.phase is StealPhaseViewDto) {
       unawaited(act(DeclineStealCommandDto(view.id)));
     }
@@ -315,6 +319,11 @@ class TableController extends ChangeNotifier {
   /// Hints, the card guide and "play for me" are offered. Off in the daily
   /// match, where the player is measured against the computer.
   final bool areHelpsAllowed;
+
+  /// Reviewing one of the AI's decisions: no helps, which would give its
+  /// choice away, but every trick so far, and the steal always offered,
+  /// since the decision may be the steal.
+  final bool isReview;
 
   /// The card guide is shown: this player keeps it on, and helps are
   /// allowed here.

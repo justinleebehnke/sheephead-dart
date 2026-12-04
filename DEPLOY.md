@@ -106,6 +106,23 @@ the same `ADMIN_TOKEN`:
 curl -s "https://api.sheephead.club/games?token=<your-secret>" > games.json
 ```
 
+### Hands for players to review (Epic H)
+
+Find scenarios on your machine, let look-ahead judge them, upload the review
+file, and later download the answers:
+
+```bash
+cd packages/sheephead_sim
+dart run bin/scenarios.dart 1000000 30000 > scenarios.json
+dart run tool/ml/judge.dart scenarios.json 300 > review.json
+curl -s -X POST --data-binary @review.json \
+  "https://api.sheephead.club/scenarios?token=<your-secret>"
+curl -s "https://api.sheephead.club/scenarios/answers?token=<your-secret>" > answers.json
+```
+
+Uploading again adds to what is there; a scenario already uploaded (same seed
+and decision) is replaced, keeping its answers.
+
 ## The web app (play.sheephead.club)
 
 `apps/sheephead_web` is a Flutter web app: play the computer offline (the engine

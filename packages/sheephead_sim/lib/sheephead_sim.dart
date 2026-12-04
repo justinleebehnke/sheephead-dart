@@ -9,6 +9,8 @@ export 'src/hand_analysis.dto.dart';
 export 'src/hand_oracle.dart';
 export 'src/hand_oracle.interface.dart';
 export 'src/hand_player.interface.dart';
+export 'src/scenario_finder.dart';
+export 'src/scenario_finder.interface.dart';
 export 'src/simulation_options_parser.dart';
 export 'src/simulation_options_parser.interface.dart';
 export 'src/simulation_report.dart';

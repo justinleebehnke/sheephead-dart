@@ -117,6 +117,7 @@ Future<void> _card(
   IAccountKeeper keeper, {
   Future<void> Function(DailyTicketDto ticket)? onPlay,
   Future<void> Function(DailyHandResultDto hand)? onPractise,
+  Future<void> Function()? onReview,
   IClipboard? clipboard,
 }) async {
   await tester.pumpWidget(
@@ -130,6 +131,7 @@ Future<void> _card(
               account: keeper,
               onPlay: onPlay ?? (_) async {},
               onPractise: onPractise ?? (_) async {},
+              onReview: onReview ?? () async {},
               share: _FakeShare(),
               clipboard: clipboard ?? _FakeClipboard(),
             ),
@@ -421,6 +423,38 @@ void main() {
     // Then
     expect(clipboard.copied, 'shared 2026-12-04 4');
     expect(find.textContaining('Copied'), findsOneWidget);
+  });
+
+  testWidgets('once the day is finished, the player is asked to help train '
+      'the AI by reviewing hands', (tester) async {
+    // Given
+    var reviews = 0;
+    await _card(
+      tester,
+      _FakeDaily()..played = [1, 2, 3, 4],
+      _FakeKeeper('a@b.co'),
+      onReview: () async => reviews++,
+    );
+
+    // When
+    await tester.ensureVisible(find.byKey(const Key('review-ai')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('review-ai')));
+    await tester.pump();
+
+    // Then
+    expect(find.textContaining('Help train our AI'), findsOneWidget);
+    expect(reviews, 1);
+  });
+
+  testWidgets('before the day is finished, no review is offered', (
+    tester,
+  ) async {
+    // When
+    await _card(tester, _FakeDaily()..played = [1], _FakeKeeper('a@b.co'));
+
+    // Then
+    expect(find.byKey(const Key('review-ai')), findsNothing);
   });
 
   testWidgets('a day not yet finished has nothing to share', (tester) async {

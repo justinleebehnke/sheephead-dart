@@ -66,11 +66,11 @@ class TrickCenter extends StatelessWidget {
 
   /// Staggered for a wide, short space: the across card a little right and
   /// up, the player's own a little left and down, side by side; left and
-  /// right further out. 4.3 cards wide, 1.3 cards tall.
+  /// right further out. 4.3 cards wide, 1.5 cards tall.
   static double _staggeredWidth(Size box) => [
     maxCardWidth,
     box.width / 4.4,
-    box.height / (1.4 * 1.35),
+    box.height / (1.4 * 1.55),
   ].reduce((a, b) => a < b ? a : b);
 
   /// Only where the cross would make cards too small to read: elsewhere the
@@ -97,14 +97,23 @@ class TrickCenter extends StatelessWidget {
       if (!isStaggered) {
         return center + Offset(d.dx * w * 1.1, d.dy * h * 0.58);
       }
-      // Across up and right, me down and left, side by side; left and
-      // right beyond them.
+      // Across up and right, me down and left, side by side, pushed as far
+      // up and down as the space allows; left and right spread out toward
+      // their seats, so the four read as a cross, not a row.
+      final up = [
+        (box.height - h) / 2,
+        h * 0.25,
+      ].reduce((a, b) => a > b ? a : b);
+      final out = [
+        box.width / 2 - w * 0.6,
+        w * 2.6,
+      ].reduce((a, b) => a < b ? a : b);
       return center +
           switch (side) {
-            TableSide.across => Offset(w * 0.55, -h * 0.15),
-            TableSide.me => Offset(-w * 0.55, h * 0.15),
-            TableSide.left => Offset(-w * 1.65, 0),
-            TableSide.right => Offset(w * 1.65, 0),
+            TableSide.across => Offset(w * 0.55, -up),
+            TableSide.me => Offset(-w * 0.55, up),
+            TableSide.left => Offset(-out, 0),
+            TableSide.right => Offset(out, 0),
           };
     }
 

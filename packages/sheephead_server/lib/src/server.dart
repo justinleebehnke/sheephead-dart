@@ -17,6 +17,8 @@ import 'name_desk.dart';
 import 'no_sign_in_mailer.dart';
 import 'sign_in_desk.dart';
 import 'sign_in_mailer.interface.dart';
+import 'scenario_desk.dart';
+import 'scenario_routes.dart';
 import 'sign_in_routes.dart';
 import 'daily_play_routes.dart';
 import 'daily_tables.dart';
@@ -113,6 +115,13 @@ Future<IRunningServer> startServer({
     mailer,
   );
   final names = NameDesk(records('names', 'at'), const SystemClock());
+  final scenarios = ScenarioDesk(
+    records('scenarios', 'uploadedAt'),
+    records('scenario_answers', 'at'),
+    const SystemClock(),
+    const ScenarioCodec(codec),
+    adminToken: adminToken,
+  );
   final api = Api(
     registry,
     const CreateTableParser(codec),
@@ -122,6 +131,7 @@ Future<IRunningServer> startServer({
     days,
     [
       SignInRoutes(accounts, names),
+      ScenarioRoutes(accounts, scenarios, codec),
       DailyPlayRoutes(
         accounts,
         DailyTables(

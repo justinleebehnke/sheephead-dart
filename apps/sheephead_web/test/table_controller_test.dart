@@ -571,6 +571,28 @@ void main() {
     expect(client.submitted, isEmpty);
   });
 
+  test('in a review the steal is always the reviewer\'s to decide', () {
+    // Given
+    final own = _FakeClient();
+    final review = TableController(own, advisor, isReview: true);
+    addTearDown(review.dispose);
+
+    // When
+    own.show(const StealPhaseViewDto());
+
+    // Then
+    expect(own.submitted, isEmpty);
+  });
+
+  test('a review has no helps that would give away the AI\'s choice', () {
+    // When
+    final review = TableController(client, advisor, isReview: true);
+    addTearDown(review.dispose);
+
+    // Then
+    expect(review.areHelpsAllowed, isFalse);
+  });
+
   test('a Leaster result is held until the player proceeds', () {
     client.show(const LeasterResultPhaseViewDto(results: [], blind: []));
     client.show(const PickPhaseViewDto());

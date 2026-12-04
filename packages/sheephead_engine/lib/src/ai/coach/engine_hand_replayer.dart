@@ -68,7 +68,11 @@ class _Watched implements ISheepheadAi {
   final int? _switchAt;
   final decisions = <ReplayedDecisionDto>[];
 
-  CommandDto _decide(PlayerViewDto view, CommandDto aiChoice) {
+  CommandDto _decide(
+    PlayerViewDto view,
+    CommandDto aiChoice,
+    List<CommandDto> options,
+  ) {
     final i = decisions.length;
     final switchAt = _switchAt;
     final isOwn = i < _moves.length && (switchAt == null || i < switchAt);
@@ -82,6 +86,7 @@ class _Watched implements ISheepheadAi {
         isAsAi: _same(played, aiChoice),
         summary: explains ? advice.summary : '',
         reasons: explains ? advice.reasons : const [],
+        options: options,
       ),
     );
     return played;
@@ -103,18 +108,53 @@ class _Watched implements ISheepheadAi {
   };
 
   @override
-  CommandDto decidePick(PlayerViewDto view) =>
-      _decide(view, _ai.decidePick(view));
+  CommandDto decidePick(PlayerViewDto view) => _decide(
+    view,
+    _ai.decidePick(view),
+    [PickCommandDto(view.id), PassCommandDto(view.id)],
+  );
 
   @override
   CommandDto decideBury(PlayerViewDto view) =>
-      _decide(view, _ai.decideBury(view));
+      _decide(view, _ai.decideBury(view), _buries(view));
 
   @override
-  CommandDto declareSteal(PlayerViewDto view) =>
-      _decide(view, _ai.declareSteal(view));
+  CommandDto declareSteal(PlayerViewDto view) => _decide(
+    view,
+    _ai.declareSteal(view),
+    [DeclineStealCommandDto(view.id), StealCommandDto(view.id)],
+  );
 
   @override
   CommandDto decidePlay(PlayerViewDto view) =>
-      _decide(view, _ai.decidePlay(view));
+      _decide(view, _ai.decidePlay(view), switch (view.phase) {
+        TrickPlayPhaseViewDto(:final legalCards) => [
+          for (final card in legalCards)
+            PlayCardCommandDto(playerId: view.id, card: card),
+        ],
+        _ => const [],
+      });
+
+  /// Every pair of cards to bury: a pair holding an announced card always
+  /// goes alone; any other pair with or without a chop, where one is
+  /// allowed.
+  static List<CommandDto> _buries(PlayerViewDto view) {
+    final phase = view.phase;
+    if (phase is! BuryPhaseViewDto) return const [];
+    final hand = view.hand;
+    return [
+      for (var a = 0; a < hand.length; a++)
+        for (var b = a + 1; b < hand.length; b++)
+          for (final chop in [false, true])
+            if (phase.announcedBuryCards.contains(hand[a]) ||
+                    phase.announcedBuryCards.contains(hand[b])
+                ? chop
+                : !chop || phase.isChopAllowed)
+              BuryCommandDto(
+                playerId: view.id,
+                cards: [hand[a], hand[b]],
+                chop: chop,
+              ),
+    ];
+  }
 }

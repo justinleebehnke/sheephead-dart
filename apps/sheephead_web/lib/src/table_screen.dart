@@ -47,7 +47,8 @@ class TableScreen extends StatelessWidget {
                   ),
                 // Every card played so far: a counting aid, so not where
                 // players must remember the cards themselves.
-                if (controller.areHelpsAllowed && view.isCountingAidAllowed)
+                if ((controller.areHelpsAllowed || controller.isReview) &&
+                    view.isCountingAidAllowed)
                   IconButton(
                     tooltip: 'Tricks taken this hand',
                     icon: const Icon(Icons.history),

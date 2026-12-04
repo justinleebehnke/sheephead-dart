@@ -10,12 +10,16 @@ class ReplayedDecisionDto {
     required this.isAsAi,
     required this.summary,
     required this.reasons,
+    this.options = const [],
   });
   final CommandDto played;
   final CommandDto aiChoice;
   final bool isAsAi;
   final String summary;
   final List<String> reasons;
+
+  /// Every choice the player had at this decision.
+  final List<CommandDto> options;
 }
 
 /// A replayed hand: the player's score and each of their decisions.

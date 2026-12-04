@@ -9,9 +9,13 @@ import 'daily_match.interface.dart';
 import 'http_daily_match.dart';
 import 'http_feedback_sender.dart';
 import 'http_lobby.dart';
+import 'http_scenario_review.dart';
 import 'http_server_info.dart';
 import 'local_game_client.dart';
 import 'lobby.interface.dart';
+import 'review_game_client.dart';
+import 'scenario_review.dto.dart';
+import 'scenario_review.interface.dart';
 import 'seat_store.interface.dart';
 import 'server_info.interface.dart';
 import 'settings_store.interface.dart';
@@ -132,6 +136,50 @@ class GameFactory {
     }
     return controller;
   }
+
+  /// One of the AI's decisions to review, offline: the scenario's deal
+  /// from its seat, the AI seeded as when the scenario was found
+  /// (seed + seat) making the seat's choices until the decision, which is
+  /// the reviewer's. [decided] is their choice there.
+  ({TableController controller, Future<CommandDto> decided}) review(
+    ScenarioTicketDto ticket,
+  ) {
+    final config = GameConfig.daily();
+    const engines = EngineFactory();
+    const ais = AiFactory();
+    final seed = ticket.seed;
+    final session = engines.createSession(config, engines.createShuffler(seed));
+    final others = [
+      for (var i = 0; i < config.seatCount; i++)
+        if (i != ticket.seat)
+          ais.createPlayer(
+            session,
+            PlayerId(i),
+            ais.createAi(AiKind.rules, config, seed: seed + i),
+          ),
+    ];
+    others.forEach(session.addObserver);
+    final client = ReviewGameClient(
+      session,
+      PlayerId(ticket.seat),
+      ais.createAi(AiKind.rules, config, seed: seed + ticket.seat),
+      ticket.decision,
+    );
+    final controller = TableController(
+      client,
+      ais.createAdvisor(config),
+      pace: _pace,
+      feedback: HttpFeedbackSender(server),
+      isReview: true,
+    );
+    for (final other in others) {
+      other.onChanged();
+    }
+    client.onChanged();
+    return (controller: controller, decided: client.decided);
+  }
+
+  IScenarioReview scenarioReview() => HttpScenarioReview(server);
 
   IServerInfo serverInfo() => HttpServerInfo(server);
 
