@@ -3,6 +3,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 class CreateTableRequestDto {
   const CreateTableRequestDto({
     required this.rounds,
+    this.handsPerGame,
     this.seed,
     this.deal,
     this.aiSeats = const {},
@@ -15,6 +16,7 @@ class CreateTableRequestDto {
     this.isLastTrickAutoPlayed = true,
     this.isAutoLayDown = true,
     this.isObservingAllowed = false,
+    this.isKeptUntilOver = false,
     this.isFaceUp = false,
     this.turnSeconds = 0,
     this.seatCount = 4,
@@ -22,6 +24,9 @@ class CreateTableRequestDto {
   });
 
   final int rounds;
+
+  /// When set, the game is this many hands instead of [rounds] rounds.
+  final int? handsPerGame;
 
   /// Test hook: a fixed seed for every shuffle.
   final int? seed;
@@ -60,6 +65,10 @@ class CreateTableRequestDto {
   /// People who don't play may watch, seeing every card; the players are
   /// told who is watching.
   final bool isObservingAllowed;
+
+  /// The table is not forgotten while idle until its game is over: a daily
+  /// hand waits for its player however long they are away.
+  final bool isKeptUntilOver;
 
   /// A teaching table: every player sees every hand, the blind and the bury.
   final bool isFaceUp;

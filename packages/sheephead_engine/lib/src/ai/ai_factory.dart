@@ -40,6 +40,7 @@ import 'principles/picker_leads_jack.dart';
 import 'principles/shed_fewest_trump_points.dart';
 import 'principles/trump_in_for_friend.dart';
 import 'principles/lead_fail_ace.dart';
+import 'principles/make_them_pay.dart';
 import 'principles/only_card.dart';
 import 'principles/partner_reader.dart';
 import 'principles/leaster_play.dart';
@@ -53,16 +54,21 @@ import 'principles/seat_pick_adjuster.dart';
 import 'principles/table_reader.dart';
 import 'principles/throw_cheapest.dart';
 import 'principles/win_cheaply.dart';
+import 'blundering_ai.dart';
+import 'per_decision_ai.dart';
 import 'random_ai.dart';
 import 'sheephead_ai.interface.dart';
 import 'steal_advisor.dart';
 
-/// Builds the AI object graph. The principled AI ("v7") and its thresholds
+/// Builds the AI object graph. The principled AI ("v9") and its thresholds
 /// were chosen by seeded simulation; see `AI_PRINCIPLES.md` at the repo root.
 class AiFactory implements IAiFactory {
   const AiFactory();
 
   static const _stealThreshold = 13;
+
+  /// The share of a novice's decisions that are random legal moves.
+  static const _noviceBlunderRate = 0.25;
 
   /// The hint advisor's blind estimates are seeded so a hint is repeatable.
   static const _advisorSeed = 0;
@@ -84,6 +90,7 @@ class AiFactory implements IAiFactory {
         steal: _steal(config),
         play: _play(config),
       ),
+      AiKind.novice => _novice(config, seed),
       AiKind.strongest => AdvisedAi(
         pick: _pick(config, Random(seed)),
         bury: _bury(config),
@@ -91,6 +98,20 @@ class AiFactory implements IAiFactory {
         play: _learnedPlay(config),
       ),
     };
+  }
+
+  /// A beginner blunders on picks and cards, at random; burying, chopping
+  /// and stealing stay the rules AI's, as a beginner rarely goes alone by
+  /// accident.
+  ISheepheadAi _novice(GameConfig config, int seed) {
+    final rules = createAi(AiKind.rules, config, seed: seed);
+    final random = RandomAi(Random(seed));
+    return BlunderingAi(
+      rules,
+      PerDecisionAi(pick: random, bury: rules, steal: rules, play: random),
+      Random(seed + 1),
+      rate: _noviceBlunderRate,
+    );
   }
 
   @override
@@ -142,11 +163,16 @@ class AiFactory implements IAiFactory {
     );
   }
 
-  /// Order matters: the first principle that applies decides the card.
   IAdvisor _play(GameConfig config) {
     final trump = TrumpEvaluator(config.trumpOrder);
     final values = CardValues(trump, TrickResolver(trump));
     final names = CardNames(values);
+    // "Make them pay" adjusts the card the principles chose to trump with.
+    return MakeThemPay(_principled(config, values, names), trump);
+  }
+
+  /// Order matters: the first principle that applies decides the card.
+  IAdvisor _principled(GameConfig config, CardValues values, CardNames names) {
     return PrincipledPlayAdvisor(
       TableReader(config, values, PartnerReader(config, values)),
       [

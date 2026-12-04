@@ -10,6 +10,31 @@ near-tie, the maintainer's rules decide.
 Burying and stealing are still `guide`'s throughout. Picking is `guide`'s
 plus the one J♦ filter below (principle 0).
 
+## The current standard: v9 (`AiKind.rules`, 2026-12-03)
+
+Each version is the last plus changes that won a 12,000-game duel:
+
+| Version | Adds | Duel vs previous |
+|---|---|---|
+| v6 | Picking by seat, `guide`'s bury and chop, principled card play | (see below) |
+| v7 | `PickerLeadsJack`, `TrumpInForFriend`, `ShedFewestTrumpPoints` (from the network) | +1.40 |
+| v8 | **Keep the fail ace** in the bury (`aceKeepWorth` 12, not 3) | +0.92 |
+| v9 | **Make them pay** (`MakeThemPay`): trump with a jack or better, not a low diamond, when a player still to play has shown out of the suit | +0.05 (8/8 chunks positive) |
+
+v8 and v9 came from the **daily-match oracle**
+(`packages/sheephead_sim/tool/daily_oracle.dart`): brute-force every line
+one seat can take through a stand-alone hand against three of the AI, then
+`explain` the hands where the AI fell furthest short, replaying with only
+the first differing decision changed. Most gaps are hindsight (the blind's
+contents); the few that survive a single-decision swap are leads for duels.
+On the first 100 oracle seeds v9 scores +28 against v7's −26 (same v7
+opponents; best possible +568), better on 4 hands, worse on none.
+
+Tested from the oracle and **not** kept: last to choose always picks
+(+0.06, mixed), third seat with the J♦ from strength 9 (−0.27), chop from
+strength 11 (−4.44), make them pay always (−0.25 picker, −0.09 all) or on
+a rich trick (−0.23).
+
 ## Scoreboard (look-ahead's points a game; lower is better for us)
 
 | Opponents (×3)                               | Games  | Look-ahead |
@@ -432,3 +457,100 @@ situations right, for other reasons (e.g. `LeadFailAce`). All four ship **for
 teaching**: play is unchanged (or within noise), but the hints now give the
 trump-counting reason a strong player would ("The picker showed out of trump
 on a trump lead, so they have none left to trump your ace").
+
+## Forced picking: does v7 pass up winners? (2026-12-03)
+
+Study (`packages/sheephead_sim/tool/eager_pick.dart`): 48,000 one-hand
+deals, every seat v7. The watched seat always picks when it may and always
+steals when offered, and each deal is replayed from the same seed with it
+playing normally, so the difference is the forced choice's value.
+
+| What v7 would have done | n | Picking side won | Forced vs normal, a hand |
+|---|---|---|---|
+| Pass a pick | 14,876 | 52% | **−6.40** |
+| Decline a steal | 15,741 | 4.5% | **−36.73** |
+
+Half the passed picks would have won, but the wins pay +1 or +2 and the
+losses −2 to −4 plus the no-trick penalty, so v7's passes are right. Forcing
+a steal (alone, without the blind) is ruinous. The only group where forcing
+paid was the last to choose with everyone passed (452 hands, won 84%,
++0.68 a hand, but passing was scored 0 there, ignoring the doubles redeal).
+
+Duelled: **"the last to choose always picks when everyone passed"**, v7
+otherwise, against v7, 12,000 games, same seeds: **+0.06** (chunks +0.15,
++0.25, −0.11, −0.05): no effect. Not kept; v7's dealer threshold
+(strength 8) already takes the hands that pay. `match` takes the variant as
+`v7:ABCSGFOZYXV+last`.
+
+## Leads from the daily-match oracle (2026-12-03)
+
+`packages/sheephead_sim/tool/daily_oracle.dart` brute-forces every line one
+seat can take through a stand-alone hand against three v7s (100 seeds; a
+second or so a hand). Its `explain` mode replays v7's worst hands with only
+the first differing decision changed. Most big gaps were hindsight (the
+blind's contents); three looked like lessons and were duelled against v7,
+12,000 games, same seeds:
+
+| Candidate (from seed) | Duel vs v7 | Chunks |
+|---|---|---|
+| `+void` Bury: keeping a fail ace is worth 15, not 3, so the picker buries a low fail card and keeps the ace (20) | **+0.89** | +0.64 +0.90 +1.09 +0.94 |
+| `+third9` Third seat holding the J♦ picks from strength 9, like the dealer (19) | −0.27 | |
+| `+chop11` Chop from strength 11, not 12 (96, 8) | **−4.44** | |
+
+`+void` wins clearly in every chunk. The other two lose: one lucky hand is
+not a rule.
+
+Tuning `+void` (what keeping a fail ace is worth in the bury score; v7 used
+3), each against v7, 12,000 games, same seeds:
+
+| Worth | 3 (v7) | 8 | **12** | 15 | 20 | 30 |
+|---|---|---|---|---|---|---|
+| Duel | 0 | +0.40 | **+0.92** | +0.89 | +0.71 | −0.04 |
+
+**Shipped: 12** (`GuideBuryAdvisor.aceKeepWorth`). 12 and 15 are level;
+12 says the rule plainly: an ace in hand is worth more than its 11 points in
+the bury, so a low fail card goes instead, unless burying the ace clears a
+suit. The bury hint now says "Keep the A♠: an ace can take a trick of its
+own, worth more than its 11 points in the bury." This makes the shipped AI
+**v8 = v7 + keep the ace** (`AiKind.rules`); every `v7:` player in
+`tool/ml` now buries this way too, so controls are v8.
+
+### "Make them pay for it" (from the v8 oracle, 200 seeds; 2026-12-03)
+
+Seeds 142 and 261: the picker trumped a fail lead with the 9♦ while players
+were still to come, was overtrumped, and lost 18; trumping with a jack or
+queen instead, v8 playing on, won 9 to 18. Human saying: if they overtrump
+you, make them pay for it. Duelled against v8, 12,000 games, same seeds:
+
+| Candidate | Duel vs v8 | Chunks |
+|---|---|---|
+| `+pay` Picker trumping a fail trick with players behind uses its weakest jack or better, never a low diamond | **−0.25** | −0.50 −0.17 −0.20 −0.14 |
+| `+payall` The same for every player | −0.09 | −0.29 −0.06 −0.06 +0.03 |
+
+Not kept. Applied every time, it spends the jacks and queens the picker
+needs later to draw trump, to guard against an overtrump that often never
+comes. A narrower version (only for a rich trick, or when a player behind is
+known to be out of the suit) is untested.
+
+Narrower versions, every player, against v8, 12,000 games, same seeds:
+
+| Candidate | Duel vs v8 | Chunks |
+|---|---|---|
+| `+payvoid` Only when a player still to play has shown out of the led suit | **+0.06** | +0.04 +0.07 +0.08 +0.07 |
+| `+payrich` Only when the trick already holds 15+ points | −0.23 | |
+
+`+payvoid` is small but positive in every chunk: the saying holds when the
+overtrump threat is known, not guessed.
+
+Confirmed on fresh seeds (12,000 games from seed 2,000,000): **+0.04**
+(chunks +0.00 +0.04 +0.10 +0.04). All eight chunks across both duels are
+positive, about **+0.05 a game**.
+
+**Shipped as `MakeThemPay`** (`lib/src/ai/principles/make_them_pay.dart`),
+wrapping the principled play: when the principles pick a low diamond to
+trump a fail trick and a player still to play has shown out of that suit,
+it trumps with the weakest jack or better instead, and the hint says so
+("The player on your left showed out of hearts earlier, so they can trump
+this trick after you. Make them pay for it…"). This makes the shipped AI
+**v9 = v8 + make them pay** (`AiKind.rules`). In `tool/ml`, `v7:` players
+still play cards without it; add `+payvoid` to match v9.

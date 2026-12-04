@@ -47,16 +47,32 @@ class TrickCenter extends StatelessWidget {
     TableSide.right: Offset(1, 0),
   };
 
-  /// The card size for a space: four cards in a cross, never touching.
-  /// Across, the cross is 3.2 cards wide; down, two cards and a gap tall.
+  /// The card size for a space: four cards in a cross, never touching, or
+  /// staggered where that gives bigger cards (see [_isStaggered]).
   static double cardWidthFor(Size box) {
-    final w = [
-      maxCardWidth,
-      box.width / 3.3,
-      box.height / (1.4 * 2.2),
-    ].reduce((a, b) => a < b ? a : b);
+    final cross = _crossWidth(box);
+    final staggered = _staggeredWidth(box);
+    final w = staggered > cross ? staggered : cross;
     return w < 0 ? 0 : w;
   }
+
+  /// Across, the cross is 3.2 cards wide; down, two cards and a gap tall.
+  static double _crossWidth(Size box) => [
+    maxCardWidth,
+    box.width / 3.3,
+    box.height / (1.4 * 2.2),
+  ].reduce((a, b) => a < b ? a : b);
+
+  /// Staggered for a wide, short space: the across card a little right and
+  /// up, the player's own a little left and down, side by side; left and
+  /// right further out. 4.3 cards wide, 1.3 cards tall.
+  static double _staggeredWidth(Size box) => [
+    maxCardWidth,
+    box.width / 4.4,
+    box.height / (1.4 * 1.35),
+  ].reduce((a, b) => a < b ? a : b);
+
+  static bool _isStaggered(Size box) => _staggeredWidth(box) > _crossWidth(box);
 
   @override
   Widget build(BuildContext context) =>
@@ -70,9 +86,21 @@ class TrickCenter extends StatelessWidget {
     final center = box.center(Offset.zero);
     // Left and right sit a card and a gap from the middle; me and across
     // sit far enough down and up that the four never touch.
+    final isStaggered = _isStaggered(box);
     Offset restOf(TableSide side) {
       final d = _toward[side]!;
-      return center + Offset(d.dx * w * 1.1, d.dy * h * 0.58);
+      if (!isStaggered) {
+        return center + Offset(d.dx * w * 1.1, d.dy * h * 0.58);
+      }
+      // Across up and right, me down and left, side by side; left and
+      // right beyond them.
+      return center +
+          switch (side) {
+            TableSide.across => Offset(w * 0.55, -h * 0.15),
+            TableSide.me => Offset(-w * 0.55, h * 0.15),
+            TableSide.left => Offset(-w * 1.65, 0),
+            TableSide.right => Offset(w * 1.65, 0),
+          };
     }
 
     final winner = this.winner;

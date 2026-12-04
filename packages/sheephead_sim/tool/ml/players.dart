@@ -193,7 +193,31 @@ CardChoice policy(String spec, int seed) {
 }
 
 /// A whole AI: v6 for picking, burying and stealing, [spec] for card play.
+/// A `+last` suffix makes it always pick when everyone before it passed.
 ISheepheadAi makeAi(String spec, int seed) {
+  final ace = RegExp(r'\+ace(\d+)$').firstMatch(spec);
+  if (ace != null) {
+    return _BuryOverride(
+      makeAi(spec.substring(0, ace.start), seed),
+      aceKeepWorth: int.parse(ace.group(1)!),
+    );
+  }
+  for (final (suffix, wrap) in <(String, ISheepheadAi Function(ISheepheadAi))>[
+    ('+void', (ai) => _BuryOverride(ai, aceKeepWorth: 15)),
+    ('+chop11', (ai) => _BuryOverride(ai, chopStrength: 11)),
+    ('+third9', _ThirdSeatJack.new),
+    ('+payvoid', (ai) => _MakeThemPay(ai, pickerOnly: false, onlyVoid: true)),
+    ('+payrich', (ai) => _MakeThemPay(ai, pickerOnly: false, richAt: 15)),
+    ('+payall', (ai) => _MakeThemPay(ai, pickerOnly: false)),
+    ('+pay', (ai) => _MakeThemPay(ai, pickerOnly: true)),
+  ]) {
+    if (spec.endsWith(suffix)) {
+      return wrap(makeAi(spec.substring(0, spec.length - suffix.length), seed));
+    }
+  }
+  if (spec.endsWith('+last')) {
+    return _LastPicks(makeAi(spec.substring(0, spec.length - 5), seed));
+  }
   final base = const AiFactory().createAi(AiKind.rules, config, seed: seed);
   if (spec == 'v6') return base;
   final play = policy(spec, seed);
@@ -201,4 +225,147 @@ ISheepheadAi makeAi(String spec, int seed) {
     base,
     (v) => PlayCardCommandDto(playerId: v.id, card: play(v)),
   );
+}
+
+/// Picks whenever it is the last who may: everyone before it passed.
+class _LastPicks implements ISheepheadAi {
+  _LastPicks(this._inner);
+  final ISheepheadAi _inner;
+
+  @override
+  CommandDto decidePick(PlayerViewDto v) => v.opponents.every((o) => o.isPassed)
+      ? PickCommandDto(v.id)
+      : _inner.decidePick(v);
+  @override
+  CommandDto decideBury(PlayerViewDto v) => _inner.decideBury(v);
+  @override
+  CommandDto declareSteal(PlayerViewDto v) => _inner.declareSteal(v);
+  @override
+  CommandDto decidePlay(PlayerViewDto v) => _inner.decidePlay(v);
+}
+
+/// v7's bury and chop rule with one setting changed.
+class _BuryOverride implements ISheepheadAi {
+  _BuryOverride(this._inner, {int aceKeepWorth = 12, int chopStrength = 12})
+    : _bury = GuideBuryAdvisor(
+        config,
+        TrumpEvaluator(config.trumpOrder),
+        HandEvaluator(config),
+        aceKeepWorth: aceKeepWorth,
+        chopStrength: chopStrength,
+      );
+  final ISheepheadAi _inner;
+  final GuideBuryAdvisor _bury;
+
+  @override
+  CommandDto decidePick(PlayerViewDto v) => _inner.decidePick(v);
+  @override
+  CommandDto decideBury(PlayerViewDto v) => _bury.advise(v).command;
+  @override
+  CommandDto declareSteal(PlayerViewDto v) => _inner.declareSteal(v);
+  @override
+  CommandDto decidePlay(PlayerViewDto v) => _inner.decidePlay(v);
+}
+
+/// The third seat holding the J♦ picks from strength 9, as the dealer does.
+class _ThirdSeatJack implements ISheepheadAi {
+  _ThirdSeatJack(this._inner);
+  final ISheepheadAi _inner;
+  static final _hands = HandEvaluator(config);
+
+  @override
+  CommandDto decidePick(PlayerViewDto v) {
+    final isThird = v.opponents.where((o) => o.isPassed).length == 2;
+    if (isThird &&
+        v.hand.contains(config.partnerCard) &&
+        _hands.strength(v.hand) >= 9) {
+      return PickCommandDto(v.id);
+    }
+    return _inner.decidePick(v);
+  }
+
+  @override
+  CommandDto decideBury(PlayerViewDto v) => _inner.decideBury(v);
+  @override
+  CommandDto declareSteal(PlayerViewDto v) => _inner.declareSteal(v);
+  @override
+  CommandDto decidePlay(PlayerViewDto v) => _inner.decidePlay(v);
+}
+
+/// "Make them pay for it": trumping a fail trick with someone still to play,
+/// never trump with a low diamond; use at least a jack (the weakest such),
+/// so an overtrump costs them a queen or better.
+class _MakeThemPay implements ISheepheadAi {
+  _MakeThemPay(
+    this._inner, {
+    required this.pickerOnly,
+    this.onlyVoid = false,
+    this.richAt = 0,
+  });
+  final ISheepheadAi _inner;
+  final bool pickerOnly;
+
+  /// Only when a player still to play has shown out of the led suit.
+  final bool onlyVoid;
+
+  /// Only when the cards already in the trick are worth this much.
+  final int richAt;
+  static final _trump = TrumpEvaluator(config.trumpOrder);
+  static final _lowestJack = config.trumpOrder.lastIndexWhere(
+    (c) => c.rank == Rank.jack,
+  );
+
+  @override
+  CommandDto decidePlay(PlayerViewDto v) {
+    final chosen = _inner.decidePlay(v);
+    if (pickerOnly && !v.isIPicker) return chosen;
+    if (chosen is! PlayCardCommandDto) return chosen;
+    final phase = v.phase as TrickPlayPhaseViewDto;
+    final trick = phase.trick;
+    if (trick.isEmpty || trick.length == 3) return chosen;
+    if (_trump.isTrump(trick.first.card)) return chosen;
+    if (trick.any((p) => _trump.isTrump(p.card))) return chosen;
+    final points = trick.fold<int>(0, (s, p) => s + _trump.cardPoints(p.card));
+    if (points < richAt) return chosen;
+    if (onlyVoid && !_voidBehind(v, phase)) return chosen;
+    final order = config.trumpOrder;
+    if (!_trump.isTrump(chosen.card) ||
+        order.indexOf(chosen.card) <= _lowestJack) {
+      return chosen;
+    }
+    final high = [
+      for (final c in phase.legalCards)
+        if (_trump.isTrump(c) && order.indexOf(c) <= _lowestJack) c,
+    ];
+    if (high.isEmpty) return chosen;
+    high.sort((a, b) => order.indexOf(b).compareTo(order.indexOf(a)));
+    return PlayCardCommandDto(playerId: v.id, card: high.first);
+  }
+
+  @override
+  CommandDto decidePick(PlayerViewDto v) => _inner.decidePick(v);
+  @override
+  CommandDto decideBury(PlayerViewDto v) => _inner.decideBury(v);
+  @override
+  CommandDto declareSteal(PlayerViewDto v) => _inner.declareSteal(v);
+
+  /// Someone still to play this trick failed to follow the led fail suit
+  /// on an earlier trick, so they can trump it.
+  bool _voidBehind(PlayerViewDto v, TrickPlayPhaseViewDto phase) {
+    final lead = phase.trick.first.card;
+    bool ofSuit(Card c) => !_trump.isTrump(c) && c.suit == lead.suit;
+    final played = {v.id, for (final p in phase.trick) p.playerId};
+    final behind = [
+      for (final o in v.opponents)
+        if (!played.contains(o.id)) o.id,
+    ];
+    for (final t in phase.history) {
+      final first = t.plays.first.card;
+      if (!ofSuit(first)) continue;
+      for (final p in t.plays.skip(1)) {
+        if (behind.contains(p.playerId) && !ofSuit(p.card)) return true;
+      }
+    }
+    return false;
+  }
 }

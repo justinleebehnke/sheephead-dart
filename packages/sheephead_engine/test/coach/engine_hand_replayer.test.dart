@@ -1,0 +1,113 @@
+import 'package:sheephead_engine/sheephead_engine.dart';
+import 'package:test/test.dart';
+
+void main() {
+  const replayer = EngineHandReplayer(EngineFactory(), AiFactory());
+  final config = GameConfig.daily();
+  const seat = 1;
+  const seed = 11;
+  final aiLine = replayer.replay(config, seed, seat, const []);
+
+  test('with no moves of their own, the player\'s seat is played as the AI '
+      'would, every decision matching it', () {
+    // Then
+    expect(aiLine.decisions, isNotEmpty);
+    expect(aiLine.decisions.map((d) => d.isAsAi), everyElement(isTrue));
+  });
+
+  test('replaying the AI\'s own moves scores what the AI scored', () {
+    // When
+    final replayed = replayer.replay(config, seed, seat, [
+      for (final d in aiLine.decisions) d.played,
+    ]);
+
+    // Then
+    expect(replayed.points, aiLine.points);
+    expect(replayed.decisions.map((d) => d.isAsAi), everyElement(isTrue));
+  });
+
+  test('a move the AI would not make is played, and noted as leaving its '
+      'line, beside the AI\'s choice and the adviser\'s reasons', () {
+    // Given: seat 1 decides first whether to pick
+    final first = aiLine.decisions.first.aiChoice;
+    final other = first is PickCommandDto
+        ? const PassCommandDto(PlayerId(seat)) as CommandDto
+        : const PickCommandDto(PlayerId(seat));
+
+    // When
+    final replayed = replayer.replay(config, seed, seat, [other]);
+
+    // Then
+    final decision = replayed.decisions.first;
+    expect(decision.isAsAi, isFalse);
+    expect(decision.played, same(other));
+    expect(decision.aiChoice.runtimeType, first.runtimeType);
+    expect(decision.summary, isNotEmpty);
+  });
+
+  test('switching to the AI at the first decision plays the AI\'s line', () {
+    // Given
+    final first = aiLine.decisions.first.aiChoice;
+    final other = first is PickCommandDto
+        ? const PassCommandDto(PlayerId(seat)) as CommandDto
+        : const PickCommandDto(PlayerId(seat));
+
+    // When
+    final switched = replayer.replay(config, seed, seat, [other], switchAt: 0);
+
+    // Then
+    expect(switched.points, aiLine.points);
+  });
+
+  test('the same moves always replay the same way', () {
+    // When
+    final again = replayer.replay(config, seed, seat, const []);
+
+    // Then
+    expect(again.points, aiLine.points);
+    expect(again.decisions.length, aiLine.decisions.length);
+  });
+
+  test('a move the AI chose is matched even as a different object', () {
+    // Given: the same card, rebuilt
+    final plays = [
+      for (final d in aiLine.decisions)
+        if (d.played case PlayCardCommandDto(:final playerId, :final card))
+          PlayCardCommandDto(
+            playerId: playerId,
+            card: Card(card.suit, card.rank),
+          )
+        else
+          d.played,
+    ];
+
+    // When
+    final replayed = replayer.replay(config, seed, seat, plays);
+
+    // Then
+    expect(replayed.decisions.map((d) => d.isAsAi), everyElement(isTrue));
+  });
+
+  test('the player\'s score is their own seat\'s, as the day\'s analysis '
+      'found it', () {
+    // When: seed 104 from seat 1, where the AI passes and scores -1
+    final line = replayer.replay(config, 104, seat, const []);
+
+    // Then
+    expect(line.points, -1);
+  });
+
+  test('a pass the AI would make is matched', () {
+    // Given: seed 104, where the AI passes
+    final line = replayer.replay(config, 104, seat, const []);
+
+    // When
+    final replayed = replayer.replay(config, 104, seat, [
+      for (final d in line.decisions) d.played,
+    ]);
+
+    // Then
+    expect(line.decisions.first.aiChoice, isA<PassCommandDto>());
+    expect(replayed.decisions.map((d) => d.isAsAi), everyElement(isTrue));
+  });
+}

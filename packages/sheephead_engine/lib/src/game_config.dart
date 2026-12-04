@@ -34,6 +34,7 @@ class GameConfig {
     required this.handSize,
     required this.blindSize,
     required this.roundsPerGame,
+    int? handsPerGame,
     required this.deckComposition,
     this.trumpOrder = TrumpOrders.spitzer,
     this.partnerCard = const Card(Suit.diamonds, Rank.jack),
@@ -50,7 +51,9 @@ class GameConfig {
     this.isAutoLayDown = false,
     this.isFaceUp = false,
     this.isCountingAidAllowed = true,
-  }) : seatCount = seatCount ?? playerCount;
+  }) : seatCount = seatCount ?? playerCount,
+       handsPerGame =
+           handsPerGame ?? roundsPerGame * (seatCount ?? playerCount);
 
   /// Players in each hand.
   final int playerCount;
@@ -63,6 +66,10 @@ class GameConfig {
 
   /// A round is one trip around the table: every player deals once.
   final int roundsPerGame;
+
+  /// How many hands the game is: [roundsPerGame] rounds unless set
+  /// otherwise (a daily match is played one hand at a time).
+  final int handsPerGame;
   final DeckComposition deckComposition;
 
   /// Every trump card, strongest first. See `TrumpOrders`.
@@ -119,6 +126,7 @@ class GameConfig {
 
   static GameConfig spitzer4({
     int roundsPerGame = 4,
+    int? handsPerGame,
     bool isStealTheBlindEnabled = true,
     int noTrickPenalty = 4,
     bool isRoundOfDoublesCutEnabled = true,
@@ -138,6 +146,7 @@ class GameConfig {
     handSize: 6,
     blindSize: 2,
     roundsPerGame: roundsPerGame,
+    handsPerGame: handsPerGame,
     deckComposition: DeckComposition.spitzer(),
     trumpOrder: TrumpOrders.spitzer,
     isStealTheBlindEnabled: isStealTheBlindEnabled,
@@ -154,5 +163,15 @@ class GameConfig {
     isAutoLayDown: isAutoLayDown,
     isFaceUp: isFaceUp,
     isCountingAidAllowed: isCountingAidAllowed,
+  );
+
+  /// A daily-match hand: the house game, played as a single hand, so no
+  /// round of doubles from the cut, and a hand everyone passes is thrown
+  /// out and the same dealer redeals, without doubles and without counting
+  /// it.
+  static GameConfig daily() => spitzer4(
+    handsPerGame: 1,
+    isRoundOfDoublesCutEnabled: false,
+    allPass: AllPassRule.redeal,
   );
 }

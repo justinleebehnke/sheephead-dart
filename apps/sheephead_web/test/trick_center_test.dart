@@ -16,7 +16,54 @@ Future<void> _show(WidgetTester tester, TrickCenter center) =>
 const _ace = Card(Suit.clubs, Rank.ace);
 const _ten = Card(Suit.clubs, Rank.ten);
 
+const _king = Card(Suit.clubs, Rank.king);
+const _nine = Card(Suit.clubs, Rank.nine);
+
 void main() {
+  testWidgets('in a wide, short space the cards stagger, so they are '
+      'bigger than a cross allows, yet never touch and stay toward their '
+      'players', (tester) async {
+    // Given: 100 high, so a cross allows cards 100 / (1.4 × 2.2) ≈ 32 wide
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 650,
+              height: 100,
+              child: TrickCenter(
+                cards: {
+                  TableSide.me: _ace,
+                  TableSide.left: _ten,
+                  TableSide.across: _king,
+                  TableSide.right: _nine,
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // When
+    Rect at(String side) => tester.getRect(find.byKey(Key('played-$side')));
+    final sides = ['me', 'left', 'across', 'right'];
+
+    // Then
+    expect(at('me').width, greaterThan(45));
+    for (final a in sides) {
+      for (final b in sides) {
+        if (a != b) {
+          expect(at(a).overlaps(at(b)), isFalse, reason: '$a touches $b');
+        }
+      }
+    }
+    expect(at('left').center.dx, lessThan(at('me').center.dx));
+    expect(at('right').center.dx, greaterThan(at('across').center.dx));
+    expect(at('across').center.dy, lessThan(at('me').center.dy));
+  });
+
   testWidgets('each played card rests in front of the player who played it', (
     tester,
   ) async {

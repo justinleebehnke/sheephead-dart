@@ -7,11 +7,21 @@ import 'package:shelf/shelf_io.dart' as shelf_io;
 
 import 'api.dart';
 import 'create_table_parser.dart';
+import 'daily_desk.dart';
 import 'feedback_desk.dart';
 import 'game_archive_desk.dart';
 import 'file_record_store.dart';
 import 'file_table_store.dart';
 import 'memory_record_store.dart';
+import 'name_desk.dart';
+import 'no_sign_in_mailer.dart';
+import 'sign_in_desk.dart';
+import 'sign_in_mailer.interface.dart';
+import 'sign_in_routes.dart';
+import 'daily_play_routes.dart';
+import 'daily_tables.dart';
+import 'coached_hand_review.dart';
+import 'record_store.interface.dart';
 import 'no_table_store.dart';
 import 'random_token_source.dart';
 import 'system_clock.dart';
@@ -45,6 +55,7 @@ Future<IRunningServer> startServer({
   String? dataDir,
   String build = 'dev',
   String? adminToken,
+  ISignInMailer mailer = const NoSignInMailer(),
 }) async {
   const codec = ProtocolCodec();
   final tokens = RandomTokenSource(Random.secure());
@@ -86,12 +97,45 @@ Future<IRunningServer> startServer({
     const SystemClock(),
     adminToken: adminToken,
   );
+  IRecordStore records(String name, String timeKey) => dataDir == null
+      ? MemoryRecordStore()
+      : FileRecordStore('$dataDir/$name', timeKey: timeKey);
+  final days = DailyDesk(
+    records('daily', 'uploadedAt'),
+    const SystemClock(),
+    const DailyDayCodec(),
+    adminToken: adminToken,
+  );
+  final accounts = SignInDesk(
+    records('sign_in', 'at'),
+    tokens,
+    const SystemClock(),
+    mailer,
+  );
+  final names = NameDesk(records('names', 'at'), const SystemClock());
   final api = Api(
     registry,
     const CreateTableParser(codec),
     codec,
     feedback,
     archive,
+    days,
+    [
+      SignInRoutes(accounts, names),
+      DailyPlayRoutes(
+        accounts,
+        DailyTables(
+          days,
+          registry,
+          records('daily_tables', 'date'),
+          const CoachedHandReview(
+            HindsightCoach(EngineHandReplayer(EngineFactory(), AiFactory())),
+            codec,
+          ),
+        ),
+        names,
+      ),
+    ],
     testMode: testMode,
     build: build,
   );

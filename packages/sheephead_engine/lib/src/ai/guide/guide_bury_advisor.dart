@@ -19,6 +19,7 @@ class GuideBuryAdvisor implements IAdvisor {
     this._hands, {
     this.sureTricksToChop = 4,
     this.chopStrength = 12,
+    this.aceKeepWorth = 12,
   });
 
   final GameConfig _config;
@@ -30,6 +31,10 @@ class GuideBuryAdvisor implements IAdvisor {
 
   /// Or: a hand this strong (see [IHandEvaluator]) is worth chopping too.
   final int chopStrength;
+
+  /// What keeping a fail ace is worth against burying it: more than its 11
+  /// points, because an ace can take a trick of its own. Tuned by duel.
+  final int aceKeepWorth;
 
   @override
   AdviceDto advise(PlayerViewDto view) {
@@ -74,6 +79,10 @@ class GuideBuryAdvisor implements IAdvisor {
       reasons: [
         'Burying them banks ${buried.map(_trump.cardPoints).fold(0, _sum)} '
             'points for the end of the hand.',
+        for (final ace in kept)
+          if (ace.rank == Rank.ace && !_trump.isTrump(ace))
+            'Keep the ${ace.label}: an ace can take a trick of its own, '
+                'worth more than its 11 points in the bury.',
         switch (suits.length) {
           0 => 'You keep nothing but trump.',
           1 =>
@@ -117,8 +126,8 @@ class GuideBuryAdvisor implements IAdvisor {
         score -= 100 + (_trump.trumpRank(card) ?? 0);
       } else {
         score += _trump.cardPoints(card);
-        // An ace wins tricks of its own; a ten of the same worth does not.
-        if (card.rank == Rank.ace) score -= 3;
+        // An ace wins tricks of its own; a low card never will.
+        if (card.rank == Rank.ace) score -= aceKeepWorth;
       }
     }
     return score - 15 * _failSuits(kept).length;

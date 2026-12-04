@@ -25,7 +25,7 @@ class TableScreen extends StatelessWidget {
       builder: (context, _) {
         final view = controller.view;
         return CardGuideScope(
-          isOn: controller.isCardGuide,
+          isOn: controller.showsCardGuide,
           child: Scaffold(
             backgroundColor: const Color(0xFF1B5E20),
             appBar: AppBar(
@@ -57,13 +57,15 @@ class TableScreen extends StatelessWidget {
                         )
                       : null,
                 ),
-                if (!controller.isWatching && !controller.isAutopilot)
+                if (!controller.isWatching &&
+                    !controller.isAutopilot &&
+                    controller.areHelpsAllowed)
                   IconButton(
                     tooltip: 'Play for me',
                     icon: const Icon(Icons.directions_walk),
                     onPressed: () => controller.setAutopilot(on: true),
                   ),
-                if (!controller.isWatching)
+                if (!controller.isWatching && controller.areHelpsAllowed)
                   TextButton.icon(
                     onPressed: controller.hint,
                     icon: const Icon(Icons.lightbulb_outline),
@@ -88,21 +90,23 @@ class TableScreen extends StatelessWidget {
                       value: () => showTokenKey(context),
                       child: const Text('Key to the table'),
                     ),
-                    CheckedPopupMenuItem(
-                      value: controller.toggleAutoHint,
-                      checked: controller.isAutoHint,
-                      child: const Text('Hint automatically'),
-                    ),
+                    if (controller.areHelpsAllowed)
+                      CheckedPopupMenuItem(
+                        value: controller.toggleAutoHint,
+                        checked: controller.isAutoHint,
+                        child: const Text('Hint automatically'),
+                      ),
                     CheckedPopupMenuItem(
                       value: controller.toggleStealOffers,
                       checked: controller.isStealOffered,
                       child: const Text('Offer me the blind steal'),
                     ),
-                    CheckedPopupMenuItem(
-                      value: controller.toggleCardGuide,
-                      checked: controller.isCardGuide,
-                      child: const Text('Card guide'),
-                    ),
+                    if (controller.areHelpsAllowed)
+                      CheckedPopupMenuItem(
+                        value: controller.toggleCardGuide,
+                        checked: controller.isCardGuide,
+                        child: const Text('Card guide'),
+                      ),
                     if (controller.isCountingAidAllowed) ...[
                       CheckedPopupMenuItem(
                         value: controller.toggleCardTracker,
@@ -137,6 +141,7 @@ class TableScreen extends StatelessWidget {
                               view: view,
                               piles: controller.pilePoints,
                               showsPilePoints: controller.showsHandPoints,
+                              showsPartner: controller.areHelpsAllowed,
                               sweepAfter: switch (controller.trickSeconds) {
                                 null => null,
                                 final s => Duration(
@@ -199,7 +204,7 @@ class TableScreen extends StatelessWidget {
                             ),
                           _InfoLine(
                             view: view,
-                            showHighestOut: controller.isCardGuide,
+                            showHighestOut: controller.showsCardGuide,
                           ),
                           // Points this hand show on each player's pile.
                           if (controller.showsCardTracker ||
@@ -804,10 +809,14 @@ class _TableArea extends StatelessWidget {
     this.sweepAfter,
     this.piles = const {},
     this.showsPilePoints = false,
+    this.showsPartner = true,
     required this.view,
     required this.nameOf,
     this.isObserving = false,
   });
+
+  /// Whether the J♦ stays beside a revealed partner; off without helps.
+  final bool showsPartner;
   final PlayerViewDto view;
   final String Function(PlayerId) nameOf;
 
@@ -845,7 +854,7 @@ class _TableArea extends StatelessWidget {
       width: width,
       name: nameOf(p.id),
       total: _total(p.id),
-      tokens: tokensForSeat(p),
+      tokens: tokensForSeat(p, showsPartner: showsPartner),
       pile: _pileOf(p.id),
       showsPilePoints: showsPilePoints,
       isPassed: p.isPassed && view.phase is PickPhaseViewDto,
@@ -911,9 +920,17 @@ class _TableArea extends StatelessWidget {
           Expanded(
             child: Row(
               children: [
-                _seat(RelativeSeat.left, seatWidth),
+                // On a short, wide screen the row can be lower than a seat:
+                // the seat shrinks to fit rather than spill out.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _seat(RelativeSeat.left, seatWidth),
+                ),
                 Expanded(child: _center()),
-                _seat(RelativeSeat.right, seatWidth),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _seat(RelativeSeat.right, seatWidth),
+                ),
               ],
             ),
           ),
@@ -1741,8 +1758,10 @@ class _Hand extends StatelessWidget {
         // Fit the whole hand on a phone screen: up to eight cards in a row.
         final count = view.hand.isEmpty ? 1 : view.hand.length;
         // As big as the width allows, up to a seventh of the screen's
-        // height, so the table above keeps its share.
-        final tallest = MediaQuery.sizeOf(context).height / 7;
+        // height (a ninth on a short screen), so the table above keeps its
+        // share.
+        final screenHeight = MediaQuery.sizeOf(context).height;
+        final tallest = screenHeight / (screenHeight < 700 ? 9 : 7);
         final width = ((constraints.maxWidth - 24) / count - 6).clamp(
           40.0,
           tallest < 56 ? 56.0 : (tallest > 150 ? 150.0 : tallest),

@@ -4,7 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:sheephead_engine/sheephead_engine.dart'
     show AiKind, AllPassRule, GameEndRule;
 
+import 'account_button.dart';
+import 'name_dialog.dart';
+import 'account_keeper.interface.dart';
 import 'badge_strip.dart';
+import 'daily_match_card.dart';
 import 'game_factory.dart';
 import 'lobby.interface.dart';
 import 'server_about.dto.dart';
@@ -15,7 +19,21 @@ import 'version.dart';
 import 'version_report.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.games, this.settings, this.pace});
+  const HomeScreen({
+    super.key,
+    required this.games,
+    this.settings,
+    this.pace,
+    this.account,
+    this.signIn,
+  });
+
+  /// Who is signed in; no account icon when null.
+  final IAccountKeeper? account;
+
+  /// Following a sign-in link, if the page was opened from one: true once
+  /// it signed the player in.
+  final Future<bool>? signIn;
 
   final GameFactory games;
 
@@ -70,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    widget.signIn?.then(_toldSignIn);
     try {
       final saved = widget.pace?.load();
       if (saved != null) _pace = jsonDecode(saved) as Map<String, Object?>;
@@ -453,6 +472,24 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
+  void _toldSignIn(bool signedIn) {
+    if (!mounted) return;
+    final account = widget.account;
+    final email = account?.email.value;
+    if (signedIn && account != null && account.name.value == null) {
+      showNameDialog(context, account, isFirst: true);
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          signedIn
+              ? 'Signed in as $email'
+              : 'That sign-in link has expired or was used. Ask for a new one.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final games = widget.games;
@@ -470,6 +507,8 @@ class _HomeScreenState extends State<HomeScreen> {
               label: const Text('Done'),
               onPressed: () => setState(() => _isEditing = false),
             ),
+          if (!_isEditing && widget.account != null)
+            AccountButton(widget.account!),
           if (!_isEditing)
             IconButton(
               key: const Key('settings'),
@@ -510,6 +549,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
+                    if (widget.account case final account?) ...[
+                      DailyMatchCard(
+                        daily: games.dailyMatch(),
+                        account: account,
+                        onPlay: (ticket) => _open(() => games.daily(ticket)),
+                        onPractise: (hand) => _open(
+                          () async =>
+                              games.practice(seed: hand.seed, seat: hand.seat),
+                        ),
+                        share: games.shareText(),
+                        clipboard: games.clipboard(),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
                     Text('Play online', style: theme.textTheme.titleMedium),
                     TextField(
                       controller: _name,

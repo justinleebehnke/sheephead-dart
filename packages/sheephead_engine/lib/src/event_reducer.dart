@@ -112,7 +112,7 @@ class EventReducer implements IEventReducer {
         clearActing: true,
       );
     }
-    final handsPerGame = _config.roundsPerGame * _config.seatCount;
+    final handsPerGame = _config.handsPerGame;
     final isFinalHand =
         state.handsPlayed + 1 >= handsPerGame &&
         _config.gameEnd == GameEndRule.endOnSchedule;

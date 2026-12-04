@@ -38,8 +38,7 @@ class GameFlow implements IGameFlow {
   }
 
   bool _isGameOver(MasterGameState state) {
-    final isScheduleDone =
-        state.handsPlayed >= _config.roundsPerGame * _config.seatCount;
+    final isScheduleDone = state.handsPlayed >= _config.handsPerGame;
     return switch (_config.gameEnd) {
       GameEndRule.endOnSchedule => isScheduleDone,
       GameEndRule.playOutDoubles => isScheduleDone && state.pendingDoubles == 0,

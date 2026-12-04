@@ -36,6 +36,7 @@ processes; training keeps data as uint8). Never run the test suites alongside.
 | `disagree.dart` | Disagreement study: every seat plays the shipped rules AI; at each card decision the network is asked too; disagreements are valued by look-ahead and written as TSV. `disagree GAMES SEED OUT SAMPLES WEIGHTS [PLAYOUT_POLICY]`. |
 | `analyze_dis.py`, `dig.py` | Group and rank disagreements by situation and v6/v7 principle. |
 | `duel.dart`, `bench.dart` | Older duel and timing helpers. |
+| `replay.dart` | Replays the daily-oracle seeds with any seat and opponent specs: `replay SEAT OPP FIRST COUNT`. |
 
 ## `v7:FLAGS` in players.dart
 
@@ -63,9 +64,13 @@ Each letter switches one principle on top of v6 (as duelled):
 | Y | `CoverFriend(isTrumpCounted)` | +0.001 vs v7 | yes, for teaching |
 | X | `LeadAceIntoBarePicker` | +0.000 vs v7 | yes, for teaching |
 | V | `PickerCashesAcesWhenEnemiesOut` | +0.000 vs v7 | yes, for teaching |
+| — `+aceN` | Bury: keeping a fail ace is worth N (v7 3; v8 12) | +0.92 at 12 vs v7 | yes (v8) |
+| — `+payvoid` | `MakeThemPay`: trump with a jack or better when a player behind has shown out | +0.06, +0.04 vs v8 | yes (v9) |
+| — `+pay`, `+payall`, `+payrich` | Make them pay always (picker / all) or on a 15+ trick | −0.25, −0.09, −0.23 vs v8 | no |
+| — `+third9`, `+chop11`, `+last` | Third seat with J♦ picks from 9; chop from 11; last to choose always picks | −0.27, −4.44, +0.06 | no |
 | K | `PickerLeadsJack(keptPartnerCard)`: a picker holding the J♦ keeps it hidden | −0.13 vs v7 | no |
 
-The shipped v7 is `v7:ABCSGFOZYXV`.
+The shipped v7 is `v7:ABCSGFOZYXV`; since the ace-keeping bury (2026-12-03, +0.92) every `v7:` player buries like v8, so `v7:ABCSGFOZYXV` is now v8; v9 (make them pay, shipped 2026-12-03) is `v7:ABCSGFOZYXV+payvoid`. `+aceN` sets what keeping a fail ace is worth in the bury (v8: 12). A `+last` suffix makes any player always pick when everyone before it passed (+0.06 vs v7: no effect, not kept).
 
 ## Typical runs
 

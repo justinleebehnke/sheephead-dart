@@ -1037,4 +1037,63 @@ void main() {
         .single;
     expect(passOut.isRedealDoubles, isTrue);
   });
+
+  group('a game of a set number of hands', () {
+    test('a one-hand game ends once its hand is settled', () {
+      // Given
+      table = Table.dealt([
+        strongSeatOneDeal,
+      ], config: GameConfig.spitzer4(handsPerGame: 1));
+
+      // When
+      table.playWholeHand();
+
+      // Then
+      expect(table.phaseNames.sublist(table.phaseNames.length - 2), [
+        'HandResult',
+        'GameResult',
+      ]);
+    });
+
+    test('the hands left count from the set number, not the rounds', () {
+      // When
+      table = Table.dealt([
+        strongSeatOneDeal,
+      ], config: GameConfig.spitzer4(roundsPerGame: 4, handsPerGame: 3));
+
+      // Then
+      expect(table.view(0).handsRemaining, 3);
+    });
+
+    test('a passed-out last hand ends the game when passing makes doubles', () {
+      // Given
+      table = Table.dealt([
+        strongSeatOneDeal,
+      ], config: GameConfig.spitzer4(handsPerGame: 1));
+
+      // When
+      table.everyonePasses();
+
+      // Then
+      expect(table.phase, isA<GameResultPhaseViewDto>());
+    });
+
+    test('a passed-out hand that is thrown out and redealt does not end a '
+        'one-hand game', () {
+      // Given
+      table = Table.dealt(
+        [strongSeatOneDeal, strongSeatOneDeal],
+        config: GameConfig.spitzer4(
+          handsPerGame: 1,
+          allPass: AllPassRule.redeal,
+        ),
+      );
+
+      // When
+      table.everyonePasses();
+
+      // Then
+      expect(table.phase, isA<PickPhaseViewDto>());
+    });
+  });
 }

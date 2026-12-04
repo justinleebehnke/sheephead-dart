@@ -1,5 +1,8 @@
 library;
 
+export 'src/daily_day.dto.dart';
+export 'src/daily_day_codec.dart';
+export 'src/daily_day_codec.interface.dart';
 export 'src/protocol_codec.dart';
 export 'src/protocol_codec.interface.dart';
 export 'src/table_seat.dto.dart';

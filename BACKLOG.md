@@ -500,6 +500,110 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       look-ahead values); disagreement studies on human play.
 - [ ] **L.9** Imitation learning from human (and notable players') games.
 
+## Epic M — The daily match
+
+> Decided 2026-12-03: a Wordle-style daily match. Everyone plays the same
+> seeded hands against the same computer opponents, once, helpers off, and
+> sees how they did against the AI and the best possible score. The days are
+> chosen on the maintainer's machine and uploaded. Players who beat the AI
+> again and again are how the AI and the teaching keep learning.
+
+Settled by the oracle study (`AI_PRINCIPLES.md`, "daily-match oracle"): only
+the player's own decisions branch against a deterministic AI, so every line
+through a hand can be tried (about a second a hand). Each hand stands alone
+(its own seed, no doubles carried) so a day's best is the sum of its hands'.
+
+Decided 2026-12-03: **4 hands a day**, one per seat. A hand everyone passes is
+thrown out and the same dealer redeals: no doubles, not counted
+(`AllPassRule.redeal`). The day file's format lives in `sheephead_protocol`,
+which the sim may now use.
+
+- [x] **M.1** *Choosing a day, locally.* `dart run bin/daily.dart <date>
+      <first seed> <count>` (in `sheephead_sim`) screens candidate seeds with
+      `HandOracle` and prints a **day file** (`DailyDayDto`, in protocol):
+      for each seat the hand where decisions matter most, (best − AI) +
+      (best − random), with the best possible, the AI's and a random
+      player's score.
+- [x] **M.2** *Upload and serve a day.* The maintainer uploads day files to
+      the server (`ADMIN_TOKEN`); the server serves today's day.
+- [ ] **M.3** *Logged in.* The daily match needs an account (builds on L.5
+      player identity). Sign in by **email magic link**: the player gives an
+      email, the server mails a one-time link (short-lived, single use), and
+      following it gives a session token. No passwords. An account is its
+      email; the mail service sits behind an interface, faked in specs.
+      Server side done (`/login`, `/login/verify`, `/me`; Resend via
+      `RESEND_API_KEY`, `MAIL_FROM`, `SIGN_IN_LINK`). Left: the web app's
+      sign-in screen and following `?signIn=<code>`.
+- [x] **M.4** *Play it.* The day is played on the server, so it can't be
+      retried: one try per account per day, against the AI, helpers off.
+      Decided: a private server table (today's seeds, `dailyConfig`, the AI
+      in the other seats); a player who leaves can come back and finish,
+      even after midnight; their own animation pace applies and can be
+      changed; no turn timer.
+- [x] **M.5** *How did I do.* A results bar, random ← you → AI → best, and the
+      player's rank among everyone who played the day.
+- [ ] **M.6** *My costly moments.* For each decision that left the AI's line
+      and cost a lot: the hindsight swap ("doing what the AI did here would
+      have scored X"), checked by look-ahead from what the player could see,
+      so only real mistakes are taught ("unlucky" otherwise); each links to
+      its principle.
+      Shipped first (2026-12-03): the hindsight swap, costly = 2+ points,
+      at most 3 per hand, labelled "In hindsight", shown under each hand's
+      bar (engine `HindsightCoach`). Left: the look-ahead fairness check.
+- [x] **M.7** A share grid with no spoilers (a square per hand), and streaks.
+      Chosen while the maintainer was away (2026-12-03; easy to change):
+      squares ⭐ matched the best, 🟩 at least the AI, 🟨 above random,
+      🟥 not; the text is the date, the squares, total · place · 🔥streak
+      (past one day), and play.sheephead.club, copied by a Share button. A
+      streak is days in a row with every hand finished, alive through
+      today until today ends.
+- [ ] **M.9** *A daily puzzle, not an exam* (from the first playtest,
+      2026-12-03: the day felt like an intense test, and comparing against a
+      hindsight-perfect line made matching the AI feel like failing). Who it
+      is for: the learner, the daily-habit player and the rusty player
+      first; the show-off second.
+      Done: the **novice** (`AiKind.novice`: the rules AI with a quarter of
+      its picks and cards random; it never chops or steals at random) is
+      the yardstick instead of random; no "best" marker; each hand says
+      "You beat the AI by n!" / "You matched the AI" / "n behind the AI";
+      at most one "Something to try" tip per hand; the place only on "See
+      how others did"; share squares ⭐ beat the AI, 🟩 matched it, 🟨 beat
+      the novice, 🟥 not.
+      **Choosing hands** (decided 2026-12-03): a good hand separates skill
+      from luck: across players of different strengths, better play
+      scores better. We claim only that, never that our AI's every move is
+      right. The skill gap is the weaker of the rules and strongest AIs'
+      scores minus the novices' average (30 seeded novices); a hand is
+      worth playing at a gap of 2+ that is also at least half the novices'
+      spread (else it is luck); the biggest gap wins. A losing hand is
+      welcome: holding a hand to one trick instead of a sweep is skill. A
+      day has at least one losing and one winning hand when any are worth
+      playing. No hindsight search, so 1,000 seeds take ~30 s.
+      Done: "Practise with helps" under each finished hand opens it
+      offline (the same deal and seat, the AI seeded as on the server, all
+      helps on); a hand's result names its seed and seat. Without helps,
+      the J♦ token does not stay beside a revealed partner (players watch
+      for it, as at a real table; asked for by our main tester).
+      Left: offer the practice straight from the daily table's end-of-hand
+      screen, not only back on the home card.
+      Later: a look-ahead player as a third strong player (with M.6), and
+      novices whose blunders are human-like.
+- [x] **M.10** *Names and today's leaderboard* (2026-12-03). A player
+      chooses any name they like (2–20 characters, trimmed, not unique),
+      asked right after their first sign-in and changed from the account
+      menu (`POST /me/name`; `/me` returns it). Today's leaderboard
+      (`GET /daily/leaderboard`) opens from "See how others did", only
+      once the player has finished the day: place, name, the day's squares
+      and total, the top ten and the player with their neighbours, ties
+      sharing a place. Emails never leave the server; a player with no
+      name is "A player".
+- [ ] **M.8** *Learning from the players who beat the AI.* Every daily decision
+      is kept with what the AI would have done. Players who beat the AI
+      repeatedly, and where they left its line and gained, are reported to
+      the maintainer; repeated patterns become duel candidates (feeds L.8).
+
+Decided: players log in by email magic link (M.3).
+
 ## Epic A — Acceptance tests (Dave Farley's four layers)
 
 > One spec suite in domain language → one DSL → a protocol driver per channel

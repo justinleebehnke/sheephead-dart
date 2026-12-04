@@ -85,6 +85,21 @@ void main() {
       expect(tokensForSeat(_player(isPartner: true)), [SeatToken.partner]);
     });
 
+    test('no J♦ when the table asks players to remember the partner '
+        'themselves, as at a real table', () {
+      expect(
+        tokensForSeat(_player(isPartner: true), showsPartner: false),
+        isEmpty,
+      );
+      expect(
+        tokensForSeat(
+          _player(isPicker: true, isHoldingPartnerCard: true),
+          showsPartner: false,
+        ),
+        [SeatToken.picker],
+      );
+    });
+
     test('the blind and the J♦, for a picker shown to hold it', () {
       expect(
         tokensForSeat(_player(isPicker: true, isHoldingPartnerCard: true)),

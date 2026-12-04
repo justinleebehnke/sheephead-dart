@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:sheephead_server/sheephead_server.dart';
@@ -11,10 +13,22 @@ class _FakeClock implements IClock {
 }
 
 class _FakeTable implements IGameTable {
-  _FakeTable(this.code);
+  _FakeTable(this.code, {this.isKeptWhileIdle = false});
 
   @override
   final String code;
+
+  @override
+  final bool isKeptWhileIdle;
+
+  @override
+  int? finalScore(int seat) => null;
+
+  @override
+  Future<void> get finished => Completer<void>().future;
+
+  @override
+  List<Object?> movesOf(int seat) => const [];
 
   @override
   IGameSession get session => throw UnimplementedError();
@@ -80,7 +94,7 @@ class _FakeTable implements IGameTable {
 class _FakeTables implements ITableFactory {
   @override
   IGameTable create(String code, CreateTableRequestDto request) =>
-      _FakeTable(code);
+      _FakeTable(code, isKeptWhileIdle: request.isKeptUntilOver);
 
   @override
   IGameTable? restore(Map<String, Object?> record) => null;
@@ -163,5 +177,22 @@ void main() {
     registry.adopt(table);
 
     expect(registry.find('old1'), same(table));
+  });
+
+  test('a table kept while idle is not forgotten', () {
+    // Given
+    final code =
+        (registry.open(
+                  const CreateTableRequestDto(rounds: 1, isKeptUntilOver: true),
+                )
+                as Opened)
+            .table
+            .code;
+
+    // When
+    clock.time = clock.time.add(const Duration(days: 3));
+
+    // Then
+    expect(registry.find(code), isNotNull);
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:sheephead_server/sheephead_server.dart';
@@ -563,6 +565,183 @@ void main() {
 
     test('there is no seat 7', () {
       expect(_table().seatAi(0, 7), isA<Rejected>());
+    });
+  });
+
+  test('a table can be a set number of hands, and keeps it over a restart', () {
+    // Given
+    final store = _MemoryStore();
+    final factory = _factory(store);
+    factory.create(
+      'DAY1',
+      const CreateTableRequestDto(rounds: 1, seed: 7, handsPerGame: 1),
+    );
+
+    // When
+    final restored = factory.restore(store.records['DAY1']!)!;
+
+    // Then
+    expect(restored.session.viewFor(PlayerId(0)).handsRemaining, 1);
+  });
+
+  group('a one-hand table', () {
+    const allAi = {
+      0: AiKind.rules,
+      1: AiKind.rules,
+      2: AiKind.rules,
+      3: AiKind.rules,
+    };
+
+    test('knows each seat\'s final score once its game is over', () {
+      // When
+      final table = _factory(_MemoryStore()).create(
+        'DONE',
+        const CreateTableRequestDto(
+          rounds: 1,
+          seed: 7,
+          handsPerGame: 1,
+          aiSeats: allAi,
+        ),
+      );
+
+      // Then
+      final scores = [for (var s = 0; s < 4; s++) table.finalScore(s)!];
+      expect(scores.reduce((a, b) => a + b), 0);
+    });
+
+    test('has no final score while its game goes on', () {
+      // When
+      final table = _factory(_MemoryStore()).create(
+        'GOES',
+        const CreateTableRequestDto(rounds: 1, seed: 7, handsPerGame: 1),
+      );
+
+      // Then
+      expect(table.finalScore(0), isNull);
+    });
+
+    test('asked to be kept until over, is kept while idle only until then', () {
+      // When
+      final unfinished = _factory(_MemoryStore()).create(
+        'KEEP',
+        const CreateTableRequestDto(
+          rounds: 1,
+          seed: 7,
+          handsPerGame: 1,
+          isKeptUntilOver: true,
+        ),
+      );
+      final finished = _factory(_MemoryStore()).create(
+        'OVER',
+        const CreateTableRequestDto(
+          rounds: 1,
+          seed: 7,
+          handsPerGame: 1,
+          aiSeats: allAi,
+          isKeptUntilOver: true,
+        ),
+      );
+      final ordinary = _factory(_MemoryStore()).create(
+        'PLAIN',
+        const CreateTableRequestDto(rounds: 1, seed: 7, handsPerGame: 1),
+      );
+
+      // Then
+      expect([unfinished, finished, ordinary].map((t) => t.isKeptWhileIdle), [
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    test('says it is finished at once when its game is already over', () async {
+      // Given
+      final table = _factory(_MemoryStore()).create(
+        'DONE',
+        const CreateTableRequestDto(
+          rounds: 1,
+          seed: 7,
+          handsPerGame: 1,
+          aiSeats: allAi,
+        ),
+      );
+
+      // Then
+      await expectLater(table.finished, completes);
+    });
+
+    test('says it is finished the moment its game ends', () async {
+      // Given
+      final table = _factory(_MemoryStore()).create(
+        'LATER',
+        const CreateTableRequestDto(
+          rounds: 1,
+          seed: 7,
+          handsPerGame: 1,
+          aiSeats: {1: AiKind.rules, 2: AiKind.rules, 3: AiKind.rules},
+        ),
+      );
+      var isFinished = false;
+      unawaited(table.finished.then((_) => isFinished = true));
+      await Future<void>.delayed(Duration.zero);
+      final before = isFinished;
+      table.join('Ann');
+
+      // When
+      table.setAutopilot(0, on: true);
+      await Future<void>.delayed(Duration.zero);
+
+      // Then
+      expect(before, isFalse);
+      expect(isFinished, isTrue);
+    });
+
+    test('lists each seat\'s own moves, in order, as the wire writes them', () {
+      // Given
+      final table = _factory(_MemoryStore()).create(
+        'MOVES',
+        const CreateTableRequestDto(
+          rounds: 1,
+          seed: 7,
+          handsPerGame: 1,
+          aiSeats: allAi,
+        ),
+      );
+
+      // When
+      final moves = table.movesOf(2);
+
+      // Then
+      final codec = const ProtocolCodec();
+      final commands = [
+        for (final move in moves) codec.decodeCommand(move, const PlayerId(2)),
+      ];
+      expect(commands, everyElement(isNotNull));
+      expect(
+        commands.whereType<PlayCardCommandDto>().map((c) => c.playerId.value),
+        everyElement(2),
+      );
+      expect(commands.whereType<PlayCardCommandDto>(), isNotEmpty);
+    });
+
+    test('kept until over stays so after a restart', () {
+      // Given
+      final store = _MemoryStore();
+      _factory(store).create(
+        'KEEP',
+        const CreateTableRequestDto(
+          rounds: 1,
+          seed: 7,
+          handsPerGame: 1,
+          isKeptUntilOver: true,
+        ),
+      );
+
+      // When
+      final restored = _factory(store).restore(store.records['KEEP']!)!;
+
+      // Then
+      expect(restored.isKeptWhileIdle, isTrue);
     });
   });
 }

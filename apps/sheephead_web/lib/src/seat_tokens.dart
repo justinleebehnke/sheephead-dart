@@ -17,8 +17,10 @@ enum SeatToken {
   final String meaning;
 }
 
-/// What another player's seat shows.
-List<SeatToken> tokensForSeat(SeatedPlayer p) => [
+/// What another player's seat shows. Without [showsPartner], the J♦ is
+/// not kept beside a revealed partner: the player remembers it, as at a
+/// real table.
+List<SeatToken> tokensForSeat(SeatedPlayer p, {bool showsPartner = true}) => [
   if (p.isDealer) SeatToken.dealer,
   if (p.isStealer)
     SeatToken.stole
@@ -31,8 +33,8 @@ List<SeatToken> tokensForSeat(SeatedPlayer p) => [
         ? SeatToken.chopped
         : SeatToken.picker,
   // A picker who turned out to hold the J♦: their own partner, shown so.
-  if (p.isPicker && p.isHoldingPartnerCard) SeatToken.partner,
-  if (!p.isPicker && p.isPartner) SeatToken.partner,
+  if (showsPartner && p.isPicker && p.isHoldingPartnerCard) SeatToken.partner,
+  if (showsPartner && !p.isPicker && p.isPartner) SeatToken.partner,
 ];
 
 /// What the viewer's own seat shows.

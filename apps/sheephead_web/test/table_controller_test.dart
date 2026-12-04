@@ -727,6 +727,18 @@ void main() {
     expect(controller.connection, isNull);
   });
 
+  test('an answer that arrives after the table is left is ignored', () async {
+    // Given
+    client.answer = const Rejected('Not your turn');
+    final acting = controller.act(const PassCommandDto(PlayerId(0)));
+
+    // When
+    controller.dispose();
+
+    // Then
+    await expectLater(acting, completes);
+  });
+
   test('disposing closes the client', () {
     controller.dispose();
     expect(client.closed, isTrue);
@@ -1149,6 +1161,68 @@ void main() {
       await controller.seatComputer(3);
 
       expect(client.seatAiRequests, [3]);
+    });
+  });
+
+  group('a table with helps off (the daily match)', () {
+    const advice = AdviceDto(
+      command: PassCommandDto(PlayerId(0)),
+      summary: 'Pass',
+      reasons: ['Too weak to pick.'],
+    );
+    late TableController daily;
+
+    setUp(() {
+      daily = TableController(
+        client,
+        advisor,
+        timeScale: 0.001,
+        areHelpsAllowed: false,
+        pace: _FakeStore('{"autoHint":true,"cardGuide":true}'),
+      );
+      advisor.advice = advice;
+    });
+
+    test('a hint asked for is refused', () {
+      // When
+      daily.hint();
+
+      // Then
+      expect(daily.message, 'No hints in the daily match.');
+    });
+
+    test('automatic hints stay off, even when this player keeps them on', () {
+      // When
+      client.show(const TrickPlayPhaseViewDto());
+
+      // Then
+      expect(daily.message, isNull);
+    });
+
+    test('the card guide stays off, even when this player keeps it on', () {
+      // Then
+      expect(daily.showsCardGuide, isFalse);
+    });
+
+    test('the computer will not play for the player', () async {
+      // When
+      await daily.setAutopilot(on: true);
+
+      // Then
+      expect(daily.isAutopilot, isFalse);
+    });
+
+    test('elsewhere the card guide shows when this player keeps it on', () {
+      // When
+      final ordinary = TableController(
+        client,
+        advisor,
+        timeScale: 0.001,
+        pace: _FakeStore('{"cardGuide":true}'),
+      );
+
+      // Then
+      expect(ordinary.showsCardGuide, isTrue);
     });
   });
 }

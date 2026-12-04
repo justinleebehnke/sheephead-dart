@@ -54,6 +54,7 @@ class TableFactory implements ITableFactory {
     // The seed is fixed now and saved, so a restart deals the same cards.
     final seeded = CreateTableRequestDto(
       rounds: request.rounds,
+      handsPerGame: request.handsPerGame,
       seed: request.seed ?? Random.secure().nextInt(1 << 32),
       deal: request.deal,
       aiSeats: request.aiSeats,
@@ -66,6 +67,7 @@ class TableFactory implements ITableFactory {
       isLastTrickAutoPlayed: request.isLastTrickAutoPlayed,
       isAutoLayDown: request.isAutoLayDown,
       isObservingAllowed: request.isObservingAllowed,
+      isKeptUntilOver: request.isKeptUntilOver,
       isFaceUp: request.isFaceUp,
       turnSeconds: request.turnSeconds,
       seatCount: request.seatCount,
@@ -95,6 +97,7 @@ class TableFactory implements ITableFactory {
   ) {
     final config = GameConfig.spitzer4(
       roundsPerGame: request.rounds,
+      handsPerGame: request.handsPerGame,
       gameEnd: request.gameEnd,
       allPass: request.allPass,
       isLeasterTricklessWinAllowed: request.isLeasterTricklessWinAllowed,
@@ -202,6 +205,8 @@ class TableFactory implements ITableFactory {
       seats,
       seatByToken: seatByToken,
       isObservingAllowed: request.isObservingAllowed,
+      isKeptUntilOver: request.isKeptUntilOver,
+      moves: session,
     );
     for (final MapEntry(key: seat, value: isOn) in autopilotSeats.entries) {
       if (isOn) autopilots.resume(seat);
@@ -217,6 +222,7 @@ class TableFactory implements ITableFactory {
 
   Map<String, Object?> _encodeRequest(CreateTableRequestDto request) => {
     'rounds': request.rounds,
+    'handsPerGame': request.handsPerGame,
     'seed': request.seed,
     'deal': request.deal?.map(_codec.encodeCard).toList(),
     'aiSeats': {
@@ -232,6 +238,7 @@ class TableFactory implements ITableFactory {
     'autoLastTrick': request.isLastTrickAutoPlayed,
     'autoLayDown': request.isAutoLayDown,
     'allowObservers': request.isObservingAllowed,
+    'keptUntilOver': request.isKeptUntilOver,
     'faceUp': request.isFaceUp,
     'turnSeconds': request.turnSeconds,
     'seats': request.seatCount,
@@ -242,6 +249,7 @@ class TableFactory implements ITableFactory {
     final deal = json['deal'] as List?;
     return CreateTableRequestDto(
       rounds: json['rounds']! as int,
+      handsPerGame: json['handsPerGame'] as int?,
       seed: json['seed']! as int,
       deal: deal?.map((c) => _codec.decodeCard(c)!).toList(),
       aiSeats: {
@@ -263,6 +271,7 @@ class TableFactory implements ITableFactory {
       isLastTrickAutoPlayed: json['autoLastTrick'] as bool? ?? false,
       isAutoLayDown: json['autoLayDown'] as bool? ?? false,
       isObservingAllowed: json['allowObservers'] as bool? ?? false,
+      isKeptUntilOver: json['keptUntilOver'] as bool? ?? false,
       isFaceUp: json['faceUp'] as bool? ?? false,
       turnSeconds: json['turnSeconds'] as int? ?? 0,
       seatCount: json['seats'] as int? ?? 4,

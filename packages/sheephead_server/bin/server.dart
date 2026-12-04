@@ -14,7 +14,24 @@ Usage: server [--port <n>] [--host <address>] [--data-dir <path>] [--test-mode]
 
 Environment:
   ADMIN_TOKEN       The maintainer's secret for reading feedback
-                    (GET /feedback?token=…); unset, nobody can read it''';
+                    (GET /feedback?token=…); unset, nobody can read it
+  RESEND_API_KEY    Mails sign-in links through Resend; unset, nobody can
+                    sign in
+  MAIL_FROM         The sender, e.g. "Sheephead <play@sheephead.club>"
+  SIGN_IN_LINK      The web app's link with the code left open, e.g.
+                    "https://play.sheephead.club/?signIn="''';
+
+/// Resend, when its key is set; otherwise nobody can sign in.
+ISignInMailer _mailer(Map<String, String> env) {
+  final key = env['RESEND_API_KEY'];
+  if (key == null || key.isEmpty) return const NoSignInMailer();
+  return ResendMailer(
+    IoHttpPoster(HttpClient()),
+    apiKey: key,
+    from: env['MAIL_FROM'] ?? 'Sheephead <play@sheephead.club>',
+    linkBase: env['SIGN_IN_LINK'] ?? 'https://play.sheephead.club/?signIn=',
+  );
+}
 
 Future<void> main(List<String> arguments) async {
   var port = 8080;
@@ -48,6 +65,7 @@ Future<void> main(List<String> arguments) async {
     testMode: testMode,
     dataDir: dataDir,
     adminToken: Platform.environment['ADMIN_TOKEN'],
+    mailer: _mailer(Platform.environment),
     // Set when the binary is compiled: dart compile exe -DBUILD=<commit>.
     build: const String.fromEnvironment('BUILD', defaultValue: 'dev'),
   );

@@ -6,6 +6,7 @@ import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'ai_seater.interface.dart';
 import 'autopilots.interface.dart';
 import 'game_table.interface.dart';
+import 'move_log.interface.dart';
 import 'seat.dto.dart';
 import 'table_journal.interface.dart';
 import 'token_source.interface.dart';
@@ -25,7 +26,11 @@ class GameTable implements IGameTable, IGameObserver {
     List<SeatDto> seats, {
     Map<String, int> seatByToken = const {},
     bool isObservingAllowed = false,
-  }) : _seats = List.of(seats),
+    bool isKeptUntilOver = false,
+    IMoveLog? moves,
+  }) : _isKeptUntilOver = isKeptUntilOver,
+       _moves = moves,
+       _seats = List.of(seats),
        _seatByToken = Map.of(seatByToken),
        _isObservingAllowed = isObservingAllowed;
 
@@ -44,6 +49,38 @@ class GameTable implements IGameTable, IGameObserver {
   final Map<int, void Function()> _closeBySeat = {};
   final _changes = StreamController<void>.broadcast(sync: true);
   final bool _isObservingAllowed;
+  final bool _isKeptUntilOver;
+
+  @override
+  int? finalScore(int seat) => switch (session.viewFor(PlayerId(seat)).phase) {
+    GameResultPhaseViewDto(:final standings) =>
+      standings.firstWhere((s) => s.id == PlayerId(seat)).runningTotal,
+    _ => null,
+  };
+
+  final _finished = Completer<void>();
+
+  /// Every move at the table, if it is being noted.
+  final IMoveLog? _moves;
+
+  @override
+  List<Object?> movesOf(int seat) => [
+    for (final move in _moves?.moves ?? const <Map<String, Object?>>[])
+      if (move['seat'] == seat) move['command'],
+  ];
+
+  @override
+  Future<void> get finished {
+    _noteIfFinished();
+    return _finished.future;
+  }
+
+  void _noteIfFinished() {
+    if (!_finished.isCompleted && finalScore(0) != null) _finished.complete();
+  }
+
+  @override
+  bool get isKeptWhileIdle => _isKeptUntilOver && finalScore(0) == null;
   final Map<String, String> _observerByToken = {};
   final Map<String, void Function()> _closeByObserver = {};
 
@@ -163,6 +200,7 @@ class GameTable implements IGameTable, IGameObserver {
   /// A new state: a new decision, timed afresh.
   @override
   void onChanged() {
+    _noteIfFinished();
     _turnClock.rest(_timedSeat());
     _clockChanges.add(null);
   }

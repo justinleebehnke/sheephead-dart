@@ -7,6 +7,10 @@ enum AiKind {
   rules,
   passive,
 
+  /// A beginner: the rules AI, except that a quarter of its picks and
+  /// cards are random. The friendly yardstick for the daily match.
+  novice,
+
   /// The rules AI's picking, burying and stealing, with card play by a
   /// network trained on look-ahead play (s2_c in `AI_PRINCIPLES.md`). It
   /// plays stronger but cannot explain its cards.

@@ -5,7 +5,11 @@ import 'package:test/test.dart';
 /// Starts a real server for each test — in this process, but listening on a
 /// real port (chosen by the OS) — and hands the spec a [Game] that reaches it
 /// over HTTP and WebSockets only.
-Game Function() useServer({bool testMode = true, String? adminToken}) {
+Game Function() useServer({
+  bool testMode = true,
+  String? adminToken,
+  ISignInMailer? mailer,
+}) {
   late IRunningServer server;
   late Game game;
   setUp(() async {
@@ -13,6 +17,7 @@ Game Function() useServer({bool testMode = true, String? adminToken}) {
       port: 0,
       testMode: testMode,
       adminToken: adminToken,
+      mailer: mailer ?? const NoSignInMailer(),
     );
     game = Game(server.baseUri);
   });
@@ -31,3 +36,18 @@ const stackedDeal =
     'JD QD JC 10C 10S 10H '
     'JS JH AD 10D KD AH '
     '9D 8D';
+
+/// Stands in for the mail service: keeps each sign-in link it is asked to
+/// send, so a spec can follow it as the player would.
+class Mailbox implements ISignInMailer {
+  final _codes = <String, List<String>>{};
+
+  @override
+  Future<bool> sendSignInLink(String email, String code) async {
+    (_codes[email] ??= []).add(code);
+    return true;
+  }
+
+  /// The code in the last link mailed to [email], or null if none was.
+  String? lastLinkFor(String email) => _codes[email]?.last;
+}

@@ -3,6 +3,10 @@ import 'dart:math';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
+import 'clipboard.interface.dart';
+import 'daily_match.dto.dart';
+import 'daily_match.interface.dart';
+import 'http_daily_match.dart';
 import 'http_feedback_sender.dart';
 import 'http_lobby.dart';
 import 'http_server_info.dart';
@@ -11,6 +15,9 @@ import 'lobby.interface.dart';
 import 'seat_store.interface.dart';
 import 'server_info.interface.dart';
 import 'settings_store.interface.dart';
+import 'share_text.dart';
+import 'share_text.interface.dart';
+import 'system_clipboard.dart';
 import 'table_controller.dart';
 
 /// Builds games for the app: offline against the AI, or online.
@@ -86,6 +93,46 @@ class GameFactory {
     return controller;
   }
 
+  /// A finished daily hand again, offline and with helps on: the same deal
+  /// from the same seat, and the AI in the other seats seeded as the
+  /// server seeds it (seed + seat), so it plays as it did.
+  TableController practice({required int seed, required int seat}) {
+    // The daily rules; the server only switches its helps off.
+    final config = GameConfig.daily();
+    const engines = EngineFactory();
+    const ais = AiFactory();
+    final session = engines.createSession(config, engines.createShuffler(seed));
+    final me = PlayerId(seat);
+    final opponents = [
+      for (var i = 0; i < config.seatCount; i++)
+        if (i != seat)
+          ais.createPlayer(
+            session,
+            PlayerId(i),
+            ais.createAi(AiKind.rules, config, seed: seed + i),
+          ),
+    ];
+    opponents.forEach(session.addObserver);
+    final controller = TableController(
+      LocalGameClient(
+        session,
+        me,
+        ais.createPlayer(
+          session,
+          me,
+          ais.createAi(AiKind.rules, config, seed: seed + seat),
+        ),
+      ),
+      ais.createAdvisor(config),
+      pace: _pace,
+      feedback: HttpFeedbackSender(server),
+    );
+    for (final opponent in opponents) {
+      opponent.onChanged();
+    }
+    return controller;
+  }
+
   IServerInfo serverInfo() => HttpServerInfo(server);
 
   ILobby lobby() => HttpLobby(server, const ProtocolCodec(), _seats);
@@ -111,6 +158,27 @@ class GameFactory {
       tableCode: code.trim().toUpperCase(),
       pace: _pace,
       feedback: HttpFeedbackSender(server),
+    );
+  }
+
+  IDailyMatch dailyMatch() => HttpDailyMatch(server);
+
+  IShareText shareText() => const ShareText();
+
+  IClipboard clipboard() => const SystemClipboard();
+
+  /// Sits down at a daily-match hand: the server has already seated the
+  /// player, so its token is remembered and the seat taken back. No helps.
+  Future<TableController> daily(DailyTicketDto ticket) async {
+    _seats.remember(ticket.code, ticket.token);
+    final client = await lobby().sitDown(ticket.code, 'You');
+    return TableController(
+      client,
+      const AiFactory().createAdvisor(GameConfig.daily()),
+      tableCode: ticket.code,
+      pace: _pace,
+      feedback: HttpFeedbackSender(server),
+      areHelpsAllowed: false,
     );
   }
 }

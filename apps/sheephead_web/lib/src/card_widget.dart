@@ -77,10 +77,9 @@ class CardWidget extends StatelessWidget {
     final guide = CardGuideScope.of(context);
     final borderColor = selected ? Colors.amber : Colors.black26;
     final stat = TextStyle(
-      color: Colors.black54,
-      fontSize: w * 0.15,
-      fontWeight: FontWeight.bold,
-      height: 1.15,
+      fontSize: w * 0.19,
+      fontWeight: FontWeight.w900,
+      height: 1.1,
     );
     return Semantics(
       button: onTap != null,
@@ -144,21 +143,24 @@ class CardWidget extends StatelessWidget {
                     ),
                     if (guide)
                       Positioned(
-                        right: w * 0.06,
-                        top: w * 0.06,
+                        right: w * 0.04,
+                        top: w * 0.05,
                         child: ExcludeSemantics(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               _Stat(
                                 Icons.fitness_center,
-                                const Color(0xFF8D6E63),
+                                const Color(0xFF4E342E),
+                                Colors.white,
                                 cardStrength(card),
                                 stat,
                               ),
+                              SizedBox(height: w * 0.03),
                               _Stat(
                                 Icons.monetization_on,
-                                const Color(0xFFD4A017),
+                                const Color(0xFFFFC107),
+                                Colors.black,
                                 cardPoints(card),
                                 stat,
                               ),
@@ -171,13 +173,30 @@ class CardWidget extends StatelessWidget {
                         left: w * 0.07,
                         bottom: w * 0.05,
                         child: ExcludeSemantics(
-                          child: Text(
-                            '★',
-                            style: TextStyle(
-                              color: const Color(0xFFD4A017),
-                              fontSize: w * 0.22,
-                              height: 1,
-                            ),
+                          // A big gold star, outlined dark so it reads on
+                          // white at any size.
+                          child: Stack(
+                            children: [
+                              Text(
+                                '★',
+                                style: TextStyle(
+                                  fontSize: w * 0.32,
+                                  height: 1,
+                                  foreground: Paint()
+                                    ..style = PaintingStyle.stroke
+                                    ..strokeWidth = w * 0.04
+                                    ..color = const Color(0xFF6D4C00),
+                                ),
+                              ),
+                              Text(
+                                '★',
+                                style: TextStyle(
+                                  color: const Color(0xFFFFB300),
+                                  fontSize: w * 0.32,
+                                  height: 1,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -192,20 +211,32 @@ class CardWidget extends StatelessWidget {
   }
 }
 
-/// One guide figure on a card: an icon and its number.
+/// One guide figure on a card: an icon and its number on a solid, high
+/// contrast badge, readable without sharp eyes.
 class _Stat extends StatelessWidget {
-  const _Stat(this.icon, this.color, this.value, this.style);
+  const _Stat(this.icon, this.fill, this.ink, this.value, this.style);
   final IconData icon;
-  final Color color;
+  final Color fill;
+  final Color ink;
   final int value;
   final TextStyle style;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: style.fontSize! * 1.1, color: color),
-      Text('$value', style: style),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final size = style.fontSize!;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: size * 0.2),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(size * 0.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: size, color: ink),
+          Text('$value', style: style.copyWith(color: ink)),
+        ],
+      ),
+    );
+  }
 }

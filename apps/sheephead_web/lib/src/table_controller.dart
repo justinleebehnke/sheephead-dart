@@ -27,6 +27,7 @@ class TableController extends ChangeNotifier {
     this.pace,
     this.feedback,
     this.codec = const ProtocolCodec(),
+    this.areHelpsAllowed = true,
   }) : _shown = _client.view {
     _remember(_shown);
     _loadPace();
@@ -308,6 +309,17 @@ class TableController extends ChangeNotifier {
   /// The computer is playing for this player while they are away.
   bool isAutopilot = false;
 
+  /// The table has been left: late answers are ignored.
+  var _isDisposed = false;
+
+  /// Hints, the card guide and "play for me" are offered. Off in the daily
+  /// match, where the player is measured against the computer.
+  final bool areHelpsAllowed;
+
+  /// The card guide is shown: this player keeps it on, and helps are
+  /// allowed here.
+  bool get showsCardGuide => areHelpsAllowed && isCardGuide;
+
   /// The table allows counting aids; each is the player's own choice.
   bool get isCountingAidAllowed => _shown.isCountingAidAllowed;
   bool _isCardTracker = false;
@@ -425,7 +437,9 @@ class TableController extends ChangeNotifier {
         (_animation(_shown) * timeScale).round() -
         DateTime.now().difference(_shownAt).inMilliseconds;
     if (left > 0) await Future<void>.delayed(Duration(milliseconds: left));
+    if (_isDisposed) return;
     final result = await _client.submit(command);
+    if (_isDisposed) return;
     if (result case Rejected(:final reason)) {
       message = reason;
       notifyListeners();
@@ -474,6 +488,7 @@ class TableController extends ChangeNotifier {
   /// Steps away from the table ([on]), or comes back to it.
   Future<void> setAutopilot({required bool on}) async {
     message = null;
+    if (on && !areHelpsAllowed) return;
     final result = await _client.setAutopilot(on: on);
     switch (result) {
       case Accepted():
@@ -503,6 +518,11 @@ class TableController extends ChangeNotifier {
   }
 
   void hint() {
+    if (!areHelpsAllowed) {
+      message = 'No hints in the daily match.';
+      notifyListeners();
+      return;
+    }
     message =
         (isWatching ? null : _hintText()) ?? 'Nothing to decide right now.';
     notifyListeners();
@@ -617,12 +637,15 @@ class TableController extends ChangeNotifier {
     _shown = view;
     _arm();
     _declineStealUnlessAsked(view);
-    if (isAutoHint && view.isMyTurnToAct) message = _hintText();
+    if (areHelpsAllowed && isAutoHint && view.isMyTurnToAct) {
+      message = _hintText();
+    }
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
     _views.cancel();
     _statuses.cancel();
     _seatWatch.cancel();

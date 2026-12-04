@@ -116,6 +116,8 @@ void main() {
     Size(390, 700),
     Size(430, 800),
     Size(1600, 820),
+    // A wide, short browser window (a laptop with bookmarks and tabs).
+    Size(1268, 515),
   ]) {
     testWidgets('at ${size.width.toInt()}×${size.height.toInt()}, nothing on '
         'a crowded table overlaps or leaves the screen', (tester) async {
@@ -202,8 +204,13 @@ void main() {
           );
         }
       }
+      // On a wide, short screen the trick staggers to keep its cards
+      // readable.
+      if (size.width > 1000 && size.height < 700) {
+        expect(played.first.width, greaterThanOrEqualTo(45));
+      }
       // Where there is room, cards are big.
-      if (size.width > 1000) {
+      if (size.width > 1000 && size.height > 700) {
         expect(played.first.width, greaterThanOrEqualTo(90));
         final first = tester.getRect(
           find.byWidget(hand.evaluate().first.widget),

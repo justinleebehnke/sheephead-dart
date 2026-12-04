@@ -11,6 +11,7 @@ resolution: workspace
 dependencies:
   # Resolved locally from the workspace.
   sheephead_engine: any
+  sheephead_protocol: any
 
 dev_dependencies:
   lints: ^6.1.0

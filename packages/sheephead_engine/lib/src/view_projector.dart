@@ -178,8 +178,7 @@ class ViewProjector implements IViewProjector {
   }
 
   int _handsRemaining(MasterGameState state) {
-    final scheduled =
-        _config.roundsPerGame * _config.seatCount - state.handsPlayed;
+    final scheduled = _config.handsPerGame - state.handsPlayed;
     return switch (_config.gameEnd) {
       GameEndRule.endOnSchedule => scheduled,
       GameEndRule.playOutDoubles => max(scheduled, state.pendingDoubles),

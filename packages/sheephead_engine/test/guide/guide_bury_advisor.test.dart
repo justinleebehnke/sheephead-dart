@@ -57,6 +57,24 @@ void main() {
     expect(command.cards.toSet(), cards('AH 10H').toSet());
   });
 
+  test('keeps a fail ace and buries a low card instead of its points', () {
+    // Either way one fail suit is left. The A♠ can take a trick of its own;
+    // the 9♣ never will.
+    final command = bury('QC QH QD JS KD 9C AS 10H');
+
+    expect(command.cards.toSet(), cards('9C 10H').toSet());
+  });
+
+  test('explains keeping the ace', () {
+    final advice = advisor.advise(_view('QC QH QD JS KD 9C AS 10H'));
+
+    expect(
+      advice.reasons.join(' '),
+      contains('Keep the A♠: an ace can take a trick of its own'),
+    );
+    expect(advice.reasons.first, contains('banks 10 points'));
+  });
+
   test('chops with four sure tricks', () {
     final command = bury('QC 7D QS QH 9D JS KH 9S');
 
@@ -93,13 +111,13 @@ void main() {
         standard.advise(_view(hand, isChopAllowed: isChopAllowed)).reasons;
 
     test('says why it does not chop, with the hand\'s strength', () {
-      // Given: the A♠ is buried for its points, so the kept Q♣ Q♥ J♠ 9♦ 8♦
-      // and a nine score 3+3+2+1+1 = 10.
+      // Given: the A♠ is kept and the nines buried, so the kept Q♣ Q♥ J♠
+      // 9♦ 8♦ A♠ score 3+3+2+1+1+1 = 11.
       final why = reasons('QC QH JS 9D 8D AS 9C 9H').last;
 
       // Then
       expect(why, contains('No chop'));
-      expect(why, contains('strength of 10'));
+      expect(why, contains('strength of 11'));
       expect(why, contains('12'));
       expect(why, contains('4 sure tricks'));
     });

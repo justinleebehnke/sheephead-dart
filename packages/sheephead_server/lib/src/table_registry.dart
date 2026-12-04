@@ -58,7 +58,8 @@ class TableRegistry implements ITableRegistry {
     final cutoff = _clock.now().subtract(_idleLimit);
     final idle = [
       for (final MapEntry(:key, :value) in _lastUsed.entries)
-        if (value.isBefore(cutoff)) key,
+        if (value.isBefore(cutoff) && _byCode[key]?.isKeptWhileIdle != true)
+          key,
     ];
     for (final code in idle) {
       _byCode.remove(code)?.forget();

@@ -7,7 +7,9 @@ import 'package:shelf_web_socket/shelf_web_socket.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'create_table_parser.dart';
+import 'daily_desk.interface.dart';
 import 'feedback_desk.interface.dart';
+import 'routes.interface.dart';
 import 'game_archive.interface.dart';
 import 'game_table.interface.dart';
 import 'player_socket.dart';
@@ -30,6 +32,12 @@ import 'table_registry.interface.dart';
 ///                                        token only; 404 otherwise
 ///     GET  /games?token=               → 200 {games}: every archived game,
 ///                                        the maintainer's token only
+///     POST /daily?token= {day}         → 200 when the maintainer's day file
+///                                        is taken; 403 otherwise
+///     GET  /daily                      → 200 {date, hands}: today's match,
+///                                        without its seeds; 404 if none
+///     POST /login, /login/verify, GET /me → signing in; see [SignInRoutes]
+///     POST /daily/play             → today's match; see [DailyPlayRoutes]
 ///
 /// On the WebSocket the server pushes `{type: view}`, `{type: seats}`
 /// (who sits where, who is connected) and `{type: observers, names}`; an
@@ -44,7 +52,9 @@ class Api {
     this._parser,
     this._codec,
     this._feedback,
-    this._archive, {
+    this._archive,
+    this._daily,
+    this._routes, {
     required bool testMode,
     String build = 'dev',
   }) : _testMode = testMode,
@@ -52,6 +62,11 @@ class Api {
 
   final IFeedbackDesk _feedback;
   final IGameArchive _archive;
+  final IDailyDesk _daily;
+
+  /// Route groups asked first, in order: signing in, playing the daily
+  /// match.
+  final List<IRoutes> _routes;
 
   /// Room for a game's state and a screenshot; more is not a report.
   static const _maxReportBytes = 3 << 20;
@@ -85,6 +100,10 @@ class Api {
   }
 
   Future<Response> _route(Request request) async {
+    for (final routes in _routes) {
+      final response = await routes.route(request);
+      if (response != null) return response;
+    }
     final path = request.url.pathSegments;
     final method = request.method;
     if (path case ['tables'] when method == 'POST') {
@@ -111,6 +130,18 @@ class Api {
     }
     if (path case ['feedback'] when method == 'POST') {
       return _receiveFeedback(request);
+    }
+    if (path case ['daily'] when method == 'POST') {
+      final token = request.url.queryParameters['token'] ?? '';
+      return _daily.upload(token, await _readJson(request))
+          ? _json(200, {'taken': true})
+          : _json(403, {'error': 'Not taken.'});
+    }
+    if (path case ['daily'] when method == 'GET') {
+      final match = _daily.todaysMatch();
+      return match == null
+          ? _json(404, {'error': 'No match today.'})
+          : _json(200, match);
     }
     if (path case ['games'] when method == 'GET') {
       final games = _archive.games(request.url.queryParameters['token'] ?? '');

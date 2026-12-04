@@ -34,6 +34,19 @@ final class ObservingNotAllowed extends ObserveResult {
 abstract interface class IGameTable {
   String get code;
   IGameSession get session;
+
+  /// What [seat] scored over the whole game, once it is over; null before.
+  int? finalScore(int seat);
+
+  /// [seat]'s accepted moves in order, each as the wire writes a command.
+  List<Object?> movesOf(int seat);
+
+  /// Completes when the game is over: at once if it already is.
+  Future<void> get finished;
+
+  /// Kept even while nobody uses it: a table asked to wait for its player
+  /// until its game is over, and not over yet.
+  bool get isKeptWhileIdle;
   List<SeatDto> get seats;
 
   /// Fires whenever someone joins, connects, disconnects or is replaced.

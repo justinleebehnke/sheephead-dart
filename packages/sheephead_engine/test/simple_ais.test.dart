@@ -106,6 +106,47 @@ void main() {
     });
   });
 
+  group('the novice', () {
+    test('picks a hand the rules AI always picks, except for a few '
+        'blunders', () {
+      // Given
+      final view = _view(const PickPhaseViewDto(), hand: 'QC 7D QS QH QD JC');
+
+      // When
+      final passes = [
+        for (var seed = 0; seed < 400; seed++)
+          const AiFactory()
+              .createAi(AiKind.novice, GameConfig.daily(), seed: seed)
+              .decidePick(view),
+      ].whereType<PassCommandDto>().length;
+
+      // Then
+      expect(passes, inInclusiveRange(20, 80));
+    });
+  });
+
+  group('the novice\'s blunders', () {
+    test('never steal at random, since a beginner does not go alone by '
+        'accident', () {
+      // Given
+      final view = _view(
+        const StealPhaseViewDto(),
+        hand: '9S 10S KH 10H AH 9H',
+      );
+
+      // When
+      final steals = [
+        for (var seed = 0; seed < 200; seed++)
+          const AiFactory()
+              .createAi(AiKind.novice, GameConfig.daily(), seed: seed)
+              .declareSteal(view),
+      ].whereType<StealCommandDto>();
+
+      // Then
+      expect(steals, isEmpty);
+    });
+  });
+
   group('PassiveAi', () {
     const ai = PassiveAi();
 

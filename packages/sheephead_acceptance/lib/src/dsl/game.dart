@@ -2,6 +2,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 import '../drivers/server_driver.dart';
+import 'player.dart';
 import 'table.dart';
 
 /// The entry point specs use: a running Sheephead server.
@@ -26,6 +27,16 @@ class Game {
       for (final r in response.body['reports']! as List)
         r as Map<String, Object?>,
     ];
+  }
+
+  /// The maintainer uploads a day of the daily match; whether it was taken.
+  Future<bool> uploadDay(String adminToken, Map<String, Object?> day) async =>
+      (await driver.post('/daily?token=$adminToken', day)).status == 200;
+
+  /// Today's daily match as a player sees it before playing; null if none.
+  Future<Map<String, Object?>?> todaysMatch() async {
+    final response = await driver.get('/daily');
+    return response.status == 200 ? response.body : null;
   }
 
   /// Every archived game, as the maintainer reads them; null if refused.
@@ -83,4 +94,140 @@ class Game {
   }
 
   void close() => driver.close();
+
+  /// Asks for a sign-in link for [email]; true if the server took it.
+  Future<bool> requestSignIn(String email) async =>
+      (await driver.post('/login', {'email': email})).status == 200;
+
+  /// Follows a sign-in link; the session token, or null if refused.
+  Future<String?> followSignInLink(String code) async {
+    final response = await driver.post('/login/verify', {'code': code});
+    return response.status == 200 ? response.body['session'] as String? : null;
+  }
+
+  /// Whose session this is: their email, or null if it is no session.
+  Future<String?> whoAmI(String session) async {
+    final response = await driver.get('/me?session=$session');
+    return response.status == 200 ? response.body['email'] as String? : null;
+  }
+
+  /// The name the table knows a signed-in player by; null if none yet.
+  Future<String?> myName(String session) async {
+    final response = await driver.get('/me?session=$session');
+    return response.body['name'] as String?;
+  }
+
+  /// Chooses the signed-in player's name; false if refused.
+  Future<bool> chooseName(String session, String name) async =>
+      (await driver.post('/me/name', {
+        'session': session,
+        'name': name,
+      })).status ==
+      200;
+
+  /// Today's leaderboard as the signed-in player sees it: null until
+  /// they have finished the day.
+  Future<List<LeaderboardRow>?> todaysLeaderboard(String session) async {
+    final response = await driver.get('/daily/leaderboard?session=$session');
+    if (response.status != 200) return null;
+    return [
+      for (final row in response.body['rows']! as List)
+        if (row case {
+          'place': final int place,
+          'name': final String name,
+          'total': final int total,
+          'isMe': final bool isMe,
+        })
+          LeaderboardRow(place, name, total, isMe: isMe),
+    ];
+  }
+
+  /// The signed-in player's scores in today's match, one per hand they
+  /// have finished, in order. Null if the server refuses.
+  Future<List<int>?> myDailyScores(String session) async {
+    final response = await driver.get('/daily/results?session=$session');
+    if (response.status != 200) return null;
+    return [
+      for (final hand in response.body['hands']! as List)
+        (hand as Map)['points']! as int,
+    ];
+  }
+
+  /// The signed-in player's results today: for each hand they finished,
+  /// their points beside the best possible, the AI's and a novice
+  /// player's; and, once they have finished the day, their place among
+  /// everyone who has. Null if the server refuses.
+  Future<DailyResults?> myDailyResults(String session) async {
+    final response = await driver.get('/daily/results?session=$session');
+    if (response.status != 200) return null;
+    final rank = response.body['rank'] as Map?;
+    return DailyResults(
+      [
+        for (final hand in response.body['hands']! as List)
+          Map<String, Object?>.from(hand as Map),
+      ],
+      place: rank?['place'] as int?,
+      of: rank?['of'] as int?,
+      streak: response.body['streak']! as int,
+    );
+  }
+
+  /// Starts, or comes back to, the signed-in player's daily match: seated
+  /// at the table for their next hand. Null if the server refuses.
+  Future<DailyHand?> playToday(String session) async {
+    final response = await driver.post('/daily/play', {'session': session});
+    if (response.status != 200) return null;
+    final code = response.body['code']! as String;
+    final token = response.body['token']! as String;
+    final player = Player(
+      'me',
+      response.body['seat']! as int,
+      await driver.connect(code, token),
+      codec,
+      () => driver.connect(code, token),
+    );
+    await player.sees((_) => true, what: 'any view');
+    return DailyHand(code, response.body['hand']! as int, player);
+  }
+}
+
+/// One row of today's leaderboard: see [Game.todaysLeaderboard].
+class LeaderboardRow {
+  LeaderboardRow(this.place, this.name, this.total, {this.isMe = false});
+  final int place;
+  final String name;
+  final int total;
+  final bool isMe;
+
+  @override
+  String toString() => '$place. $name $total${isMe ? ' (me)' : ''}';
+}
+
+/// A player's results in today's match: see [Game.myDailyResults].
+class DailyResults {
+  DailyResults(this.hands, {this.place, this.of, this.streak = 0});
+  final List<Map<String, Object?>> hands;
+  final int? place;
+  final int? of;
+
+  /// Days in a row the player has finished the whole match.
+  final int streak;
+}
+
+/// One hand of a daily match: its table, which hand of the day it is
+/// (from 1), and the player seated at it.
+class DailyHand {
+  DailyHand(this.code, this.number, this.player);
+  final String code;
+  final int number;
+  final Player player;
+
+  /// The computer plays the player's seat until the hand is over.
+  Future<void> letTheComputerPlayItOut() async {
+    await player.letsTheComputerPlay();
+    await player.sees(
+      (v) => v.phase is GameResultPhaseViewDto,
+      what: 'the hand finished',
+    );
+  }
 }

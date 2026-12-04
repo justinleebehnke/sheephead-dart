@@ -104,8 +104,8 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
 
 - **The engine depends on nothing.** Dependency direction is strictly
   `server → protocol → engine`, `app → protocol → engine` and
-  `sim → engine`. The app never depends on the server, and nothing depends
-  on the sim. The engine must
+  `sim → protocol → engine`. The app never depends on the server, and nothing
+  depends on the sim. The engine must
   never import Flutter, dart:io, networking, or any sibling package. If you feel
   the urge to import UI/IO into the engine, the design is wrong — stop and ask.
 - **Config is the domain model.** Everything that varies between Sheephead
@@ -398,6 +398,10 @@ crack/recrack doublers; bury-legality rules.
   against three of the current best, 12,000 games. Keep it only if it wins
   points. A Monte Carlo look-ahead player is the occasional final exam and a
   source of ideas, never the routine test.
+- The **daily-match oracle** (`sheephead_sim/tool/daily_oracle.dart`) brute-
+  forces every line one seat can take through a stand-alone hand against
+  the AI; its `explain` mode is a source of candidates (v8 and v9 came from
+  it). Most of its gaps are hindsight, so a lead still has to win a duel.
 - A principle that duels as **no effect** (within noise) may still ship when
   it teaches classic, explainable play; record it as "shipped for teaching"
   in `AI_PRINCIPLES.md`. One that loses points never ships.
