@@ -58,6 +58,7 @@ class TableScreen extends StatelessWidget {
                             controller.isWatching ? null : view.id,
                             controller.nameOf,
                             (view.phase as TrickPlayPhaseViewDto).history,
+                            bury: view.myBury,
                           )
                         : null,
                   ),
@@ -982,6 +983,7 @@ class _TableArea extends StatelessWidget {
             pile: _pileOf(view.id),
             showsPilePoints: showsPilePoints,
             isInline: true,
+            bury: view.myBury,
             isToAct: view.isMyTurnToAct,
           ),
         ],
@@ -1001,7 +1003,12 @@ class _SeatName extends StatelessWidget {
     this.isPassed = false,
     this.isToAct = false,
     this.isInline = false,
+    this.bury = const [],
   });
+
+  /// The cards this player buried, to look at: only on the viewer's own
+  /// seat, and only for the picker who buried them.
+  final List<Card> bury;
 
   /// Name, tokens and pile on one line: the viewer's own seat, which has
   /// the width but not the height to spare.
@@ -1080,7 +1087,7 @@ class _SeatName extends StatelessWidget {
             ),
         ],
       ),
-      if (tokens.isNotEmpty || pile != null)
+      if (tokens.isNotEmpty || pile != null || bury.isNotEmpty)
         Padding(
           padding: isInline
               ? const EdgeInsets.only(left: 8)
@@ -1100,6 +1107,11 @@ class _SeatName extends StatelessWidget {
                       key: const Key('trick-pile'),
                       points: showsPilePoints ? points : null,
                     ),
+                  ),
+                if (bury.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6, right: 6),
+                    child: _BuryPile(bury: bury),
                   ),
               ],
             ),
@@ -1415,13 +1427,14 @@ void _showHistory(
   BuildContext context,
   PlayerId? me,
   String Function(PlayerId) nameOf,
-  List<TakenTrickDto> history,
-) {
+  List<TakenTrickDto> history, {
+  List<Card> bury = const [],
+}) {
   String who(PlayerId id) => id == me ? 'You' : nameOf(id);
   showModalBottomSheet<void>(
     context: context,
     builder: (context) => SafeArea(
-      child: history.isEmpty
+      child: history.isEmpty && bury.isEmpty
           ? const Padding(
               padding: EdgeInsets.all(24),
               child: Text('No tricks taken yet this hand.'),
@@ -1430,6 +1443,20 @@ void _showHistory(
               shrinkWrap: true,
               padding: const EdgeInsets.all(12),
               children: [
+                if (bury.isNotEmpty)
+                  ListTile(
+                    title: const Text('You buried'),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final card in bury)
+                            CardWidget(card, small: true),
+                        ],
+                      ),
+                    ),
+                  ),
                 for (final (i, trick) in history.indexed)
                   ListTile(
                     title: Text(
@@ -1841,4 +1868,56 @@ class _Hand extends StatelessWidget {
       },
     );
   }
+}
+
+/// The picker's own bury, face down beside their name: tap to look.
+class _BuryPile extends StatelessWidget {
+  const _BuryPile({required this.bury});
+  final List<Card> bury;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: 'What you buried',
+    child: InkWell(
+      key: const Key('my-bury'),
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('You buried'),
+          content: Wrap(
+            spacing: 8,
+            children: [for (final card in bury) CardWidget(card)],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      ),
+      child: SizedBox(
+        width: 30,
+        height: 32,
+        child: Stack(
+          children: [
+            for (final dx in const [0.0, 8.0])
+              Positioned(
+                left: dx,
+                top: 2,
+                child: Container(
+                  width: 20,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0D47A1),
+                    borderRadius: BorderRadius.circular(3),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

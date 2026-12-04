@@ -25,7 +25,10 @@ class ScenarioDesk implements IScenarioDesk {
   /// The maintainer's secret; with none set, nobody can upload or read.
   final String? _adminToken;
 
-  static const _opinions = {'luck', 'wrong', 'unsure', 'agree'};
+  /// `ai`: the AI's choice is better; `mine`: the player's is; `unsure`:
+  /// can't tell; `agree`: they chose as the AI did. `luck` and `wrong` are
+  /// the first wording's, kept for answers already given.
+  static const _opinions = {'ai', 'mine', 'unsure', 'agree', 'luck', 'wrong'};
 
   @override
   bool upload(String token, Object? json) {

@@ -278,6 +278,18 @@ void main() {
       expect(phase.trick, isEmpty);
     });
 
+    test('the picker sees what they buried; no one else does', () {
+      expect(table.view(1).myBury, cards('AC AS'));
+      expect(table.view(2).myBury, isEmpty);
+    });
+
+    test('a stealer never sees the bury; the robbed picker still knows '
+        'what they buried', () {
+      table.steal(2);
+      expect(table.view(2).myBury, isEmpty);
+      expect(table.view(1).myBury, cards('AC AS'));
+    });
+
     test('the stealer never sees the blind or the bury', () {
       table.decline(2);
       expect(table.steal(3), isA<Accepted>());

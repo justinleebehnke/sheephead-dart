@@ -1,7 +1,7 @@
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 /// This web app's version. Bump it with each release of the app.
-const String webAppVersion = '0.3.0';
+const String webAppVersion = '0.3.1';
 
 /// Which build this is, e.g. a git commit, set with
 /// `flutter build web --dart-define=BUILD=abc1234`.

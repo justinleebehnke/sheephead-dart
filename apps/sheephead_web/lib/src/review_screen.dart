@@ -42,6 +42,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
   final _note = TextEditingController();
   var _sending = false;
   var _isIntroShown = false;
+
+  /// Hands answered on this visit; they come in batches of [_batch].
+  var _answered = 0;
+  static const _batch = 5;
+
+  /// Which hand of the batch this is, from 1.
+  int get _place => _answered % _batch + (_outcome == null ? 1 : 0);
   ScenarioOutcomeDto? _outcome;
   String? _error;
 
@@ -92,8 +99,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
             'Our AI came out behind on these hands. Some were mistakes, some '
             'were just bad luck. You will watch each hand from the AI\'s '
             'seat, seeing everything it saw. When it is your turn, make the '
-            'call; then tell us whether the AI was wrong or unlucky, and '
-            'why.',
+            'call; then tell us whether its choice or yours is better, and '
+            'why.\n\nFive hands at a time. Every answer is saved as you go, '
+            'so stop whenever you like.',
           ),
           actions: [
             FilledButton(
@@ -124,6 +132,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     setState(() {
       _sending = false;
       _outcome = outcome;
+      if (outcome != null) _answered++;
       _error = outcome == null ? 'That didn\'t go through. Try again.' : null;
     });
   }
@@ -151,7 +160,47 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
     return Stack(
       children: [
-        TableScreen(controller: controller),
+        ListenableBuilder(
+          listenable: controller,
+          builder: (context, table) {
+            final isWatching =
+                _choice == null &&
+                !(controller.isCaughtUp && controller.view.isMyTurnToAct);
+            return Stack(
+              children: [
+                // Gray while the hand plays out: colour means it is the
+                // reviewer's turn. Taps still reach the table, so a held
+                // trick can be tapped on.
+                ColorFiltered(
+                  colorFilter: isWatching ? _gray : _clear,
+                  child: table,
+                ),
+                if (isWatching)
+                  Positioned(
+                    top: kToolbarHeight + 8,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Center(
+                          child: Chip(
+                            key: const Key('review-watching'),
+                            avatar: const Icon(Icons.visibility_outlined),
+                            label: Text(
+                              'Hand $_place of $_batch · watching: your turn '
+                              'is coming',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+          child: TableScreen(controller: controller),
+        ),
         Positioned(left: 0, right: 0, bottom: 0, child: _panel(context)),
       ],
     );
@@ -169,6 +218,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       body = _opinionForm(ticket, choice);
     } else {
       final impact = outcome.betterPoints - outcome.aiPoints;
+      final isBatchDone = _answered % _batch == 0;
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -181,15 +231,19 @@ class _ReviewScreenState extends State<ReviewScreen> {
             key: const Key('review-impact'),
           ),
           const SizedBox(height: 4),
-          const Text(
-            'Thank you. Whether that was knowable is what your answer tells '
-            'us.',
+          Text(
+            isBatchDone
+                ? 'That is $_batch hands: thank you! Every answer is saved. '
+                      'Stop here, or review $_batch more.'
+                : 'Saved. Hand ${_answered % _batch} of $_batch done.',
+            key: const Key('review-saved'),
           ),
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               TextButton(
+                key: const Key('review-done'),
                 onPressed: () => Navigator.of(context).maybePop(),
                 child: const Text('Done'),
               ),
@@ -197,7 +251,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               FilledButton(
                 key: const Key('review-next'),
                 onPressed: _next,
-                child: const Text('Next hand'),
+                child: Text(isBatchDone ? 'Review $_batch more' : 'Next hand'),
               ),
             ],
           ),
@@ -217,16 +271,17 @@ class _ReviewScreenState extends State<ReviewScreen> {
   Widget _opinionForm(ScenarioTicketDto ticket, CommandDto choice) {
     final isSame = _isSame(choice, ticket.aiChoice);
     final opinions = isSame
-        ? const [('agree', 'Agree with the AI'), ('unsure', 'Not sure')]
+        ? const [('agree', 'The right call'), ('unsure', 'Can\'t tell')]
         : const [
-            ('luck', 'Just luck'),
-            ('wrong', 'The AI was wrong'),
-            ('unsure', 'Not sure'),
+            ('ai', 'The AI\'s choice is better'),
+            ('mine', 'My choice is better'),
+            ('unsure', 'Can\'t tell'),
           ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        Text('Hand $_place of $_batch', key: const Key('review-place')),
         Text(
           isSame
               ? 'Our AI chose the same: to ${_describe(ticket.aiChoice)}.'
@@ -274,6 +329,14 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ],
     );
   }
+
+  static const _gray = ColorFilter.matrix([
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0.2126, 0.7152, 0.0722, 0, 0, //
+    0, 0, 0, 0.6, 0,
+  ]);
+  static const _clear = ColorFilter.mode(Colors.transparent, BlendMode.dst);
 
   static String _signed(int points) => points > 0 ? '+$points' : '$points';
 

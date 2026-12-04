@@ -172,9 +172,10 @@ void main() {
     expect(answers.all(), hasLength(1));
   });
 
-  test('every opinion offered is taken: luck, wrong, unsure and agree', () {
+  test('every opinion offered is taken: the AI\'s choice is better, mine '
+      'is, can\'t tell, agree; and the first wording, luck and wrong', () {
     // Given
-    desk.upload('k', _file([1, 2, 3, 4]));
+    desk.upload('k', _file([1, 2, 3, 4, 5, 6]));
 
     // When
     final taken = [
@@ -182,6 +183,8 @@ void main() {
       desk.answer('a@b.c', _answer(2, opinion: 'wrong')),
       desk.answer('a@b.c', _answer(3, opinion: 'unsure')),
       desk.answer('a@b.c', _answer(4, opinion: 'agree')),
+      desk.answer('a@b.c', _answer(5, opinion: 'ai')),
+      desk.answer('a@b.c', _answer(6, opinion: 'mine')),
     ];
 
     // Then

@@ -247,6 +247,10 @@ class TableController extends ChangeNotifier {
   final String? tableCode;
 
   final List<PlayerViewDto> _buffered = [];
+
+  /// Every snapshot that has arrived is on screen: none waits behind the
+  /// one shown.
+  bool get isCaughtUp => _buffered.isEmpty;
   late final StreamSubscription<PlayerViewDto> _views;
   late final StreamSubscription<String?> _statuses;
   late final StreamSubscription<List<TableSeatDto>> _seatWatch;

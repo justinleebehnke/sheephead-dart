@@ -352,6 +352,20 @@ void main() {
       expect(roundTrip(base).isCountingAidAllowed, isFalse);
     });
 
+    test('the picker\'s own bury survives the wire', () {
+      final base = viewIn(const PickPhaseViewDto());
+      final picker = PlayerViewDto(
+        id: base.id,
+        hand: base.hand,
+        opponents: base.opponents,
+        isMyTurnToAct: false,
+        phase: base.phase,
+        myBury: const [Card(Suit.clubs, Rank.ace), Card(Suit.spades, Rank.ten)],
+      );
+      expect(roundTrip(picker).myBury, picker.myBury);
+      expect(roundTrip(base).myBury, isEmpty);
+    });
+
     test('a player\'s view carries nothing revealed', () {
       expect(roundTrip(viewIn(const PickPhaseViewDto())).revealed, isNull);
     });

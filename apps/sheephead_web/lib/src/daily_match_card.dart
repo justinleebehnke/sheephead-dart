@@ -108,7 +108,7 @@ class _DailyMatchCardState extends State<DailyMatchCard> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            Text(widget.share.squares(r.hands, results.hands)),
+            _Squares(widget.share.squares(r.hands, results.hands)),
             const SizedBox(width: 8),
             SizedBox(
               width: 40,
@@ -267,8 +267,8 @@ class _DailyMatchCardState extends State<DailyMatchCard> {
             const Divider(),
             const Text(
               'Help train our AI: review a few hands where it came out '
-              'behind, and tell us whether it made a mistake or was just '
-              'unlucky.',
+              'behind: make the call yourself, then tell us whose choice was '
+              'better. Five hands at a time.',
             ),
             const SizedBox(height: 8),
             Align(
@@ -306,6 +306,47 @@ class _DailyMatchCardState extends State<DailyMatchCard> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// A row's squares drawn as tiles: the browser may have no colour font for
+/// 🟩🟨🟥, which then show as empty outlines. Anything else stays text.
+class _Squares extends StatelessWidget {
+  const _Squares(this.text);
+
+  final String text;
+
+  static const _colors = {
+    '🟩': Color(0xFF4CAF50),
+    '🟨': Color(0xFFFFC107),
+    '🟥': Color(0xFFE53935),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final marks = text.runes.map(String.fromCharCode).toList();
+    if (marks.any((m) => m != '⭐' && !_colors.containsKey(m))) {
+      return Text(text);
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final m in marks)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 1),
+            child: m == '⭐'
+                ? const Icon(Icons.star, size: 18, color: Color(0xFFFFB300))
+                : Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: _colors[m],
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+          ),
+      ],
     );
   }
 }

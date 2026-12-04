@@ -18,17 +18,18 @@ class _NoSeats implements ISeatStore {
 /// scenario, then none.
 class _FakeReview implements IScenarioReview {
   var left = 1;
+  var decision = 0;
   CommandDto? choice;
   String? opinion;
   String? note;
 
   @override
   Future<ScenarioTicketDto?> next(String session) async => left-- > 0
-      ? const ScenarioTicketDto(
+      ? ScenarioTicketDto(
           seed: 104,
           seat: 1,
-          decision: 0,
-          aiChoice: PassCommandDto(PlayerId(1)),
+          decision: decision,
+          aiChoice: const PassCommandDto(PlayerId(1)),
         )
       : null;
 
@@ -76,6 +77,34 @@ void main() {
     return review;
   }
 
+  testWidgets('the table is grayed while the hand plays out, and in colour '
+      'once it is the reviewer\'s turn', (tester) async {
+    // Given: seed 104 from seat 1: the AI passes, then the reviewer plays
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final review = _FakeReview()..decision = 1;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReviewScreen(review: review, session: 's1', open: _games.review),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    final watching = find.byKey(const Key('review-watching')).evaluate().length;
+
+    // When
+    await _settle(tester);
+    await tester.tap(find.byKey(const Key('review-start')));
+    for (var i = 0; i < 6; i++) {
+      await _settle(tester);
+    }
+
+    // Then
+    expect(watching, 1);
+    expect(find.byKey(const Key('review-watching')), findsNothing);
+  });
+
   testWidgets('once the reviewer decides, the AI\'s choice is shown, but '
       'not what it cost', (tester) async {
     // Given
@@ -99,7 +128,7 @@ void main() {
     final review = await open(tester);
     await tester.tap(find.text('Pick'));
     await _settle(tester);
-    await tester.tap(find.byKey(const Key('opinion-wrong')));
+    await tester.tap(find.byKey(const Key('opinion-mine')));
     await tester.enterText(
       find.byKey(const Key('review-note')),
       'First to pick with that hand',
@@ -112,7 +141,7 @@ void main() {
 
     // Then
     expect(review.choice, isA<PickCommandDto>());
-    expect(review.opinion, 'wrong');
+    expect(review.opinion, 'mine');
     expect(review.note, 'First to pick with that hand');
     expect(find.textContaining('18-point difference'), findsOneWidget);
   });
@@ -129,7 +158,7 @@ void main() {
 
     // Then
     expect(find.byKey(const Key('opinion-agree')), findsOneWidget);
-    expect(find.byKey(const Key('opinion-wrong')), findsNothing);
+    expect(find.byKey(const Key('opinion-mine')), findsNothing);
   });
 
   testWidgets('after the cost, the next hand is asked for', (tester) async {
@@ -137,7 +166,7 @@ void main() {
     final review = await open(tester);
     await tester.tap(find.text('Pick'));
     await _settle(tester);
-    await tester.tap(find.byKey(const Key('opinion-luck')));
+    await tester.tap(find.byKey(const Key('opinion-ai')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('review-submit')));
     await _settle(tester);
@@ -149,6 +178,44 @@ void main() {
     // Then: the fake had only one, so none is left
     expect(review.left, lessThan(0));
     expect(find.byKey(const Key('review-none-left')), findsOneWidget);
+  });
+
+  testWidgets('hands come five at a time: after the fifth, the reviewer may '
+      'stop or review five more', (tester) async {
+    // Given
+    final review = await open(tester);
+    review.left = 10;
+    Future<void> answer() async {
+      await tester.tap(find.text('Pick'));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('opinion-unsure')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('review-submit')));
+      await _settle(tester);
+    }
+
+    Future<void> next() async {
+      await tester.tap(find.byKey(const Key('review-next')));
+      await _settle(tester);
+    }
+
+    await answer();
+    await next();
+    await answer();
+    await next();
+    await answer();
+    await next();
+    await answer();
+    final fourth = find.text('Next hand').evaluate().length;
+    await next();
+
+    // When
+    await answer();
+
+    // Then
+    expect(fourth, 1);
+    expect(find.text('Review 5 more'), findsOneWidget);
+    expect(find.textContaining('Every answer is saved'), findsOneWidget);
   });
 
   testWidgets('with nothing left to review, the reviewer is thanked', (

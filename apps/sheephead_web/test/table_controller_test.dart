@@ -408,8 +408,10 @@ void main() {
       expect(paced.lastEvent!.kind, TableEventKind.picked);
       expect(paced.eventNumber, 1);
       expect(paced.view.phase, isA<BuryPhaseViewDto>());
+      expect(paced.isCaughtUp, isFalse);
       await Future<void>.delayed(const Duration(milliseconds: 150));
       expect(paced.view.phase, isA<TrickPlayPhaseViewDto>());
+      expect(paced.isCaughtUp, isTrue);
     },
   );
 

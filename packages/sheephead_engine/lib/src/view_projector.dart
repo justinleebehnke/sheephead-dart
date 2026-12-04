@@ -107,6 +107,7 @@ class ViewProjector implements IViewProjector {
     sittingOutId: view.sittingOutId,
     isISittingOut: isSittingOut,
     isCountingAidAllowed: view.isCountingAidAllowed,
+    myBury: view.myBury,
     revealed: RevealedCardsDto(
       hands: [
         for (var i = 0; i < state.hands.length; i++)
@@ -160,6 +161,7 @@ class ViewProjector implements IViewProjector {
       standings: state.totals.isEmpty ? const [] : _scores(state),
       handsRemaining: _handsRemaining(state),
       isCountingAidAllowed: _config.isCountingAidAllowed,
+      myBury: me == state.pickerIndex ? state.buriedCards : const [],
       sittingOutId: _config.seatCount > _config.playerCount
           ? PlayerId(state.dealerIndex)
           : null,

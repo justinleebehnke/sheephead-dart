@@ -31,6 +31,7 @@ class PlayerViewDto {
     this.sittingOutId,
     this.isISittingOut = false,
     this.isCountingAidAllowed = false,
+    this.myBury = const [],
   });
 
   final PlayerId id;
@@ -87,4 +88,8 @@ class PlayerViewDto {
   /// The table lets players switch on counting aids (card tracker, trump
   /// count, points this hand); each player chooses for themselves.
   final bool isCountingAidAllowed;
+
+  /// The cards this player buried, once they have: only the picker who
+  /// buried them, never a stealer (who never saw the blind).
+  final List<Card> myBury;
 }
