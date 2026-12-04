@@ -19,6 +19,7 @@ class DailyMatchCard extends StatefulWidget {
     required this.onPlay,
     required this.onPractise,
     required this.onReview,
+    required this.onRevisit,
     required this.share,
     required this.clipboard,
   });
@@ -34,6 +35,9 @@ class DailyMatchCard extends StatefulWidget {
 
   /// Opens hands where our AI came out behind, for the player to review.
   final Future<void> Function() onReview;
+
+  /// Opens the hands the player has reviewed, to think again.
+  final Future<void> Function() onRevisit;
 
   /// What a finished day says when shared, and where it is copied.
   final IShareText share;
@@ -271,14 +275,22 @@ class _DailyMatchCardState extends State<DailyMatchCard> {
               'better. Five hands at a time.',
             ),
             const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                key: const Key('review-ai'),
-                icon: const Icon(Icons.psychology_alt_outlined),
-                label: const Text('Review hands'),
-                onPressed: widget.onReview,
-              ),
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('review-ai'),
+                  icon: const Icon(Icons.psychology_alt_outlined),
+                  label: const Text('Review hands'),
+                  onPressed: widget.onReview,
+                ),
+                TextButton(
+                  key: const Key('review-revisit'),
+                  onPressed: widget.onRevisit,
+                  child: const Text('Your answers'),
+                ),
+              ],
             ),
           ] else
             FilledButton.tonal(

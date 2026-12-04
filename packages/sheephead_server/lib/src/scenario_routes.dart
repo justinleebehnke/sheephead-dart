@@ -18,6 +18,12 @@ import 'sign_in_desk.interface.dart';
 ///                            note} → 200 {better, aiPoints,
 ///                                    betterPoints}; 400 if refused; 403
 ///                                    if not signed in
+///     GET  /scenarios/mine?session= → 200 {answers: [{seed, seat,
+///                                    decision, aiChoice, choice, opinion,
+///                                    note, at}]}: the player's latest
+///                                    answer to each scenario, newest
+///                                    first, to think again; 403 if not
+///                                    signed in
 ///     POST /scenarios?token= {file}  → 200 when the maintainer's scenario
 ///                                    file is taken; 403 otherwise
 ///     GET  /scenarios/answers?token= → 200 {answers}: every answer, for
@@ -57,6 +63,25 @@ class ScenarioRoutes implements IRoutes {
               'decision': s.decision,
               'aiChoice': _codec.encodeCommand(s.aiChoice),
             });
+    }
+    if (path case ['scenarios', 'mine'] when method == 'GET') {
+      final email = _accounts.emailFor(query['session'] ?? '');
+      if (email == null) return _json(403, {'error': 'Sign in to review.'});
+      return _json(200, {
+        'answers': [
+          for (final m in _desk.mine(email))
+            {
+              'seed': m.scenario.seed,
+              'seat': m.scenario.seat,
+              'decision': m.scenario.decision,
+              'aiChoice': _codec.encodeCommand(m.scenario.aiChoice),
+              'choice': m.answer.choice,
+              'opinion': m.answer.opinion,
+              'note': m.answer.note,
+              'at': m.at,
+            },
+        ],
+      });
     }
     if (path case ['scenarios', 'answer'] when method == 'POST') {
       final body = await _body(request);

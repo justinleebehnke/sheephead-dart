@@ -74,13 +74,14 @@ class ScenarioDesk implements IScenarioDesk {
         .firstOrNull;
     if (found == null) return null;
     final all = _answers.all();
-    final isAnswered = all.any(
-      (a) =>
-          a['email'] == email &&
-          a['seed'] == answer.seed &&
-          a['decision'] == answer.decision,
-    );
-    if (isAnswered) return null;
+    final earlier = all
+        .where(
+          (a) =>
+              a['email'] == email &&
+              a['seed'] == answer.seed &&
+              a['decision'] == answer.decision,
+        )
+        .length;
     final (version, scenario) = found;
     // Kept by scenario and count, never by email: the id names a file.
     _answers.add('${_key(answer.seed, answer.decision)}-${all.length}', {
@@ -92,9 +93,41 @@ class ScenarioDesk implements IScenarioDesk {
       'choice': answer.choice,
       'opinion': answer.opinion,
       'note': answer.note,
+      'revision': earlier,
       'at': _clock.now().toUtc().toIso8601String(),
     });
     return scenario;
+  }
+
+  @override
+  List<MyScenarioAnswerDto> mine(String email) {
+    final scenarios = {
+      for (final (_, s) in _scenarios()) _key(s.seed, s.decision): s,
+    };
+    final seen = <String>{};
+    return [
+      for (final a in _answers.all().reversed)
+        if (a case {
+          'email': final String e,
+          'seed': final int seed,
+          'decision': final int decision,
+          'choice': final Map<String, Object?> choice,
+          'opinion': final String opinion,
+          'at': final String at,
+        } when e == email && seen.add(_key(seed, decision)))
+          if (scenarios[_key(seed, decision)] case final scenario?)
+            MyScenarioAnswerDto(
+              scenario: scenario,
+              answer: ScenarioAnswerDto(
+                seed: seed,
+                decision: decision,
+                choice: choice,
+                opinion: opinion,
+                note: a['note'] is String ? a['note'] as String : '',
+              ),
+              at: at,
+            ),
+    ];
   }
 
   @override

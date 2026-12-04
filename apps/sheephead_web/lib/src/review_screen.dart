@@ -23,11 +23,16 @@ class ReviewScreen extends StatefulWidget {
     required this.review,
     required this.session,
     required this.open,
+    this.revisit,
   });
 
   final IScenarioReview review;
   final String session;
   final OpenReview open;
+
+  /// A hand the player answered before, to watch again and answer anew;
+  /// null to review new hands.
+  final AnsweredScenarioDto? revisit;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -77,7 +82,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _error = null;
       _note.clear();
     });
-    final ticket = await widget.review.next(widget.session);
+    final revisit = widget.revisit;
+    final ticket = revisit != null
+        ? revisit.ticket
+        : await widget.review.next(widget.session);
     if (!mounted) return;
     if (ticket == null) {
       setState(() => _loading = false);
@@ -89,7 +97,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       _ticket = ticket;
       _controller = table.controller;
     });
-    if (!_isIntroShown) {
+    if (!_isIntroShown && revisit == null) {
       _isIntroShown = true;
       await showDialog<void>(
         context: context,
@@ -114,7 +122,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
       );
     }
     final choice = await table.decided;
-    if (mounted && _ticket == ticket) setState(() => _choice = choice);
+    if (!mounted || _ticket != ticket) return;
+    setState(() {
+      _choice = choice;
+      // Thinking again starts from what they said last time.
+      if (revisit != null) {
+        _note.text = revisit.note;
+        final offered = _opinions(choice, ticket).map((o) => o.$1);
+        if (offered.contains(revisit.opinion)) _opinion = revisit.opinion;
+      }
+    });
   }
 
   Future<void> _submit() async {
@@ -188,8 +205,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
                             key: const Key('review-watching'),
                             avatar: const Icon(Icons.visibility_outlined),
                             label: Text(
-                              'Hand $_place of $_batch · watching: your turn '
-                              'is coming',
+                              widget.revisit != null
+                                  ? 'Watching again: your turn is coming'
+                                  : 'Hand $_place of $_batch · watching: '
+                                        'your turn is coming',
                             ),
                           ),
                         ),
@@ -237,30 +256,49 @@ class _ReviewScreenState extends State<ReviewScreen> {
             key: const Key('review-impact'),
           ),
           const SizedBox(height: 4),
-          Text(
-            isBatchDone
-                ? 'That is $_batch hands: thank you! Every answer is saved. '
-                      'Stop here, or review $_batch more.'
-                : 'Saved. Hand ${_answered % _batch} of $_batch done.',
-            key: const Key('review-saved'),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                key: const Key('review-done'),
+          if (widget.revisit != null) ...[
+            const Text(
+              'Saved. Your first answer is kept too, so we can see how your '
+              'thinking changed.',
+              key: Key('review-saved'),
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton(
+                key: const Key('review-back'),
                 onPressed: () => Navigator.of(context).maybePop(),
-                child: const Text('Done'),
+                child: const Text('Back to my answers'),
               ),
-              const SizedBox(width: 8),
-              FilledButton(
-                key: const Key('review-next'),
-                onPressed: _next,
-                child: Text(isBatchDone ? 'Review $_batch more' : 'Next hand'),
-              ),
-            ],
-          ),
+            ),
+          ] else ...[
+            Text(
+              isBatchDone
+                  ? 'That is $_batch hands: thank you! Every answer is saved. '
+                        'Stop here, or review $_batch more.'
+                  : 'Saved. Hand ${_answered % _batch} of $_batch done.',
+              key: const Key('review-saved'),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  key: const Key('review-done'),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  child: const Text('Done'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: const Key('review-next'),
+                  onPressed: _next,
+                  child: Text(
+                    isBatchDone ? 'Review $_batch more' : 'Next hand',
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       );
     }
@@ -276,18 +314,21 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Widget _opinionForm(ScenarioTicketDto ticket, CommandDto choice) {
     final isSame = _isSame(choice, ticket.aiChoice);
-    final opinions = isSame
-        ? const [('agree', 'The right call'), ('unsure', 'Can\'t tell')]
-        : const [
-            ('ai', 'The AI\'s choice is better'),
-            ('mine', 'My choice is better'),
-            ('unsure', 'Can\'t tell'),
-          ];
+    final opinions = _opinions(choice, ticket);
+    final revisit = widget.revisit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Hand $_place of $_batch', key: const Key('review-place')),
+        if (revisit != null)
+          Text(
+            'Thinking again. Last time you chose to '
+            '${_describe(revisit.choice)}: '
+            '${opinionLabel(revisit.opinion)}.',
+            key: const Key('review-place'),
+          )
+        else
+          Text('Hand $_place of $_batch', key: const Key('review-place')),
         Text(
           isSame
               ? 'Our AI chose the same: to ${_describe(ticket.aiChoice)}.'
@@ -344,6 +385,19 @@ class _ReviewScreenState extends State<ReviewScreen> {
   ]);
   static const _clear = ColorFilter.mode(Colors.transparent, BlendMode.dst);
 
+  /// The opinions offered for [choice]: whose is better when it differs
+  /// from the AI's, or agreeing when it is the same.
+  static List<(String, String)> _opinions(
+    CommandDto choice,
+    ScenarioTicketDto ticket,
+  ) => [
+    for (final value
+        in _isSame(choice, ticket.aiChoice)
+            ? const ['agree', 'unsure']
+            : const ['ai', 'mine', 'unsure'])
+      (value, opinionLabel(value)),
+  ];
+
   static String _signed(int points) => points > 0 ? '+$points' : '$points';
 
   static bool _isSame(CommandDto a, CommandDto b) => switch ((a, b)) {
@@ -357,14 +411,28 @@ class _ReviewScreenState extends State<ReviewScreen> {
     _ => a.runtimeType == b.runtimeType,
   };
 
-  static String _describe(CommandDto command) => switch (command) {
-    PickCommandDto() => 'pick',
-    PassCommandDto() => 'pass',
-    StealCommandDto() => 'steal the blind',
-    DeclineStealCommandDto() => 'let the steal go',
-    BuryCommandDto(:final cards, :final chop) =>
-      'bury ${cards.map((c) => c.label).join(' and ')}'
-          '${chop ? ' and go alone' : ''}',
-    PlayCardCommandDto(:final card) => 'play the ${card.label}',
-  };
+  static String _describe(CommandDto command) => describeChoice(command);
 }
+
+/// How an opinion reads to the player; the first wording's `luck` and
+/// `wrong` too, for answers given before.
+String opinionLabel(String opinion) => switch (opinion) {
+  'ai' => 'The AI\'s choice is better',
+  'mine' => 'My choice is better',
+  'agree' => 'The right call',
+  'luck' => 'The AI was unlucky',
+  'wrong' => 'The AI made a mistake',
+  _ => 'Can\'t tell',
+};
+
+/// A choice in words, to follow "to": "pick", "play the K♦".
+String describeChoice(CommandDto command) => switch (command) {
+  PickCommandDto() => 'pick',
+  PassCommandDto() => 'pass',
+  StealCommandDto() => 'steal the blind',
+  DeclineStealCommandDto() => 'let the steal go',
+  BuryCommandDto(:final cards, :final chop) =>
+    'bury ${cards.map((c) => c.label).join(' and ')}'
+        '${chop ? ' and go alone' : ''}',
+  PlayCardCommandDto(:final card) => 'play the ${card.label}',
+};

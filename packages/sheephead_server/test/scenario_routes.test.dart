@@ -46,6 +46,21 @@ class _FakeDesk implements IScenarioDesk {
   }
 
   @override
+  List<MyScenarioAnswerDto> mine(String email) => [
+    const MyScenarioAnswerDto(
+      scenario: _scenario,
+      answer: ScenarioAnswerDto(
+        seed: 7,
+        decision: 2,
+        choice: {'type': 'pick'},
+        opinion: 'unsure',
+        note: 'Hmm.',
+      ),
+      at: '2026-12-04T10:00:00.000Z',
+    ),
+  ];
+
+  @override
   List<Map<String, Object?>>? answers(String token) => token == 'k'
       ? [
           {'opinion': 'wrong'},
@@ -188,6 +203,32 @@ void main() {
       {'opinion': 'wrong'},
     ]);
     expect(refused!.$1, 404);
+  });
+
+  test('a signed-in player gets back their answers, with each scenario to '
+      'watch again, but not what it cost', () async {
+    // When
+    final (status, body) = (await _send(
+      _FakeDesk(),
+      _get('scenarios/mine?session=s1'),
+    ))!;
+    final refused = await _send(_FakeDesk(), _get('scenarios/mine?session=no'));
+
+    // Then
+    expect(status, 200);
+    expect(body['answers'], [
+      {
+        'seed': 7,
+        'seat': 3,
+        'decision': 2,
+        'aiChoice': {'type': 'pass'},
+        'choice': {'type': 'pick'},
+        'opinion': 'unsure',
+        'note': 'Hmm.',
+        'at': '2026-12-04T10:00:00.000Z',
+      },
+    ]);
+    expect(refused!.$1, 403);
   });
 
   test('other paths are not these routes', () async {

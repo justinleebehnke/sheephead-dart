@@ -34,6 +34,9 @@ class _FakeReview implements IScenarioReview {
       : null;
 
   @override
+  Future<List<AnsweredScenarioDto>?> mine(String session) async => const [];
+
+  @override
   Future<ScenarioOutcomeDto?> answer(
     String session,
     ScenarioTicketDto ticket, {
@@ -231,6 +234,57 @@ void main() {
     expect(fourth, 1);
     expect(find.text('Review 5 more'), findsOneWidget);
     expect(find.textContaining('Every answer is saved'), findsOneWidget);
+  });
+
+  testWidgets('thinking again about a hand: no introduction, the hand '
+      'replays, the last opinion and note are filled in, and the new answer '
+      'is sent', (tester) async {
+    // Given
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final review = _FakeReview()..left = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReviewScreen(
+          review: review,
+          session: 's1',
+          open: _games.review,
+          revisit: const AnsweredScenarioDto(
+            ticket: ScenarioTicketDto(
+              seed: 104,
+              seat: 1,
+              decision: 0,
+              aiChoice: PassCommandDto(PlayerId(1)),
+            ),
+            choice: PickCommandDto(PlayerId(1)),
+            opinion: 'unsure',
+            note: 'Hard to say.',
+            at: '2026-12-04T10:00:00.000Z',
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    final intro = find.byKey(const Key('review-start')).evaluate().length;
+    await tester.tap(find.text('Pick'));
+    await _settle(tester);
+    final note = tester.widget<TextField>(find.byKey(const Key('review-note')));
+    final last = note.controller!.text;
+    await tester.tap(find.byKey(const Key('opinion-mine')));
+    await tester.pump();
+
+    // When
+    await tester.tap(find.byKey(const Key('review-submit')));
+    await _settle(tester);
+
+    // Then
+    expect(intro, 0);
+    expect(last, 'Hard to say.');
+    expect(review.opinion, 'mine');
+    expect(review.note, 'Hard to say.');
+    expect(find.byKey(const Key('review-back')), findsOneWidget);
+    expect(find.byKey(const Key('review-next')), findsNothing);
   });
 
   testWidgets('with nothing left to review, the reviewer is thanked', (

@@ -9,7 +9,7 @@ abstract interface class IScenarioReview {
   Future<ScenarioTicketDto?> next(String session);
 
   /// Sends the player's review of [ticket]: what they chose, their
-  /// [opinion] (`luck`, `wrong`, `unsure` or `agree`) and [note]. What the
+  /// [opinion] (`ai`, `mine`, `unsure` or `agree`) and [note]. What the
   /// AI's choice cost, or null if refused.
   Future<ScenarioOutcomeDto?> answer(
     String session,
@@ -18,4 +18,9 @@ abstract interface class IScenarioReview {
     required String opinion,
     required String note,
   });
+
+  /// The player's latest answer to each scenario they answered, newest
+  /// first, to think again; null if the server refuses or can't be asked.
+  /// Answering one again keeps the new answer beside the first.
+  Future<List<AnsweredScenarioDto>?> mine(String session);
 }

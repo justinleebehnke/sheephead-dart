@@ -29,3 +29,20 @@ class ScenarioOutcomeDto {
   final int aiPoints;
   final int betterPoints;
 }
+
+/// A scenario the player has answered, to watch again: their latest
+/// [choice], [opinion] and [note], given [at] (ISO 8601 UTC).
+class AnsweredScenarioDto {
+  const AnsweredScenarioDto({
+    required this.ticket,
+    required this.choice,
+    required this.opinion,
+    required this.note,
+    required this.at,
+  });
+  final ScenarioTicketDto ticket;
+  final CommandDto choice;
+  final String opinion;
+  final String note;
+  final String at;
+}

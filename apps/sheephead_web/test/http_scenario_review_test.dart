@@ -99,4 +99,31 @@ void main() {
     // Then
     expect(await review.next('nobody'), isNull);
   });
+
+  test(
+    'a player\'s answers come back, with each hand to watch again',
+    () async {
+      // Given
+      await upload();
+      final session = await signIn();
+      final ticket = (await review.next(session))!;
+      await review.answer(
+        session,
+        ticket,
+        choice: const PickCommandDto(PlayerId(3)),
+        opinion: 'unsure',
+        note: 'Not sure.',
+      );
+
+      // When
+      final mine = (await review.mine(session))!;
+
+      // Then
+      final answered = mine.single;
+      expect((answered.ticket.seed, answered.ticket.seat), (7, 3));
+      expect(answered.ticket.aiChoice, isA<PassCommandDto>());
+      expect(answered.choice, isA<PickCommandDto>());
+      expect((answered.opinion, answered.note), ('unsure', 'Not sure.'));
+    },
+  );
 }

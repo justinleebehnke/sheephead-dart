@@ -678,6 +678,12 @@ nothing hidden can leak, nothing known can be left out.
       autopilot, which would give the AI away; trick history on; the
       steal always offered). A one-time explainer opens the first hand.
       Left: no acceptance spec yet (sheephead_acceptance).
+- [x] **H.7** *Thinking again* (tester's ask, 2026-12-04). "Your answers"
+      on the daily card lists a player's reviewed hands, newest first; tap
+      one to watch it again and answer anew, starting from the last opinion
+      and note. Every answer is kept; a later one carries `revision` ≥ 1, so
+      the latest per player and scenario is their considered view
+      (`GET /scenarios/mine`).
 - [ ] **H.5** *Answers back to the maintainer.* Raw export done
       (`GET /scenarios/answers?token=`). Left: a summary by scenario: choices, opinions, sentences, counts. Scenarios where
       most say "the AI was wrong" with a shared reason become duel

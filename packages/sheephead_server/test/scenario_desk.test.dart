@@ -152,24 +152,56 @@ void main() {
       'choice': {'type': 'pick'},
       'opinion': 'wrong',
       'note': 'The blind was likely trump.',
+      'revision': 0,
       'at': '2026-12-04T10:00:00.000Z',
     });
   });
 
-  test('an answer to an unknown scenario, a second answer, or an opinion '
-      'that is not one of the choices is refused', () {
+  test('an answer to an unknown scenario, or an opinion that is not one '
+      'of the choices, is refused', () {
     // Given
     desk.upload('k', _file([7]));
-    desk.answer('a@b.c', _answer(7));
 
     // When
     final unknown = desk.answer('x@y.z', _answer(99));
-    final again = desk.answer('a@b.c', _answer(7));
     final odd = desk.answer('x@y.z', _answer(7, opinion: 'meh'));
 
     // Then
-    expect([unknown, again, odd], [null, null, null]);
-    expect(answers.all(), hasLength(1));
+    expect([unknown, odd], [null, null]);
+    expect(answers.all(), isEmpty);
+  });
+
+  test('a player may answer a scenario again, on second thought: the new '
+      'answer is kept beside the first and marked as a revision', () {
+    // Given
+    desk.upload('k', _file([7]));
+    desk.answer('a@b.c', _answer(7, opinion: 'unsure'));
+
+    // When
+    final again = desk.answer('a@b.c', _answer(7, opinion: 'mine'));
+
+    // Then
+    expect(again, isNotNull);
+    expect([for (final a in answers.all()) a['revision']], [0, 1]);
+  });
+
+  test('a player\'s answers come back newest first, the latest for each '
+      'scenario only, with the scenario to watch again', () {
+    // Given
+    desk.upload('k', _file([7, 8]));
+    desk.answer('a@b.c', _answer(7, opinion: 'unsure'));
+    desk.answer('a@b.c', _answer(8, opinion: 'ai'));
+    desk.answer('a@b.c', _answer(7, opinion: 'mine'));
+    desk.answer('x@y.z', _answer(8, opinion: 'agree'));
+
+    // When
+    final mine = desk.mine('a@b.c');
+
+    // Then
+    expect(
+      [for (final m in mine) (m.scenario.seed, m.answer.opinion)],
+      [(7, 'mine'), (8, 'ai')],
+    );
   });
 
   test('every opinion offered is taken: the AI\'s choice is better, mine '

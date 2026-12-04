@@ -14,6 +14,7 @@ import 'lobby.interface.dart';
 import 'server_about.dto.dart';
 import 'settings_store.interface.dart';
 import 'table_controller.dart';
+import 'my_answers_screen.dart';
 import 'review_screen.dart';
 import 'table_screen.dart';
 import 'version.dart';
@@ -193,6 +194,32 @@ class _HomeScreenState extends State<HomeScreen> {
           review: games.scenarioReview(),
           session: session,
           open: games.review,
+        ),
+      ),
+    );
+  }
+
+  /// The hands a signed-in player has reviewed, to think again about.
+  Future<void> _revisit(IAccountKeeper account) async {
+    final session = account.session;
+    if (session == null) return;
+    final games = widget.games;
+    final review = games.scenarioReview();
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => MyAnswersScreen(
+          review: review,
+          session: session,
+          revisit: (answered) => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ReviewScreen(
+                review: review,
+                session: session,
+                open: games.review,
+                revisit: answered,
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -576,6 +603,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               games.practice(seed: hand.seed, seat: hand.seat),
                         ),
                         onReview: () => _review(account),
+                        onRevisit: () => _revisit(account),
                         share: games.shareText(),
                         clipboard: games.clipboard(),
                       ),

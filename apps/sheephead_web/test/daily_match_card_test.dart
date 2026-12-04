@@ -118,6 +118,7 @@ Future<void> _card(
   Future<void> Function(DailyTicketDto ticket)? onPlay,
   Future<void> Function(DailyHandResultDto hand)? onPractise,
   Future<void> Function()? onReview,
+  Future<void> Function()? onRevisit,
   IClipboard? clipboard,
 }) async {
   await tester.pumpWidget(
@@ -132,6 +133,7 @@ Future<void> _card(
               onPlay: onPlay ?? (_) async {},
               onPractise: onPractise ?? (_) async {},
               onReview: onReview ?? () async {},
+              onRevisit: onRevisit ?? () async {},
               share: _FakeShare(),
               clipboard: clipboard ?? _FakeClipboard(),
             ),
@@ -445,6 +447,27 @@ void main() {
     // Then
     expect(find.textContaining('Help train our AI'), findsOneWidget);
     expect(reviews, 1);
+  });
+
+  testWidgets('once the day is finished, the player may go back to hands '
+      'they reviewed, to think again', (tester) async {
+    // Given
+    var revisits = 0;
+    await _card(
+      tester,
+      _FakeDaily()..played = [1, 2, 3, 4],
+      _FakeKeeper('a@b.co'),
+      onRevisit: () async => revisits++,
+    );
+
+    // When
+    await tester.ensureVisible(find.byKey(const Key('review-revisit')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('review-revisit')));
+    await tester.pump();
+
+    // Then
+    expect(revisits, 1);
   });
 
   testWidgets('before the day is finished, no review is offered', (
