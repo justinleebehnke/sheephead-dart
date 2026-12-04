@@ -20,6 +20,7 @@ Each version is the last plus changes that won a 12,000-game duel:
 | v7 | `PickerLeadsJack`, `TrumpInForFriend`, `ShedFewestTrumpPoints` (from the network) | +1.40 |
 | v8 | **Keep the fail ace** in the bury (`aceKeepWorth` 12, not 3) | +0.92 |
 | v9 | **Make them pay** (`MakeThemPay`): trump with a jack or better, not a low diamond, when a player still to play has shown out of the suit | +0.05 (8/8 chunks positive) |
+| v9.1 | **Thou shalt not risk thine only schmear**: a defender schmears only to a friend at most 30% likely to be the hidden partner (`SafeSchmear.partnerDoubtLimit`) | +0.017, within noise: **shipped for teaching** |
 
 v8 and v9 came from the **daily-match oracle**
 (`packages/sheephead_sim/tool/daily_oracle.dart`): brute-force every line
@@ -554,3 +555,30 @@ it trumps with the weakest jack or better instead, and the hint says so
 this trick after you. Make them pay for it…"). This makes the shipped AI
 **v9 = v8 + make them pay** (`AiKind.rules`). In `tool/ml`, `v7:` players
 still play cards without it; add `+payvoid` to match v9.
+
+## Thou shalt not risk thine only schmear (v9.1, shipped for teaching)
+
+Found in play (2026-12-03): a hint told a defender to schmear onto a
+"friend" whom the partner gauge showed as almost surely the picker's
+partner. A defender counted everyone but the picker and a player at 90%+
+as a friend, so a player at 85% still got the points.
+
+Now the table read carries every player's partner odds, and `SafeSchmear`
+takes a `partnerDoubtLimit`: while the partner is hidden, a defender
+schmears only if the player winning the trick, and every "friend" still to
+play who might overtake it, is at most that likely to be the partner. The
+picker's side is unchanged, as is play once the J♦ is revealed.
+
+Duel: one candidate against three v9, 12,000 games, the same seeds (v9 in
+the same seat reads −0.747):
+
+| Limit | vs v9 |
+|---|---|
+| 20% | +0.008 |
+| 30% | +0.017 |
+| 50% | +0.017 |
+| 70% | 0.000 (identical: the 70–90% band is rare) |
+
+Every limit is within noise (about ±0.02), so it ships at 30% **for
+teaching**: it is one of Sheephead's classic rules, it costs nothing
+measurable, and the hint now follows it.

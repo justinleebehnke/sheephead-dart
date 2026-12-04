@@ -37,7 +37,10 @@ class TrickCenter extends StatelessWidget {
   final TableSide? blindTo;
 
   /// The largest a card on the table gets; smaller when space is short.
-  static const maxCardWidth = 150.0;
+  static const maxCardWidth = 120.0;
+
+  /// Below this the cross's cards are hard to read, so they stagger.
+  static const _smallestCrossCard = 60.0;
 
   /// Which way each player sits from the middle.
   static const _toward = {
@@ -48,11 +51,9 @@ class TrickCenter extends StatelessWidget {
   };
 
   /// The card size for a space: four cards in a cross, never touching, or
-  /// staggered where that gives bigger cards (see [_isStaggered]).
+  /// staggered where the cross's would be too small (see [_isStaggered]).
   static double cardWidthFor(Size box) {
-    final cross = _crossWidth(box);
-    final staggered = _staggeredWidth(box);
-    final w = staggered > cross ? staggered : cross;
+    final w = _isStaggered(box) ? _staggeredWidth(box) : _crossWidth(box);
     return w < 0 ? 0 : w;
   }
 
@@ -72,7 +73,11 @@ class TrickCenter extends StatelessWidget {
     box.height / (1.4 * 1.35),
   ].reduce((a, b) => a < b ? a : b);
 
-  static bool _isStaggered(Size box) => _staggeredWidth(box) > _crossWidth(box);
+  /// Only where the cross would make cards too small to read: elsewhere the
+  /// cross keeps each card in front of its player.
+  static bool _isStaggered(Size box) =>
+      _crossWidth(box) < _smallestCrossCard &&
+      _staggeredWidth(box) > _crossWidth(box);
 
   @override
   Widget build(BuildContext context) =>

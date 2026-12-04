@@ -1,5 +1,6 @@
 import '../../card.dart';
 import '../../command.dto.dart';
+import '../../player_id.dart';
 import '../advice.dto.dart';
 import 'card_names.interface.dart';
 import 'card_values.interface.dart';
@@ -13,7 +14,13 @@ class SafeSchmear implements IPlayPrinciple {
     this._names, {
     this.isTenFirst = false,
     this.isTrumpCounted = false,
+    this.partnerDoubtLimit,
   });
+
+  /// A defender trusts a "friend" with points only if that player's chance
+  /// of being the hidden partner is at most this percent: thou shalt not
+  /// risk thine only schmear. Null trusts every friend (under test).
+  final int? partnerDoubtLimit;
 
   final ICardValues _values;
 
@@ -26,14 +33,31 @@ class SafeSchmear implements IPlayPrinciple {
   final bool isTrumpCounted;
   final ICardNames _names;
 
+  /// Whether a defender may count on [friend] while the partner is hidden.
+  bool _isTrusted(TableReadDto read, PlayerId friend) {
+    final limit = partnerDoubtLimit;
+    if (limit == null ||
+        read.role != PlayRole.defender ||
+        read.isPartnerRevealed) {
+      return true;
+    }
+    final odds = read.partnerEstimates
+        .where((e) => e.playerId == friend)
+        .firstOrNull;
+    return odds == null || odds.percent <= limit;
+  }
+
   @override
   AdviceDto? advise(TableReadDto read) {
     final winning = read.winning;
     if (winning == null || !read.friends.contains(winning.playerId)) {
       return null;
     }
+    if (!_isTrusted(read, winning.playerId)) return null;
     final isLast = read.playersAfter.isEmpty;
-    final onlyFriendsBehind = read.playersAfter.every(read.friends.contains);
+    final onlyFriendsBehind = read.playersAfter.every(
+      (p) => read.friends.contains(p) && _isTrusted(read, p),
+    );
     final isSafeByCount =
         isTrumpCounted && read.isWinnerSafe && !read.isWinnerUnbeatable;
     if (!isLast &&

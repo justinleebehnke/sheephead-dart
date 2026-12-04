@@ -20,6 +20,40 @@ const _king = Card(Suit.clubs, Rank.king);
 const _nine = Card(Suit.clubs, Rank.nine);
 
 void main() {
+  testWidgets('on a big screen the cards stay a cross, around the table, '
+      'and never grow huge', (tester) async {
+    // Given
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 900,
+              height: 300,
+              child: TrickCenter(
+                cards: {
+                  TableSide.me: _ace,
+                  TableSide.left: _ten,
+                  TableSide.across: _king,
+                  TableSide.right: _nine,
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // When
+    Rect at(String side) => tester.getRect(find.byKey(Key('played-$side')));
+
+    // Then
+    expect(at('me').width, lessThanOrEqualTo(120));
+    expect(at('across').center.dx, closeTo(at('me').center.dx, 0.5));
+    expect(at('left').center.dy, closeTo(at('right').center.dy, 0.5));
+  });
+
   testWidgets('in a wide, short space the cards stagger, so they are '
       'bigger than a cross allows, yet never touch and stay toward their '
       'players', (tester) async {

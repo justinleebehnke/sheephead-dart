@@ -45,18 +45,21 @@ class TableScreen extends StatelessWidget {
                       ClipboardData(text: controller.tableCode!),
                     ),
                   ),
-                IconButton(
-                  tooltip: 'Tricks taken this hand',
-                  icon: const Icon(Icons.history),
-                  onPressed: view.phase is TrickPlayPhaseViewDto
-                      ? () => _showHistory(
-                          context,
-                          controller.isWatching ? null : view.id,
-                          controller.nameOf,
-                          (view.phase as TrickPlayPhaseViewDto).history,
-                        )
-                      : null,
-                ),
+                // Every card played so far: a counting aid, so not where
+                // players must remember the cards themselves.
+                if (controller.areHelpsAllowed && view.isCountingAidAllowed)
+                  IconButton(
+                    tooltip: 'Tricks taken this hand',
+                    icon: const Icon(Icons.history),
+                    onPressed: view.phase is TrickPlayPhaseViewDto
+                        ? () => _showHistory(
+                            context,
+                            controller.isWatching ? null : view.id,
+                            controller.nameOf,
+                            (view.phase as TrickPlayPhaseViewDto).history,
+                          )
+                        : null,
+                  ),
                 if (!controller.isWatching &&
                     !controller.isAutopilot &&
                     controller.areHelpsAllowed)
@@ -256,6 +259,19 @@ class TableScreen extends StatelessWidget {
   }
 }
 
+/// A suit symbol for text on the felt. Asked for as plain text, never as
+/// an emoji (which ignores the colour and draws ♣ ♠ black on the green),
+/// and coloured for the dark felt: white for the black suits, light red
+/// for the red ones.
+TextSpan feltSuit(Suit suit, TextStyle style, {bool isDim = false}) {
+  final isRed = suit == Suit.hearts || suit == Suit.diamonds;
+  final color = isRed ? const Color(0xFFFF8A80) : Colors.white;
+  return TextSpan(
+    text: '${suitText(suit)}\uFE0E',
+    style: style.copyWith(color: isDim ? color.withValues(alpha: 0.38) : color),
+  );
+}
+
 /// Hands left; with the card guide on, the highest card nobody has played
 /// yet. Scores sit by each player's name.
 class _InfoLine extends StatelessWidget {
@@ -266,15 +282,22 @@ class _InfoLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final highest = showHighestOut ? highestCardOut(view) : null;
-    final parts = [
+    const style = TextStyle(color: Colors.white70, fontSize: 13);
+    final parts = <InlineSpan>[
       if (view.handsRemaining > 0)
-        view.handsRemaining == 1
-            ? 'Last hand'
-            : '${view.handsRemaining} hands left',
+        TextSpan(
+          text: view.handsRemaining == 1
+              ? 'Last hand'
+              : '${view.handsRemaining} hands left',
+        ),
       if (highest != null)
-        'Highest card still out: ${rankText(highest.rank)}'
-            '${suitText(highest.suit)}'
-            '${view.hand.contains(highest) ? ' (yours)' : ''}',
+        TextSpan(
+          children: [
+            TextSpan(text: 'Highest card still out: ${rankText(highest.rank)}'),
+            feltSuit(highest.suit, style),
+            if (view.hand.contains(highest)) const TextSpan(text: ' (yours)'),
+          ],
+        ),
     ];
     if (parts.isEmpty && !view.isDoublesHand) return const SizedBox.shrink();
     return Padding(
@@ -283,12 +306,19 @@ class _InfoLine extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Flexible(
-            child: Text(
-              parts.join('   |   '),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  for (final (i, part) in parts.indexed) ...[
+                    if (i > 0) const TextSpan(text: '   |   '),
+                    part,
+                  ],
+                ],
+              ),
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: style,
             ),
           ),
           // A doubles hand: a small badge, not a bar; tap it for the rest.
@@ -597,26 +627,32 @@ class _CountingAids extends StatelessWidget {
     final played = playedCards(view);
     if (played == null) return const SizedBox.shrink();
     const style = TextStyle(color: Colors.white, fontSize: 13);
-    Widget row(Key key, String label, List<Card> cards) => Padding(
+    Widget row(Key key, InlineSpan label, List<Card> cards) => Padding(
       key: key,
       padding: const EdgeInsets.only(top: 2),
       child: Text.rich(
         TextSpan(
           children: [
-            TextSpan(text: '$label  ', style: style),
+            label,
+            TextSpan(text: '  ', style: style),
             for (final c in cards)
-              TextSpan(
-                text: '${rankText(c.rank)}${suitText(c.suit)} ',
-                style: style.copyWith(
-                  color: played.contains(c) ? Colors.white38 : Colors.white,
-                  decoration: played.contains(c)
-                      ? TextDecoration.lineThrough
-                      : null,
+              () {
+                final isPlayed = played.contains(c);
+                final cardStyle = style.copyWith(
+                  color: isPlayed ? Colors.white38 : Colors.white,
+                  decoration: isPlayed ? TextDecoration.lineThrough : null,
                   fontWeight: view.hand.contains(c)
                       ? FontWeight.bold
                       : FontWeight.normal,
-                ),
-              ),
+                );
+                return TextSpan(
+                  children: [
+                    TextSpan(text: rankText(c.rank), style: cardStyle),
+                    feltSuit(c.suit, cardStyle, isDim: isPlayed),
+                    TextSpan(text: ' ', style: cardStyle),
+                  ],
+                );
+              }(),
           ],
         ),
       ),
@@ -629,9 +665,13 @@ class _CountingAids extends StatelessWidget {
           if (controller.showsTrumpCount)
             Text('Trump played: ${trumpPlayed(view)} of 14', style: style),
           if (controller.showsCardTracker) ...[
-            row(const Key('tracker-trump'), 'Trump', TrumpOrders.spitzer),
+            row(
+              const Key('tracker-trump'),
+              const TextSpan(text: 'Trump', style: style),
+              TrumpOrders.spitzer,
+            ),
             for (final suit in const [Suit.clubs, Suit.spades, Suit.hearts])
-              row(Key('tracker-${suit.name}'), suitText(suit), [
+              row(Key('tracker-${suit.name}'), feltSuit(suit, style), [
                 for (final r in _failRanks) Card(suit, r),
               ]),
           ],
@@ -1764,7 +1804,7 @@ class _Hand extends StatelessWidget {
         final tallest = screenHeight / (screenHeight < 700 ? 9 : 7);
         final width = ((constraints.maxWidth - 24) / count - 6).clamp(
           40.0,
-          tallest < 56 ? 56.0 : (tallest > 150 ? 150.0 : tallest),
+          tallest < 56 ? 56.0 : (tallest > 120 ? 120.0 : tallest),
         );
         Widget card(Card card) => switch (phase) {
           BuryPhaseViewDto() when myTurn => CardWidget(

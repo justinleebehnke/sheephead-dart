@@ -192,7 +192,9 @@ class AiFactory implements IAiFactory {
         DefenderLeadsTrump(values),
         LeadCheapest(values, names),
         // Following.
-        SafeSchmear(values, names, isTrumpCounted: true),
+        // Thou shalt not risk thine only schmear: a defender schmears only
+        // to a friend at most 30% likely to be the hidden partner.
+        SafeSchmear(values, names, isTrumpCounted: true, partnerDoubtLimit: 30),
         TrumpInForFriend(values),
         CoverFriend(values, isTrumpCounted: true),
         GiveLittleToFriend(values, names),

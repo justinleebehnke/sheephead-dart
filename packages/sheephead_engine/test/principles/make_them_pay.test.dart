@@ -1,5 +1,4 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
-import 'package:sheephead_engine/src/ai/principles/make_them_pay.dart';
 import 'package:test/test.dart';
 
 import '../support/cards.dart';

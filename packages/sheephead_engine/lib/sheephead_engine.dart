@@ -45,6 +45,7 @@ export 'src/ai/principles/partner_reader.interface.dart';
 export 'src/ai/principles/picker_cashes_boss.dart';
 export 'src/ai/principles/picker_leads_high_trump.dart';
 export 'src/ai/principles/play_principle.interface.dart';
+export 'src/ai/principles/make_them_pay.dart';
 export 'src/ai/principles/principled_play_advisor.dart';
 export 'src/ai/principles/safe_schmear.dart';
 export 'src/ai/principles/seat_pick_adjuster.dart';

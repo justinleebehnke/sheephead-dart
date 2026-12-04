@@ -1,3 +1,4 @@
+import '../../partner_estimate.dto.dart';
 import '../../card.dart';
 import '../../game_config.dart';
 import '../../phase_view.dto.dart';
@@ -62,13 +63,13 @@ class TableReader implements ITableReader {
         ? PlayRole.partner
         : PlayRole.defender;
     final others = [for (final o in view.opponents) o.id];
-    final suspected = isGoingAlone || revealedPartner != null
-        ? null
-        : _partners
-              .estimate(view)
-              .where((e) => e.percent >= partnerOddsToTrust)
-              .firstOrNull
-              ?.playerId;
+    final estimates = isGoingAlone || revealedPartner != null
+        ? const <PartnerEstimateDto>[]
+        : _partners.estimate(view);
+    final suspected = estimates
+        .where((e) => e.percent >= partnerOddsToTrust)
+        .firstOrNull
+        ?.playerId;
     final partnerGuess =
         revealedPartner ??
         switch (role) {
@@ -188,6 +189,7 @@ class TableReader implements ITableReader {
       isGoingAlone: isGoingAlone,
       isPartnerRevealed: revealedPartner != null,
       friends: friends,
+      partnerEstimates: estimates,
       playersAfter: playersAfter,
       isPickerLast:
           phase.trick.isEmpty && declarer != null && order.last == declarer,

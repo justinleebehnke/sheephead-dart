@@ -1,3 +1,4 @@
+import '../../partner_estimate.dto.dart';
 import '../../card.dart';
 import '../../played_card.dto.dart';
 import '../../player_id.dart';
@@ -37,6 +38,7 @@ class TableReadDto {
     required this.winningCards,
     required this.isWinnerUnbeatable,
     this.friendThrowSuits = const [],
+    this.partnerEstimates = const [],
     this.trumpVoids = const [],
     this.isWinnerSafe = false,
     this.isPickerOutOfTrump = false,
@@ -96,6 +98,10 @@ class TableReadDto {
 
   /// No card still unseen can beat [winning].
   final bool isWinnerUnbeatable;
+
+  /// Each other player's chance of being the hidden partner, while it is
+  /// hidden (see `PartnerReader`); empty once revealed or with no partner.
+  final List<PartnerEstimateDto> partnerEstimates;
 
   /// Fail suits a friend threw off when another fail suit was led, in the
   /// order thrown: a friend short in a suit may trump it.

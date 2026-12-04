@@ -150,4 +150,42 @@ void main() {
     expect(find.byKey(const Key('trick-pile')), findsOneWidget);
     expect(find.byKey(const Key('pile-points')), findsNothing);
   });
+
+  testWidgets('a table that forbids counting aids has no trick history: '
+      'players remember the cards, as at a real table', (tester) async {
+    // When
+    await _show(
+      tester,
+      TableController(_Client(counting(allowed: false)), _NoAdvice()),
+    );
+
+    // Then
+    expect(find.byTooltip('Tricks taken this hand'), findsNothing);
+  });
+
+  testWidgets('a table with helps off has no trick history', (tester) async {
+    // When
+    await _show(
+      tester,
+      TableController(
+        _Client(counting(allowed: true)),
+        _NoAdvice(),
+        areHelpsAllowed: false,
+      ),
+    );
+
+    // Then
+    expect(find.byTooltip('Tricks taken this hand'), findsNothing);
+  });
+
+  testWidgets('elsewhere the trick history is there', (tester) async {
+    // When
+    await _show(
+      tester,
+      TableController(_Client(counting(allowed: true)), _NoAdvice()),
+    );
+
+    // Then
+    expect(find.byTooltip('Tricks taken this hand'), findsOneWidget);
+  });
 }

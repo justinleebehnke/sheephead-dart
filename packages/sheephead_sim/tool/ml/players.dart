@@ -195,6 +195,8 @@ CardChoice policy(String spec, int seed) {
 /// A whole AI: v6 for picking, burying and stealing, [spec] for card play.
 /// A `+last` suffix makes it always pick when everyone before it passed.
 ISheepheadAi makeAi(String spec, int seed) {
+  final doubt = RegExp(r'^v6\+doubt(\d+)$').firstMatch(spec);
+  if (doubt != null) return _doubting(seed, int.parse(doubt.group(1)!));
   final ace = RegExp(r'\+ace(\d+)$').firstMatch(spec);
   if (ace != null) {
     return _BuryOverride(
@@ -368,4 +370,50 @@ class _MakeThemPay implements ISheepheadAi {
     }
     return false;
   }
+}
+
+/// Today's rules AI (v9), but a defender schmears only to a friend at most
+/// [limit] percent likely to be the hidden partner. The principle list is
+/// AiFactory's, copied: `v6+doubt100` is the control.
+ISheepheadAi _doubting(int seed, int limit) {
+  final base = const AiFactory().createAi(AiKind.rules, config, seed: seed);
+  final trump = TrumpEvaluator(config.trumpOrder);
+  final values = CardValues(trump, TrickResolver(trump));
+  final names = CardNames(values);
+  final play = MakeThemPay(
+    PrincipledPlayAdvisor(
+      TableReader(config, values, PartnerReader(config, values)),
+      [
+        const OnlyCard(),
+        LeasterPlay(values),
+        PickerCashesAcesWhenEnemiesOut(values),
+        PickerCashesBoss(values),
+        PickerLeadsJack(values),
+        PickerLeadsHighTrump(values),
+        PartnerLeadsTrump(values),
+        LeadFriendsThrow(values),
+        DefenderLeadsLateTrump(values),
+        LeadAceIntoBarePicker(values),
+        LeadFailAce(values),
+        DefenderLeadsFail(values, names),
+        DefenderLeadsTrump(values),
+        LeadCheapest(values, names),
+        SafeSchmear(
+          values,
+          names,
+          isTrumpCounted: true,
+          partnerDoubtLimit: limit,
+        ),
+        TrumpInForFriend(values),
+        CoverFriend(values, isTrumpCounted: true),
+        GiveLittleToFriend(values, names),
+        DefenderTrumpsHigh(values),
+        WinCheaply(values),
+        ShedFewestTrumpPoints(values),
+        ThrowCheapest(values, names, isStopperKept: true),
+      ],
+    ),
+    trump,
+  );
+  return PlayOverrideAi(base, (v) => play.advise(v)!.command);
 }

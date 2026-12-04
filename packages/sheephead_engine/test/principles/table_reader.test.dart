@@ -201,6 +201,26 @@ void main() {
       },
     );
 
+    test('the read carries each player\'s odds of being the hidden '
+        'partner', () {
+      // When
+      final read = _read(odds: {_left: 3, _across: 85});
+
+      // Then
+      expect(
+        {for (final e in read.partnerEstimates) e.playerId.value: e.percent},
+        {_left.value: 3, _across.value: 85},
+      );
+    });
+
+    test('with no partner to hide, there are no odds', () {
+      // When
+      final read = _read(alone: true, odds: {_left: 3, _across: 85});
+
+      // Then
+      expect(read.partnerEstimates, isEmpty);
+    });
+
     test('a lone picker has no friend even after the J♦ shows', () {
       // When
       final read = _read(

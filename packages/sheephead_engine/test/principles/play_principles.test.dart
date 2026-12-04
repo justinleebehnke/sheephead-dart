@@ -30,6 +30,7 @@ TableReadDto _read({
   String? boss,
   List<Suit> ledSuits = const [],
   bool isWinnerUnbeatable = false,
+  Map<PlayerId, int> partnerOdds = const {},
 }) {
   final legalCards = cards(legal ?? hand);
   PlayedCardDto? winning;
@@ -65,6 +66,10 @@ TableReadDto _read({
               if (_values.beats(c, winning.card, trick.first.card)) c,
           ],
     isWinnerUnbeatable: isWinnerUnbeatable,
+    partnerEstimates: [
+      for (final MapEntry(:key, :value) in partnerOdds.entries)
+        PartnerEstimateDto(playerId: key, percent: value, evidence: const []),
+    ],
   );
 }
 
@@ -668,6 +673,116 @@ void main() {
 
       // Then
       expect(advice, isNull);
+    });
+  });
+
+  group('SafeSchmear: thou shalt not risk thine only schmear', () {
+    const doubting = SafeSchmear(
+      _values,
+      CardNames(_values),
+      partnerDoubtLimit: 30,
+    );
+
+    test('a defender does not schmear to a "friend" who is probably the '
+        'hidden partner', () {
+      // Given: Across wins; the read says Across is 85% the partner
+      final read = _read(
+        hand: 'AS 9S',
+        trick: [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')],
+        friends: const [_across],
+        partnerOdds: {_across: 85, _left: 10, _right: 5},
+      );
+
+      // When
+      final advice = doubting.advise(read);
+
+      // Then
+      expect(advice, isNull);
+    });
+
+    test('a defender schmears to a friend unlikely to be the partner', () {
+      // Given
+      final read = _read(
+        hand: 'AS 9S',
+        trick: [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')],
+        friends: const [_across],
+        partnerOdds: {_across: 30, _left: 60, _right: 10},
+      );
+
+      // When
+      final advice = doubting.advise(read);
+
+      // Then
+      expect(_played(advice), card('AS'));
+    });
+
+    test('a friend well under the limit is trusted too', () {
+      // Given
+      final read = _read(
+        hand: 'AS 9S',
+        trick: [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')],
+        friends: const [_across],
+        partnerOdds: {_across: 5, _left: 90, _right: 5},
+      );
+
+      // When
+      final advice = doubting.advise(read);
+
+      // Then
+      expect(_played(advice), card('AS'));
+    });
+
+    test('nor when a doubtful "friend" still to play could take it', () {
+      // Given: Right wins and is surely a friend; Left plays after and may
+      // be the partner
+      final read = _read(
+        hand: '10H 9S',
+        trick: [_p(_across, 'KH'), _p(_right, 'QD')],
+        playersAfter: const [_left],
+        friends: const [_left, _right],
+        partnerOdds: {_left: 60, _right: 5, _across: 35},
+      );
+
+      // When
+      final advice = doubting.advise(read);
+
+      // Then
+      expect(advice, isNull);
+    });
+
+    test('once the partner is revealed, there is no doubt left', () {
+      // Given
+      final read = _read(
+        hand: 'AS 9S',
+        trick: [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')],
+        friends: const [_across],
+        isPartnerRevealed: true,
+        partnerOdds: {_across: 85},
+      );
+
+      // When
+      final advice = doubting.advise(read);
+
+      // Then
+      expect(_played(advice), card('AS'));
+    });
+
+    test('the picker\'s side is not held back: the picker trusts its own '
+        'read', () {
+      // Given
+      final read = _read(
+        hand: 'AS 9S',
+        role: PlayRole.picker,
+        trick: [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')],
+        friends: const [_across],
+        partnerOdds: {_across: 92},
+      );
+
+      // When
+      final advice = doubting.advise(read);
+
+      // Then
+      expect(_played(advice), card('AS'));
     });
   });
 
