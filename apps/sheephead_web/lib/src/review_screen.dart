@@ -201,7 +201,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
           },
           child: TableScreen(controller: controller),
         ),
-        Positioned(left: 0, right: 0, bottom: 0, child: _panel(context)),
+        // Sits on top of the phone's keyboard while the note is typed.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+          child: _panel(context),
+        ),
       ],
     );
   }

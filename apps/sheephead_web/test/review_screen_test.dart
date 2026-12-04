@@ -146,6 +146,21 @@ void main() {
     expect(find.textContaining('18-point difference'), findsOneWidget);
   });
 
+  testWidgets('the note box stays above the phone\'s keyboard', (tester) async {
+    // Given
+    await open(tester);
+    await tester.tap(find.text('Pick'));
+    await _settle(tester);
+
+    // When: a 600-pixel keyboard opens
+    tester.view.viewInsets = const FakeViewPadding(bottom: 600);
+    await tester.pump();
+
+    // Then
+    final note = tester.getRect(find.byKey(const Key('review-note')));
+    expect(note.bottom, lessThanOrEqualTo(1600 - 600));
+  });
+
   testWidgets('choosing as the AI did asks whether the reviewer agrees', (
     tester,
   ) async {
