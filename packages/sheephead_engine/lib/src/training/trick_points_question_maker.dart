@@ -8,9 +8,17 @@ import 'hand_simulator.interface.dart';
 /// Points in the trick (C.12): add up a trick, then add up what the
 /// picking side took and say whether it made 61.
 class TrickPointsQuestionMaker implements IChoiceQuestionMaker {
-  const TrickPointsQuestionMaker(this._simulator, this._trump, this._shuffler);
+  const TrickPointsQuestionMaker(
+    this._simulator,
+    this._trump,
+    this._shuffler,
+    this._deck,
+  );
 
   final IHandSimulator _simulator;
+
+  /// Every card; those never dealt are the bury.
+  final List<Card> _deck;
   final ITrumpEvaluator _trump;
   final IShuffler _shuffler;
 
@@ -50,7 +58,11 @@ class TrickPointsQuestionMaker implements IChoiceQuestionMaker {
     final hand = _simulator.play(players: 4, handSize: 6, tricks: 6);
     final picker = _shuffler.shuffle([0, 1, 2, 3]).first;
     final partner = (picker + 2) % 4;
-    final bury = hand.hands.expand((h) => h).toList();
+    final played = hand.tricks.expand((t) => t.cards).toSet();
+    final bury = [
+      for (final c in _deck)
+        if (!played.contains(c)) c,
+    ];
     final won = [
       for (final t in hand.tricks)
         if (t.winner == picker || t.winner == partner) t.cards,
@@ -59,7 +71,7 @@ class TrickPointsQuestionMaker implements IChoiceQuestionMaker {
     final isMade = total >= 61;
     return (
       rows: [
-        if (bury.isNotEmpty) (label: 'The bury', cards: bury),
+        (label: 'The bury', cards: bury),
         for (var i = 0; i < won.length; i++)
           (label: 'Trick taken ${i + 1}', cards: won[i]),
       ],

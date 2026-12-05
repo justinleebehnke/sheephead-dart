@@ -208,6 +208,7 @@ class TrainingFactory implements ITrainingFactory {
         simulator,
         trump,
         shuffler,
+        config.deckComposition.cards,
       ),
       ChoiceLesson.trumpCount => TrumpCountQuestionMaker(
         simulator,

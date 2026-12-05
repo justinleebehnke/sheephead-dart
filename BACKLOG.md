@@ -716,9 +716,9 @@ nothing hidden can leak, nothing known can be left out.
       the device. Any open lesson can be replayed anytime. Per learner (gear):
       unlock everything, start over, remove. Later: link a learner to an
       account to sync across devices (see L.5).
-- [x] **C.0** *Why play?* A skippable 30-second replay of a hand where the
+- [ ] ~~**C.0** *Why play?*~~ Dropped 2026-12-05: a slideshow told rather than showed; the path starts at C.1. (Was: a skippable 30-second replay of a hand where the
       hidden partner is revealed (the J♦ hits the table). Shows the payoff:
-      the secret partnership is what makes Sheephead different. Not a gate.
+      the secret partnership is what makes Sheephead different. Not a gate.)
 - [x] **C.1** *Trump or fail.* Queens, jacks and diamonds are trump. The
       whole deck, one card at a time; two buttons, "Trump" and "Fail".
       Timed, 3 stars. Unlocks C.2.

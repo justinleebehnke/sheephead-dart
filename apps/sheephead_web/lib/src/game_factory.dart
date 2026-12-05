@@ -41,7 +41,6 @@ import 'table_screen.dart';
 import 'training_screen.dart';
 import 'trick_screen.dart';
 import 'trump_fail_screen.dart';
-import 'why_play_screen.dart';
 
 /// Builds games for the app: offline against the AI, or online.
 class GameFactory {
@@ -374,7 +373,6 @@ class GameFactory {
     const training = TrainingFactory();
     final config = GameConfig.spitzer4();
     IShuffler shuffler() => RandomShuffler(Random());
-    if (id == 'why-play') return WhyPlayScreen(onFinished: onFinished);
     if (id == 'ready') {
       return ReadyScreen(
         onFinished: onFinished,

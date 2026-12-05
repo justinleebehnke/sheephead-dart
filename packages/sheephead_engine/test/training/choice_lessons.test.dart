@@ -7,11 +7,16 @@ final _config = GameConfig.spitzer4();
 const _trump = TrumpEvaluator(TrumpOrders.spitzer);
 final _counter = PickCounter(_config, _trump);
 final _judge = BuryJudge(_config, _trump, _counter);
+final _settlement = HandSettlement(_config, _trump);
 const _jd = Card(Suit.diamonds, Rank.jack);
 
-List<ChoiceQuestion> _questions(ChoiceLesson lesson, [int seed = 5]) {
+List<ChoiceQuestion> _questions(
+  ChoiceLesson lesson, [
+  int seed = 5,
+  GameConfig? config,
+]) {
   final drill = const TrainingFactory().choice(
-    _config,
+    config ?? _config,
     RandomShuffler(Random(seed)),
     lesson,
   );
@@ -148,7 +153,7 @@ void main() {
     // When
     final wrong = [
       for (final q in _questions(ChoiceLesson.trickPoints))
-        if (q.rows.length == 1 &&
+        if (!_isMadeIt(q) &&
             int.parse(q.options[q.answers.first]) != _sum(q.rows.single.cards))
           q.rows.single.cards,
     ];
@@ -161,7 +166,7 @@ void main() {
     // When
     final wrong = [
       for (final q in _questions(ChoiceLesson.trickPoints))
-        if (q.rows.length != 1 &&
+        if (_isMadeIt(q) &&
             (q.answers.first == 0) !=
                 (_sum(q.rows.expand((r) => r.cards)) >= 61))
           q.rows,
@@ -169,6 +174,37 @@ void main() {
 
     // Then
     expect(wrong, isEmpty);
+  });
+
+  test('a made-it question shows the two buried cards, never dealt', () {
+    // When
+    final wrong = [
+      for (final q in _questions(ChoiceLesson.trickPoints))
+        if (_isMadeIt(q) &&
+            (q.rows.first.label != 'The bury' ||
+                q.rows.first.cards.length != 2))
+          q.rows.first.label,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('made-it questions show the tricks taken, numbered from 1, and are '
+      'sometimes made and sometimes not', () {
+    // When
+    final madeIt = [
+      for (var seed = 0; seed < 5; seed++)
+        ..._questions(ChoiceLesson.trickPoints, seed).where(_isMadeIt),
+    ];
+    final taken = [
+      for (final q in madeIt) ...q.rows.skip(1).map((r) => r.label),
+    ];
+
+    // Then
+    expect(taken, contains('Trick taken 1'));
+    expect(taken.where((l) => l == 'Trick taken 0'), isEmpty);
+    expect(madeIt.map((q) => q.answers.first).toSet(), {0, 1});
   });
 
   test('the trump not yet seen are 14 less those played and held', () {
@@ -231,7 +267,7 @@ void main() {
     // When
     final wrong = [
       for (final q in _questions(ChoiceLesson.steal))
-        if (q.rows.isNotEmpty &&
+        if (q.prompt.contains('Take it?') &&
             (q.answers.first == 0) !=
                 (q.rows.single.cards.fold(
                       0,
@@ -263,6 +299,175 @@ void main() {
     expect(wrong, isEmpty);
   });
 
+  test('every question offers at least two options', () {
+    // When
+    final bad = [
+      for (final lesson in ChoiceLesson.values)
+        for (final q in _questions(lesson))
+          if (q.options.length < 2) '$lesson ${q.prompt}',
+    ];
+
+    // Then
+    expect(bad, isEmpty);
+  });
+
+  test('every scoring answer is what the game pays for the hand described', () {
+    // When
+    final wrong = [
+      for (final lesson in ChoiceLesson.values.where(
+        (l) => l.name.startsWith('scoring'),
+      ))
+        for (var seed = 0; seed < 5; seed++)
+          for (final q in _questions(lesson, seed))
+            if (q.options[q.answers.first] != _expectedScore(q)) q.prompt,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('a scoring hand is a real one: 0 points is no trick, 120 every '
+      'trick, 91 or more at least 4 tricks', () {
+    // When
+    final wrong = [
+      for (final lesson in ChoiceLesson.values.where(
+        (l) => l.name.startsWith('scoring'),
+      ))
+        for (var seed = 0; seed < 5; seed++)
+          for (final q in _questions(lesson, seed))
+            if (_described(q) case final h
+                when h.sidePoints < 0 ||
+                    h.sidePoints > 120 ||
+                    (h.sidePoints == 0) != (h.sideTricks == 0) ||
+                    (h.sidePoints == 120) != (h.sideTricks == 6) ||
+                    (h.sidePoints >= 91 && h.sideTricks < 4))
+              q.prompt,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('every hand-scoring question offers four choices', () {
+    // When
+    final short = [
+      for (final lesson in [
+        ChoiceLesson.scoringTwoVsTwo,
+        ChoiceLesson.scoringAlone,
+        ChoiceLesson.scoringDoubles,
+        ChoiceLesson.scoringNoTrick,
+      ])
+        for (final q in _questions(lesson))
+          if (q.options.length != 4) q.prompt,
+    ];
+
+    // Then
+    expect(short, isEmpty);
+  });
+
+  test('a scoring answer explains the rule the lesson is about', () {
+    // When
+    final missing = [
+      for (final (lesson, words) in [
+        (ChoiceLesson.scoringAlone, 'three times'),
+        (ChoiceLesson.scoringDoubles, 'twice'),
+        (ChoiceLesson.scoringNoTrick, 'pay 4 to every other player'),
+      ])
+        for (final q in _questions(lesson))
+          if (!q.why.contains(words)) lesson,
+    ];
+
+    // Then
+    expect(missing, isEmpty);
+  });
+
+  test('the Leaster winner has the fewest points, among those with a trick '
+      'unless a trickless win is allowed', () {
+    // When
+    final wrong = [
+      for (final allowed in [false, true])
+        for (var seed = 0; seed < 5; seed++)
+          for (final q in _questions(
+            ChoiceLesson.leaster,
+            seed,
+            GameConfig.spitzer4(isLeasterTricklessWinAllowed: allowed),
+          ))
+            if (q.options[q.answers.first] != _leasterWinner(q, allowed))
+              q.prompt,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('Leaster points add up to 120 less a blind of at most 22', () {
+    // When
+    final wrong = [
+      for (final q in _questions(ChoiceLesson.leaster))
+        if (_leasterScores(q).fold(0, (s, p) => s + p.$1) case final sum
+            when sum < 98 || sum > 120)
+          q.prompt,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('only the player who showed out of trump is offered as having shown '
+      'out', () {
+    // When
+    final wrong = [
+      for (var seed = 0; seed < 5; seed++)
+        for (final q in _questions(ChoiceLesson.trumpCount, seed))
+          if (q.prompt.startsWith('Who'))
+            for (var i = 0; i < q.options.length; i++)
+              if (_showedOut(q, q.options[i]) != q.answers.contains(i)) q.rows,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('counting and partner questions show at least one trick', () {
+    // When
+    final none = [
+      for (final lesson in [ChoiceLesson.trumpCount, ChoiceLesson.partnerFind])
+        for (final q in _questions(lesson))
+          if (!q.rows.any((r) => r.label.startsWith('Trick'))) lesson,
+    ];
+
+    // Then
+    expect(none, isEmpty);
+  });
+
+  test('the steal is offered to the players after the picker', () {
+    // When
+    final wrong = [
+      for (var seed = 0; seed < 10; seed++)
+        for (final q in _questions(ChoiceLesson.steal, seed))
+          if (q.prompt.contains('player to choose picked'))
+            if (q.options[q.answers.first] !=
+                '${3 - ['first', 'second', 'third'].indexWhere((s) => q.prompt.startsWith('The $s '))}')
+              q.prompt,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('a steal or lead question shows the hand to choose from', () {
+    // When
+    final missing = [
+      for (final q in _questions(ChoiceLesson.steal))
+        if (q.prompt.contains('Take it?') && q.rows.length != 1) q.prompt,
+      for (final q in _questions(ChoiceLesson.leading))
+        if (q.rows.isEmpty) q.prompt,
+    ];
+
+    // Then
+    expect(missing, isEmpty);
+  });
+
   test('partner-rule questions about holding the J♦ show it in the hand', () {
     // When
     final wrong = [
@@ -277,6 +482,8 @@ void main() {
     expect(wrong, isEmpty);
   });
 }
+
+bool _isMadeIt(ChoiceQuestion q) => q.prompt.contains('make it');
 
 Card _byLabel(String label) =>
     _config.deckComposition.cards.firstWhere((c) => c.label == label);
@@ -332,4 +539,54 @@ int _tableSum(String line) {
     sum += part.startsWith('Defenders') ? number * defenders : number;
   }
   return sum;
+}
+
+/// The hand a scoring question describes.
+SettlementInput _described(ChoiceQuestion q) {
+  final m = RegExp(
+    r'took (\d+|-\d+) points and (every trick|no trick|(\d+) of 6 tricks)',
+  ).firstMatch(q.prompt)!;
+  final tricks = switch (m[2]) {
+    'every trick' => 6,
+    'no trick' => 0,
+    _ => int.parse(m[3]!),
+  };
+  return (
+    sidePoints: int.parse(m[1]!),
+    sideTricks: tricks,
+    allTricks: 6,
+    declarerTricks: q.prompt.contains('personally took no trick') ? 0 : tricks,
+    hasPartner: !q.prompt.contains('went alone'),
+    isDoubles: q.prompt.contains('doubles hand'),
+  );
+}
+
+String _signed(int n) => n > 0 ? '+$n' : (n < 0 ? '−${-n}' : '0');
+
+/// What the game's own settlement says the answer to [q] is.
+String _expectedScore(ChoiceQuestion q) {
+  final s = _settlement.settle(_described(q));
+  if (q.prompt.contains('each defender pay')) return _signed(s.perDefender);
+  return [
+    'Picker ${_signed(s.declarer)}',
+    if (s.partner case final p?) 'Partner ${_signed(p)}',
+    'Defenders ${_signed(s.defender)} each',
+  ].join(' · ');
+}
+
+/// Each seat's (points, tricks) from a Leaster prompt.
+List<(int, int)> _leasterScores(ChoiceQuestion q) => [
+  for (final m in RegExp(r': (\d+) points, (\d+) tricks?').allMatches(q.prompt))
+    (int.parse(m[1]!), int.parse(m[2]!)),
+];
+
+String _leasterWinner(ChoiceQuestion q, bool isTricklessAllowed) {
+  final scores = _leasterScores(q);
+  final eligible = [
+    for (var s = 0; s < 4; s++)
+      if (isTricklessAllowed || scores[s].$2 > 0) s,
+  ];
+  final fewest = eligible.map((s) => scores[s].$1).reduce(min);
+  final lowest = eligible.where((s) => scores[s].$1 == fewest).toList();
+  return lowest.length == 1 ? q.options[lowest.single] : q.options.last;
 }

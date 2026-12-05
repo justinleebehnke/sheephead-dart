@@ -6,7 +6,6 @@ import 'settings_store.interface.dart';
 /// The lessons of the training path, in order (BACKLOG Epic C): the core
 /// path to a first game, then the mastery branches.
 const trainingLessons = [
-  (id: 'why-play', title: 'Why play Sheephead?', isReady: true),
   (id: 'trump-fail', title: 'Trump or fail', isReady: true),
   (id: 'strength-fail', title: 'Tens beat kings', isReady: true),
   (id: 'strength-diamonds', title: 'Low diamonds', isReady: true),
@@ -49,10 +48,8 @@ const trainingLessons = [
 /// The first lesson past the core path.
 const firstMasteryLesson = 'picking-advanced';
 
-/// Lessons that never hold back the ones after them: the opener and every
-/// mastery lesson.
+/// Lessons that never hold back the ones after them: every mastery lesson.
 final optionalLessons = {
-  'why-play',
   for (final l in trainingLessons.skipWhile((l) => l.id != firstMasteryLesson))
     l.id,
 };
