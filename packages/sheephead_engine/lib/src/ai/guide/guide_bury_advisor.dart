@@ -6,31 +6,28 @@ import '../../player_view.dto.dart';
 import '../../trump_evaluator.interface.dart';
 import '../advice.dto.dart';
 import '../advisor.interface.dart';
-import '../hand_evaluator.interface.dart';
+import '../principles/pick_counter.interface.dart';
 
 /// Buries the way the strategy guide does: keep as much trump as possible,
 /// leave the fail cards in as few suits as possible, and bank the most
-/// valuable, lowest-ranking cards. Chops when the hand holds enough sure
-/// tricks to win alone.
+/// valuable, lowest-ranking cards. Chops when the six cards kept reach
+/// [chopCounts] on the pick count (v11), by the seat the picker chose in.
 class GuideBuryAdvisor implements IAdvisor {
   const GuideBuryAdvisor(
     this._config,
     this._trump,
-    this._hands, {
-    this.sureTricksToChop = 4,
-    this.chopStrength = 12,
+    this._counter, {
+    this.chopCounts = const [32, 33, 32, 32],
     this.aceKeepWorth = 12,
   });
 
   final GameConfig _config;
   final ITrumpEvaluator _trump;
-  final IHandEvaluator _hands;
+  final IPickCounter _counter;
 
-  /// Unbeatable tricks in hand needed to go alone.
-  final int sureTricksToChop;
-
-  /// Or: a hand this strong (see [IHandEvaluator]) is worth chopping too.
-  final int chopStrength;
+  /// The count the kept cards need to chop, by the picker's seat (first
+  /// to choose, second, third, last). Fitted to chops played out both ways.
+  final List<int> chopCounts;
 
   /// What keeping a fail ace is worth against burying it: more than its 11
   /// points, because an ace can take a trick of its own. Tuned by duel.
@@ -60,11 +57,13 @@ class GuideBuryAdvisor implements IAdvisor {
     ];
 
     final isAnnounced = buried.any(phase.announcedBuryCards.contains);
-    final sure = _sureTricks(kept);
-    final strength = _hands.strength(kept);
-    final isChopping =
-        phase.isChopAllowed &&
-        (sure >= sureTricksToChop || strength >= chopStrength);
+    final seat = view.opponents
+        .where((o) => o.isPassed)
+        .length
+        .clamp(0, chopCounts.length - 1);
+    final count = kept.fold(0, (s, c) => s + _counter.value(c, 0));
+    final need = chopCounts[seat];
+    final isChopping = phase.isChopAllowed && !isAnnounced && count >= need;
     final suits = _failSuits(kept);
 
     return AdviceDto(
@@ -90,20 +89,12 @@ class GuideBuryAdvisor implements IAdvisor {
                 'hard to attack.',
           _ => 'You keep ${suits.length} fail suits.',
         },
-        if (isChopping && sure >= sureTricksToChop)
-          'With the top $sure trump you win $sure tricks whatever happens: '
-              'enough to go alone.'
-        else if (isChopping)
-          'Chop: the hand you keep has a strength of $strength, at least the '
-              '$chopStrength it takes to win alone, and going alone pays '
-              'three times as much.'
+        if (isChopping)
+          'Chop: the six cards you keep count $count, at least the $need it '
+              'takes to win alone, and going alone pays three times as much.'
         else if (phase.isChopAllowed)
-          'No chop: the hand you keep has a strength of $strength (chop at '
-              '$chopStrength or more) and $sure of the $sureTricksToChop sure '
-              'tricks that would also do. Going alone pays three times as '
-              'much but needs about two more trump than playing with a '
-              'partner. (Strength counts 3 for each of the top five trump, 2 '
-              'for each jack, 1 for any other trump or fail ace.)'
+          'No chop: the six cards you keep count $count; chop at $need or '
+              'more.'
         else
           'You hold the J♦, so you cannot chop: there is no partner to cut '
               'off, and you are playing alone already.',
@@ -137,15 +128,4 @@ class GuideBuryAdvisor implements IAdvisor {
     for (final c in cards)
       if (!_trump.isTrump(c)) c.suit,
   };
-
-  /// The top trump held in an unbroken run from the very top: each wins a
-  /// trick no matter what.
-  int _sureTricks(List<Card> hand) {
-    var run = 0;
-    for (final card in _config.trumpOrder) {
-      if (!hand.contains(card)) break;
-      run++;
-    }
-    return run;
-  }
 }

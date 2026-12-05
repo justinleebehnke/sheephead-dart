@@ -691,6 +691,126 @@ nothing hidden can leak, nothing known can be left out.
 - [ ] **H.6** Later: after answering, show how others answered ("68% said
       the AI was wrong"); tell players when a rule they found ships.
 
+## Epic C — Training path (a skill tree that teaches the game)
+
+> Decided 2026-12-05: a gamified skill tree takes a beginner from nothing to
+> their first real game, then branches into strategy. Each node is a short
+> drill with up to 3 stars: ⭐ finish, ⭐⭐ no mistakes, ⭐⭐⭐ no mistakes
+> within the time limit (the timer starts on the first answer). **2 stars
+> unlock the next node**, so the timer never stops a slow learner; 3 stars
+> are the mastery badge. Progress is kept on the device, as settings are.
+>
+> Every drill deals from the table's `GameConfig` deck (26 cards by default)
+> and grades with the engine's own trump, strength, legal-play and
+> trick-winner logic, so a lesson can never disagree with the game. The
+> question generators and graders are pure Dart (no Flutter), tested like
+> the engine; the app only draws them.
+>
+> **Honest-question rule (enforced by the generator, not by authors):** a
+> "which card is stronger" question is only asked when the answer does not
+> depend on the lead: trump vs trump, trump vs fail, or fail vs fail of the
+> *same* suit. Never A♣ vs A♠.
+
+- [x] **C.P** *Learner profiles* (no sign-in). "Who's learning?" lists the
+      learners on the device; each has their own stars and unlocks, kept on
+      the device. Any open lesson can be replayed anytime. Per learner (gear):
+      unlock everything, start over, remove. Later: link a learner to an
+      account to sync across devices (see L.5).
+- [ ] **C.0** *Why play?* A skippable 30-second replay of a hand where the
+      hidden partner is revealed (the J♦ hits the table). Shows the payoff:
+      the secret partnership is what makes Sheephead different. Not a gate.
+- [x] **C.1** *Trump or fail.* Queens, jacks and diamonds are trump. The
+      whole deck, one card at a time; two buttons, "Trump" and "Fail".
+      Timed, 3 stars. Unlocks C.2.
+- [x] **C.2** *Which card is stronger.* Stages, each its own node:
+  - [x] **C.2a** One fail suit: A > 10 > K > 9. **Tens beat kings.**
+  - [x] **C.2b** Low diamonds: A > 10 > K > 9 > 8 (the same pattern).
+  - [x] **C.2c** Jacks ♣ > ♠ > ♥ > ♦; any jack beats any diamond.
+        Memory aid: "**C**hocolate **S**hakes **H**elp **D**igestion".
+  - [x] **C.2d** Queens, same suit order; any queen beats any jack.
+  - [x] **C.2e** The 7♦: second only to the Q♣ (Spitzer).
+  - [x] **C.2f** *Trump showdown*: trump against trump, only close calls
+        (at most two places apart). Replaces a drag-to-sort ladder (decided
+        2026-12-05: dragging is too much work; duels teach the same order).
+  - [x] **C.2g** Mixed: the lowest trump beats the best fail card;
+        same-suit fail comparisons.
+  Formats rise in difficulty: pick the stronger of two → order three →
+  sort the set against the clock.
+- [x] **C.3** *Following suit.* A card is led; tap every card in your hand
+      you may play. Feature the traps: hearts led with K♥ and J♥ in hand
+      (J♥ is trump, not a heart); a jack led is a trump lead; the 7♦ and
+      queens follow trump.
+- [x] **C.4** *Who won the trick.* A finished trick with the lead marked;
+      tap the winner. Cover four patterns: fail led and nobody follows (the
+      led card wins, e.g. a 9♣), fail led and someone trumps, trump led,
+      fail led and someone follows higher.
+- [x] **C.5** *Points.* Sort every card into 11 / 10 / 4 / 3 / 2 / 0, the
+      same way as C.1. Memory aids: A is two 1s fallen together (11); 10 is
+      10; sharpen the K's ends and it has 4 points; the J has 2; Q shares
+      the double E of thrEE; 9, 8, 7 are single digits, so zero. Stinger
+      card: "Strength ≠ points" — the 7♦ is the second-strongest card and
+      worth 0. Payoff: 120 in the deck, the picker needs 61.
+- [x] **C.6** *Picking*, graded by the AI's pick count (v10, `PickCounter`,
+      shared with `CountPickAdvisor` so lessons follow the AI as it changes).
+      Hands sorted by distance from the seat's pick line. Decided 2026-12-05:
+  - [x] **C.6a** *Basic:* a clear pick or pass from every seat (4+ past the
+        line in all of them); seat not shown; no counting needed.
+  - [x] **C.6b** *Your seat:* the seat decides (a pick in one seat, a pass in
+        another), clear in the seat shown; no counting needed. Graduating
+        from C.6b means "Ready to play".
+  - [x] **C.6c** *Close calls* (optional; never holds back later lessons):
+        within 2 of the line. Said plainly: on the margin, no sure answer,
+        "what our AI does, from our research", subject to change. Advanced
+        means *pick like our AI*, not *always win*. No clock; stars for
+        agreeing (3 at 10/10, 2 with up to 2 differences). Shows the count.
+  - [ ] **C.6d** *Counting drill* (advanced skill, part of the C.6c branch):
+        "what does this hand count?" Subject to change as the AI is refined.
+  Wrong answers explain in plain words; "How our AI counts it" shows the
+  count for anyone curious.
+- [ ] **C.7** *Burying, basic* (core): the bury counts for the picker;
+      don't bury trump; when burying points is safe.
+- [ ] **C.8** *Partner and chopping, the rules* (core): the J♦ holder is
+      the secret partner; chop = go alone; illegal to chop holding the J♦;
+      burying the J♦ must be announced.
+- [ ] **C.9** *Ready to play* (core, the payoff): a first real hand against
+      the computer with hints on.
+
+> Decided 2026-12-05: the **core path** (C.1–C.9) is only what a player
+> needs before their first hand. Everything below is a **mastery branch**:
+> optional, any order, never holds back the core.
+
+**Picker decisions**
+- [x] C.6c Picking: close calls; [ ] C.6d counting drill (above).
+- [ ] **C.10** *Burying strategy:* why the AI buries what it does (e.g.
+      keeping a fail ace), as levels like picking.
+- [ ] **C.11** *Chopping strategy:* when and why going alone pays.
+
+**Card play** (graded by the AI's play principles, which already explain
+the hint button)
+- [ ] **C.12** *Points in the trick:* add up a trick; then "did the picker
+      make 61?"
+- [ ] **C.13** *Counting trump:* 14 in the deck; how many are still out and
+      who has shown out (the key read).
+- [ ] **C.14** *Finding the partner:* who likely holds the J♦, from what was
+      played (the partner-odds evidence).
+- [ ] **C.15** *Leading:* what the picker leads vs what a defender leads.
+- [ ] **C.16** *Schmearing:* giving points to a trick your side is winning.
+
+**Table rules**
+- [ ] **C.17** *Stealing the blind:* who is offered it, why it is going
+      alone, when it is worth it.
+- [ ] **C.18** *Doubles:* all pass, the K♦ cut, 60/60, and the queue.
+- [ ] **C.19** *Leaster*, for tables that use it.
+
+**Scoring** (in points, never money; graded by the engine's own scorer;
+scores always add up to zero). UI: the result and both teams are shown;
+each player gets a + or − value to set.
+- [ ] **C.20a** Card points to the per-defender amount (+3 … −6).
+- [ ] **C.20b** 2 vs 2: who gets what.
+- [ ] **C.20c** Going alone: ×3 from each defender.
+- [ ] **C.20d** Doubles: ×2.
+- [ ] **C.20e** The no-trick pick penalty (not doubled).
+
 ## Epic A — Acceptance tests (Dave Farley's four layers)
 
 > One spec suite in domain language → one DSL → a protocol driver per channel

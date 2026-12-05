@@ -26,6 +26,7 @@ class HomeScreen extends StatefulWidget {
     required this.games,
     this.settings,
     this.pace,
+    this.learners,
     this.account,
     this.signIn,
   });
@@ -45,6 +46,9 @@ class HomeScreen extends StatefulWidget {
   /// Where the player's own settings (pace, helps) are kept: the same ones
   /// each table reads and changes.
   final ISettingsStore? pace;
+
+  /// Where training progress is kept; no Training button when null.
+  final ISettingsStore? learners;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -592,6 +596,24 @@ class _HomeScreenState extends State<HomeScreen> {
                         onPressed: _busy ? null : () => _open(_offline),
                       ),
                     ),
+                    if (widget.learners case final learners?) ...[
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        height: 56,
+                        child: FilledButton.tonalIcon(
+                          icon: const Icon(Icons.school_outlined),
+                          label: const Text(
+                            'Learn to play',
+                            style: TextStyle(fontSize: 18),
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => games.training(learners),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 24),
                     if (widget.account case final account?) ...[
                       DailyMatchCard(

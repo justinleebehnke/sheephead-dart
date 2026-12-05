@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:flutter/widgets.dart' show Widget;
+
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
@@ -7,6 +9,7 @@ import 'clipboard.interface.dart';
 import 'daily_match.dto.dart';
 import 'daily_match.interface.dart';
 import 'http_daily_match.dart';
+import 'learner_book.dart';
 import 'http_feedback_sender.dart';
 import 'http_lobby.dart';
 import 'http_scenario_review.dart';
@@ -23,6 +26,13 @@ import 'share_text.dart';
 import 'share_text.interface.dart';
 import 'system_clipboard.dart';
 import 'table_controller.dart';
+import 'follow_screen.dart';
+import 'pick_screen.dart';
+import 'points_screen.dart';
+import 'strength_screen.dart';
+import 'training_screen.dart';
+import 'trick_screen.dart';
+import 'trump_fail_screen.dart';
 
 /// Builds games for the app: offline against the AI, or online.
 class GameFactory {
@@ -210,6 +220,122 @@ class GameFactory {
   }
 
   IDailyMatch dailyMatch() => HttpDailyMatch(server);
+
+  /// The training path, with each learner's progress kept in [learners].
+  TrainingScreen training(ISettingsStore learners) => TrainingScreen(
+    book: LearnerBook(learners, [
+      for (final l in trainingLessons) l.id,
+    ], optional: optionalLessons),
+    openLesson: _lesson,
+  );
+
+  Widget _lesson(String id, void Function(int stars) onFinished) {
+    const training = TrainingFactory();
+    final config = GameConfig.spitzer4();
+    IShuffler shuffler() => RandomShuffler(Random());
+    if (id == 'trump-fail') {
+      const limit = Duration(seconds: 40);
+      return TrumpFailScreen(
+        drill: training.trumpFail(config, shuffler()),
+        again: () => training.trumpFail(config, shuffler()),
+        rater: training.starRater(limit),
+        limit: limit,
+        onFinished: onFinished,
+      );
+    }
+    if (id == 'follow') {
+      const limit = Duration(seconds: 60);
+      return FollowScreen(
+        drill: training.follow(config, shuffler()),
+        again: () => training.follow(config, shuffler()),
+        rater: training.starRater(limit),
+        limit: limit,
+        onFinished: onFinished,
+      );
+    }
+    if (id == 'trick') {
+      const limit = Duration(seconds: 45);
+      return TrickScreen(
+        drill: training.trick(config, shuffler()),
+        again: () => training.trick(config, shuffler()),
+        rater: training.starRater(limit),
+        limit: limit,
+        onFinished: onFinished,
+      );
+    }
+    if (id == 'points') {
+      const limit = Duration(seconds: 60);
+      return PointsScreen(
+        drill: training.points(config, shuffler()),
+        again: () => training.points(config, shuffler()),
+        rater: training.starRater(limit),
+        limit: limit,
+        onFinished: onFinished,
+      );
+    }
+    final level = switch (id) {
+      'picking-basic' => PickLevel.basic,
+      'picking-intermediate' => PickLevel.intermediate,
+      'picking-advanced' => PickLevel.advanced,
+      _ => null,
+    };
+    if (level != null) {
+      final isClose = level == PickLevel.advanced;
+      const limit = Duration(seconds: 40);
+      return PickScreen(
+        title: trainingLessons.firstWhere((l) => l.id == id).title,
+        level: level,
+        drill: training.pick(config, shuffler(), level),
+        again: () => training.pick(config, shuffler(), level),
+        rater: isClose ? training.agreementRater(2) : training.starRater(limit),
+        limit: isClose ? null : limit,
+        onFinished: onFinished,
+      );
+    }
+    final (stage, tip) = switch (id) {
+      'strength-fail' => (
+        StrengthStage.failSuit,
+        'In a fail suit: A, then 10, then K, then 9.\nTens beat kings!',
+      ),
+      'strength-diamonds' => (
+        StrengthStage.lowDiamonds,
+        'Low diamonds go just like a fail suit:\nA, 10, K, 9, 8.',
+      ),
+      'strength-jacks' => (
+        StrengthStage.jacks,
+        'Jacks: ♣ ♠ ♥ ♦ (Chocolate Shakes Help Digestion).\n'
+            'Any jack beats any diamond.',
+      ),
+      'strength-queens' => (
+        StrengthStage.queens,
+        'Queens: the same order, ♣ ♠ ♥ ♦.\nAny queen beats any jack.',
+      ),
+      'strength-seven' => (
+        StrengthStage.sevenOfDiamonds,
+        'The 7♦ is the second-strongest card.\nOnly the Q♣ beats it.',
+      ),
+      'strength-showdown' => (
+        StrengthStage.trumpShowdown,
+        'Q♣, 7♦, then queens, then jacks,\n'
+            'then A 10 K 9 8 of diamonds.',
+      ),
+      _ => (
+        StrengthStage.mixed,
+        'Any trump beats any fail card.\nThe same fail suit: A, 10, K, 9.',
+      ),
+    };
+    const limit = Duration(seconds: 30);
+    final title = trainingLessons.firstWhere((l) => l.id == id).title;
+    return StrengthScreen(
+      title: title,
+      tip: tip,
+      drill: training.strength(config, shuffler(), stage),
+      again: () => training.strength(config, shuffler(), stage),
+      rater: training.starRater(limit),
+      limit: limit,
+      onFinished: onFinished,
+    );
+  }
 
   IShareText shareText() => const ShareText();
 

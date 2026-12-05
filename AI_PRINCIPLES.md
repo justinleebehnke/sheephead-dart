@@ -10,7 +10,7 @@ near-tie, the maintainer's rules decide.
 Burying and stealing are still `guide`'s throughout. Picking is `guide`'s
 plus the one J♦ filter below (principle 0).
 
-## The current standard: v9 (`AiKind.rules`, 2026-12-03)
+## The current standard: v11 (`AiKind.rules`, 2026-12-05)
 
 Each version is the last plus changes that won a 12,000-game duel:
 
@@ -21,6 +21,8 @@ Each version is the last plus changes that won a 12,000-game duel:
 | v8 | **Keep the fail ace** in the bury (`aceKeepWorth` 12, not 3) | +0.92 |
 | v9 | **Make them pay** (`MakeThemPay`): trump with a jack or better, not a low diamond, when a player still to play has shown out of the suit | +0.05 (8/8 chunks positive) |
 | v9.1 | **Thou shalt not risk thine only schmear**: a defender schmears only to a friend at most 30% likely to be the hidden partner (`SafeSchmear.partnerDoubtLimit`) | +0.017, within noise: **shipped for teaching** |
+| v10 | **Pick by the count** (`CountPickAdvisor`), replacing the guide's pick shapes and the seat adjuster; see "Picking by a count" below | +1.12, +1.38 (two seed sets) |
+| v11 | **Steal and chop by the count** (`StealAdvisor`, `GuideBuryAdvisor.chopCounts`): steal at 33+; chop when the six cards kept count 32+ (33+ after picking second); see "Stealing and chopping by the count" below | +2.10, +1.98, +2.02, +2.36 (four seed sets) |
 
 v8 and v9 came from the **daily-match oracle**
 (`packages/sheephead_sim/tool/daily_oracle.dart`): brute-force every line
@@ -582,3 +584,74 @@ the same seat reads −0.747):
 Every limit is within noise (about ±0.02), so it ships at 30% **for
 teaching**: it is one of Sheephead's classic rules, it costs nothing
 measurable, and the hint now follows it.
+
+## Picking by a count (v10, 2026-12-05)
+
+Goal: a pick rule a beginner can count at the table that is at least as
+good as the AI's. The rule:
+
+- every trump 5; the Q♣ 4 more (9); the 7♦ and Q♠ 2 more (7);
+- the J♦ −1, but −3 in second seat and −5 in third (picking with it means
+  playing alone);
+- a fail ace or ten 1; a fail king or nine 0.
+- Pick at 21 (first in line), 21 (second), 16 (third), 14 (dealer).
+
+**Labels.** `sheephead_sim/tool/ml/pick_label.dart`: for each seed and
+each seat that gets to choose (everyone before it passed), the engine plays
+the hand twice in `GameConfig.daily()` (one hand; a pass-out is redealt),
+v9.1 everywhere else: once picking, once passing. The label is the
+difference. 2,627,619 decisions; seeds ending 0 or 5 held out.
+
+**Fit.** `pick_fit.dart`: least squares on card indicators plus seat,
+then whole numbers and per-seat thresholds tuned directly on points won.
+Fitted values (points gained by picking; fail nine 0): Q♣ 7.8, 7♦ 6.6,
+Q♠ 5.8, Q♥ 5.1, Q♦ 4.6, J♣ 4.6, J♠ 4.3, J♥ 3.9, A♦ 4.1, 10♦ 3.7, low
+diamonds 3.1, fail ace 1.1, fail ten 0.7, fail king 0.2, J♦ −8.2. Trump
+length is worth far more than the old 3/2/1 strength credited.
+
+**Held out, points per decision against v9.1's picks:**
+
+| Rule | vs v9.1 |
+|---|---|
+| The count (J♦ by seat) | **+0.127** |
+| The count, J♦ −1 everywhere | +0.112 ± 0.006 |
+| + bonus for a 4th/5th trump, a top-trump pair, voids, fail aces by seat | no gain once thresholds are tuned |
+| Flexible cell model (seat × trump × top × J♦ × aces), a hand-only ceiling | ≈ +0.13 |
+| The old 3/2/1 strength, best thresholds | −0.26 |
+
+**Self-consistent.** Relabelled (1,283,542 decisions) with every seat
+picking by the count: values barely move; retuning gains +0.013 held out
+and loses in duels (dealer 14: 1.43, dealer 10: 1.38, unchanged: 1.49
+points per game). The rule is near its own fixed point.
+
+**Duels** (`pick_duel.dart`, `GameConfig.spitzer4()`, one counting seat
+vs three v9.1, 12,000 games): +1.69 and +1.28 points per game, against
+v9.1 controls of +0.57 and −0.10 on the same seeds: **+1.12 and +1.38**.
+
+The steal still uses the old strength (13+); the count has not been
+fitted to it.
+
+## Stealing and chopping by the count (v11, 2026-12-05)
+
+The same count as picking (trump 5, Q♣ 9, 7♦ and Q♠ 7, J♦ −1, fail ace or
+ten 1), fitted to v10's steal offers (~680k) and chop-allowed burys (~435k),
+each played out both ways in one-hand games.
+
+- **Steal** when your hand counts **33 or more**. Held out: +0.026 ± 0.004
+  per offer over v10's strength-13 rule (stealing pays on only 2–6% of
+  offers; v10 stole too often).
+- **Chop** when the six cards you keep count **32 or more** (33 if you
+  picked second). Held out: +0.48 ± 0.02 per decision over v10's sure-trick
+  and strength rule. The points buried add nothing.
+
+Duels (one v11 seat against three v10, 12,000 games): +2.10, +1.98, +2.02,
++2.36 points a game over control. Chop alone gives +1.93/+1.89, steal alone
++0.17/+0.10. The chop threshold peaks sharply (30–34: +0.31, +1.45, +2.04,
++0.66, +0.11) because counts move in steps of about 5.
+
+Self-consistent check (every seat v11, relabelled): steal and chop refit to
+the same thresholds (a fixed point). Re-tuning the pick thresholds inside
+v11 lost in duels, both looser (20/21/15/14: −0.02 to −0.13 below control)
+and stricter (21/22/16/14: −0.2; 22/22/17/15: −0.5), so the pick count
+stays 21/21/16/14.
+

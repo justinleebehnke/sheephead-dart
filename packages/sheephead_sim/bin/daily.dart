@@ -27,6 +27,9 @@ void main(List<String> args) {
       GameConfig.daily(),
     ),
   );
-  final day = DayChooser(oracle, aiVersion: 'v9').choose(args[0], first, count);
+  final day = DayChooser(
+    oracle,
+    aiVersion: 'v11',
+  ).choose(args[0], first, count);
   stdout.writeln(jsonEncode(const DailyDayCodec().encodeDay(day)));
 }

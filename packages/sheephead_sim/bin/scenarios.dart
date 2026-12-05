@@ -25,7 +25,7 @@ void main(List<String> args) {
     GameConfig.daily(),
   );
   final file = ScenarioFileDto(
-    aiVersion: 'v9.1',
+    aiVersion: 'v11',
     scenarios: [
       for (var seed = first; seed < first + count; seed++) ?finder.find(seed),
     ],

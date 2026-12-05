@@ -48,6 +48,7 @@ class CardWidget extends StatelessWidget {
     this.selected = false,
     this.small = false,
     this.width,
+    this.isHintShown = true,
   });
 
   final Card card;
@@ -58,6 +59,10 @@ class CardWidget extends StatelessWidget {
 
   /// Overrides the size [small] would give, to fit a narrow screen.
   final double? width;
+
+  /// False in a training drill, where the trump star would give the
+  /// answer away.
+  final bool isHintShown;
 
   @override
   Widget build(BuildContext context) {
@@ -73,8 +78,8 @@ class CardWidget extends StatelessWidget {
       letterSpacing: rank.length > 1 ? -w * 0.03 : 0,
       height: 1,
     );
-    final isTrump = isTrumpCard(card);
-    final guide = CardGuideScope.of(context);
+    final isTrump = isHintShown && isTrumpCard(card);
+    final guide = isHintShown && CardGuideScope.of(context);
     final borderColor = selected ? Colors.amber : Colors.black26;
     final stat = TextStyle(
       fontSize: w * 0.19,

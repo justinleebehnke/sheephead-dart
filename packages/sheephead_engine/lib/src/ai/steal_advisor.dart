@@ -2,36 +2,32 @@ import '../command.dto.dart';
 import '../player_view.dto.dart';
 import 'advice.dto.dart';
 import 'advisor.interface.dart';
-import 'hand_evaluator.interface.dart';
+import 'principles/pick_counter.interface.dart';
 
-/// Steal only with a hand strong enough to beat all three opponents alone,
-/// without ever seeing the blind.
+/// Steal only with a hand that counts [_threshold] or more on the pick
+/// count (v11): stealing means playing alone without seeing the blind.
+/// The threshold was fitted to steal offers played out both ways; see
+/// `AI_PRINCIPLES.md`.
 class StealAdvisor implements IAdvisor {
-  const StealAdvisor(this._hands, {required int threshold})
+  const StealAdvisor(this._counter, {required int threshold})
     : _threshold = threshold;
 
-  final IHandEvaluator _hands;
+  final IPickCounter _counter;
   final int _threshold;
 
   @override
   AdviceDto advise(PlayerViewDto view) {
-    final strength = _hands.strength(view.hand);
-    if (strength >= _threshold) {
-      return AdviceDto(
-        command: StealCommandDto(view.id),
-        summary: 'Steal the blind',
-        reasons: [
-          'Your hand has a strength of $strength; $_threshold or more can '
-              'win alone against the whole table.',
-        ],
-      );
-    }
+    final count = view.hand.fold(0, (s, c) => s + _counter.value(c, 0));
+    final steals = count >= _threshold;
     return AdviceDto(
-      command: DeclineStealCommandDto(view.id),
-      summary: 'Decline the steal',
+      command: steals
+          ? StealCommandDto(view.id)
+          : DeclineStealCommandDto(view.id),
+      summary: steals ? 'Steal the blind' : 'Decline the steal',
       reasons: [
-        'Stealing means playing alone without seeing the blind; a strength '
-            'of $strength is short of the $_threshold that takes.',
+        'Your count is $count; steal at $_threshold or more, since '
+            'stealing means playing alone without seeing the blind.',
+        _counter.scale(),
       ],
     );
   }

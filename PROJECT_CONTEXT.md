@@ -23,6 +23,13 @@ Core pillars:
 - **Teach the next generation.** The strongest emotional hook: older players want
   to pass the game on, but it's brutal to learn at a table. Structured lessons,
   practice hands, and an AI that explains its reasoning make that possible.
+  The **training path** (`BACKLOG.md` Epic C) is a gamified skill tree:
+  short timed drills with up to 3 stars, a core path that gets a beginner
+  to their first hand (trump, strength, following suit, tricks, points,
+  picking, burying, partner rules), and optional mastery branches. No
+  sign-in: learner profiles live on the device, so a household can share
+  one. Drills are graded by the engine's own rules and the AI's own counts,
+  so a lesson never disagrees with the game.
 - **Offline solo training** against a convincing rules-based AI (a must-have,
   modeled on King 9's training experience). Because this must work with no
   network, the engine has to run **on-device** — which is why the engine is in

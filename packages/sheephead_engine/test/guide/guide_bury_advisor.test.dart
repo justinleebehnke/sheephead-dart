@@ -3,31 +3,44 @@ import 'package:test/test.dart';
 
 import '../support/cards.dart';
 
-PlayerViewDto _view(String hand, {bool isChopAllowed = true}) => PlayerViewDto(
-  id: const PlayerId(1),
-  hand: cards(hand),
-  opponents: const [],
-  isMyTurnToAct: true,
-  isIPicker: true,
-  phase: BuryPhaseViewDto(
-    isChopAllowed: isChopAllowed,
-    announcedBuryCards: cards(hand).contains(card('JD'))
-        ? cards('JD')
-        : const [],
-  ),
-);
+PlayerViewDto _view(String hand, {bool isChopAllowed = true, int passes = 0}) =>
+    PlayerViewDto(
+      id: const PlayerId(0),
+      hand: cards(hand),
+      opponents: [
+        for (var i = 1; i <= 3; i++)
+          SeatedPlayer(
+            id: PlayerId(i),
+            seat: RelativeSeat.values[i - 1],
+            isPassed: i <= passes,
+            isDealer: false,
+            isPicker: false,
+            isGoingAlone: false,
+          ),
+      ],
+      isMyTurnToAct: true,
+      isIPicker: true,
+      phase: BuryPhaseViewDto(
+        isChopAllowed: isChopAllowed,
+        announcedBuryCards: cards(hand).contains(card('JD'))
+            ? cards('JD')
+            : const [],
+      ),
+    );
 
 void main() {
   final config = GameConfig.spitzer4();
-  final advisor = GuideBuryAdvisor(
-    config,
-    const TrumpEvaluator(TrumpOrders.spitzer),
-    HandEvaluator(config),
-    chopStrength: 99,
-  );
+  const trump = TrumpEvaluator(TrumpOrders.spitzer);
+  final advisor = GuideBuryAdvisor(config, trump, PickCounter(config, trump));
 
-  BuryCommandDto bury(String hand, {bool isChopAllowed = true}) =>
-      advisor.advise(_view(hand, isChopAllowed: isChopAllowed)).command
+  BuryCommandDto bury(
+    String hand, {
+    bool isChopAllowed = true,
+    int passes = 0,
+  }) =>
+      advisor
+              .advise(_view(hand, isChopAllowed: isChopAllowed, passes: passes))
+              .command
           as BuryCommandDto;
 
   test('keeps every trump when there is fail to bury', () {
@@ -75,15 +88,29 @@ void main() {
     expect(advice.reasons.first, contains('banks 10 points'));
   });
 
-  test('chops with four sure tricks', () {
-    final command = bury('QC 7D QS QH 9D JS KH 9S');
+  test('chops when the six cards kept count 32: Q♣ 9, Q♠ 7, three '
+      'more trump 5 each, the A♠ 1', () {
+    // When
+    final command = bury('QC QS QH QD JS AS 9C 9H');
 
+    // Then
+    expect(command.cards.toSet(), cards('9C 9H').toSet());
     expect(command.chop, isTrue);
   });
 
-  test('does not chop with three sure tricks', () {
-    final command = bury('QC 7D QS JH 9D JS KH 9S');
+  test('does not chop when the six cards kept count 31', () {
+    // When
+    final command = bury('QC QS QH QD JS 9S 9C 9H');
 
+    // Then
+    expect(command.chop, isFalse);
+  });
+
+  test('after picking second, chops only at 33', () {
+    // When
+    final command = bury('QC QS QH QD JS AS 9C 9H', passes: 1);
+
+    // Then
     expect(command.chop, isFalse);
   });
 
@@ -101,33 +128,33 @@ void main() {
   });
 
   group('explaining the chop decision', () {
-    final standard = GuideBuryAdvisor(
-      config,
-      const TrumpEvaluator(TrumpOrders.spitzer),
-      HandEvaluator(config),
-    );
-
     List<String> reasons(String hand, {bool isChopAllowed = true}) =>
-        standard.advise(_view(hand, isChopAllowed: isChopAllowed)).reasons;
+        advisor.advise(_view(hand, isChopAllowed: isChopAllowed)).reasons;
 
-    test('says why it does not chop, with the hand\'s strength', () {
-      // Given: the A♠ is kept and the nines buried, so the kept Q♣ Q♥ J♠
-      // 9♦ 8♦ A♠ score 3+3+2+1+1+1 = 11.
-      final why = reasons('QC QH JS 9D 8D AS 9C 9H').last;
+    test('says why it does not chop, with the count of the cards kept', () {
+      // When
+      final why = reasons('QC QS QH QD JS 9S 9C 9H');
 
       // Then
-      expect(why, contains('No chop'));
-      expect(why, contains('strength of 11'));
-      expect(why, contains('12'));
-      expect(why, contains('4 sure tricks'));
+      expect(
+        why,
+        contains(
+          'No chop: the six cards you keep count 31; chop at 32 or more.',
+        ),
+      );
     });
 
-    test('says why it chops on strength', () {
-      // Given: kept Q♣ Q♠ J♣ J♥ A♦ 10♦ = 3+3+2+2+1+1 = 12.
-      final why = reasons('QC QS JC JH AD 10D 9C 9H').last;
+    test('says why it chops, with the count of the cards kept', () {
+      // When
+      final why = reasons('QC QS QH QD JS AS 9C 9H');
 
       // Then
-      expect(why, contains('strength of 12'));
+      expect(
+        why,
+        contains(
+          'Chop: the six cards you keep count 32, at least the 32 it takes to win alone, and going alone pays three times as much.',
+        ),
+      );
     });
 
     test('holding the J♦, explains that chopping is not possible', () {

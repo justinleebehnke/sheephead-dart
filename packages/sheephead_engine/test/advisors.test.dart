@@ -14,14 +14,16 @@ PlayerViewDto _view(String hand, PhaseViewDto phase, {bool isMyTurn = true}) =>
       phase: phase,
     );
 
-/// Strength is simply the number of cards; a card's own strength is 1 for
-/// any queen and 0 otherwise.
-class _CountingEvaluator implements IHandEvaluator {
+/// Every queen counts 10, anything else 0.
+class _QueenCounter implements IPickCounter {
   @override
-  int strength(List<Card> hand) => hand.length;
+  int value(Card card, int seat) => card.rank == Rank.queen ? 10 : 0;
 
   @override
-  int cardStrength(Card card) => card.rank == Rank.queen ? 1 : 0;
+  int need(int seat) => 0;
+
+  @override
+  String scale() => 'the scale';
 }
 
 class _FixedAdvisor implements IAdvisor {
@@ -86,20 +88,37 @@ void main() {
   });
 
   group('StealAdvisor', () {
-    final advisor = StealAdvisor(_CountingEvaluator(), threshold: 3);
+    final advisor = StealAdvisor(_QueenCounter(), threshold: 30);
 
-    test('steals at the threshold', () {
+    test('steals when the hand counts the threshold', () {
+      // When
       final advice = advisor.advise(
-        _view('QC 7D QS', const StealPhaseViewDto()),
+        _view('QC 7D QS QH', const StealPhaseViewDto()),
       );
+
+      // Then
       expect((advice.command as StealCommandDto).playerId, _id);
       expect(advice.summary, 'Steal the blind');
     });
 
-    test('declines below it', () {
-      final advice = advisor.advise(_view('QC 7D', const StealPhaseViewDto()));
+    test('declines below it, saying how far short the count is', () {
+      // When
+      final advice = advisor.advise(
+        _view('QC QS 7D', const StealPhaseViewDto()),
+      );
+
+      // Then
       expect((advice.command as DeclineStealCommandDto).playerId, _id);
-      expect(advice.reasons.single, contains('strength of 2'));
+      expect(advice.reasons.first, contains('Your count is 20'));
+      expect(advice.reasons.first, contains('steal at 30'));
+    });
+
+    test('explains the count', () {
+      // When
+      final advice = advisor.advise(_view('QC', const StealPhaseViewDto()));
+
+      // Then
+      expect(advice.reasons.last, 'the scale');
     });
   });
 

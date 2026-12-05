@@ -26,7 +26,7 @@ and run on-device.
 
 ```
 packages/
-  sheephead_engine/      # pure Dart: cards, deal, rules, scoring, AI. No UI/IO/network.
+  sheephead_engine/      # pure Dart: cards, deal, rules, scoring, AI, training drills. No UI/IO/network.
   sheephead_protocol/    # pure Dart: the JSON wire format for commands, results, views
   sheephead_server/      # HTTP + WebSocket server hosting tables (shelf)
   sheephead_sim/         # headless seeded AI benchmark simulations (bin/simulate.dart)
@@ -92,8 +92,11 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
    - `dart analyze --fatal-infos --fatal-warnings` is clean,
    - `./tool/test_all.sh` passes.
    Do not fight the formatter; run `dart format .` and accept its output.
-4. **Mutation testing is on-demand, not in CI.** After adding or changing engine
-   logic, run `./tool/mutation.sh <changed files>` and report the score. Surviving
+4. **Mutation testing is on-demand, not in CI, and only after asking.** After
+   adding or changing engine logic, offer to run `./tool/mutation.sh <changed
+   files>`, run it only once the maintainer agrees, and report the score. A run
+   is memory-heavy and has crashed the machine: give it one or two files at a
+   time, and never run it alongside tests, `flutter run` or ML jobs. Surviving
    mutants are test gaps — close them or explain why a survivor is acceptable.
 5. **Never commit generated artifacts.** `mutation-test-report/`, `build/`, and
    `.dart_tool/` are git-ignored and must never appear under `lib/` or in a commit.
@@ -407,6 +410,26 @@ crack/recrack doublers; bury-legality rules.
   in `AI_PRINCIPLES.md`. One that loses points never ships.
 
 ---
+
+## Training path (`BACKLOG.md` Epic C)
+
+- Drill logic (question makers, drills, star raters) lives in the engine
+  under `lib/src/training/`; the app only draws it. A question maker is
+  tested across many seeds so it always fills its questions.
+- **Grade with the game's own rules, never a copy:** follow-suit rules,
+  the trick resolver, card points, and the AI's counts (`IPickCounter`).
+  When a lesson needs AI logic that is buried in an advisor, pull it out
+  behind an interface both use, so retuning the AI retunes the lesson.
+- **Honest questions only:** never ask anything whose answer depends on
+  what was led (e.g. A♣ vs A♠).
+- The **core path** is only what a player needs before their first hand;
+  everything else is an optional mastery branch that never holds it back.
+- Where the answer is the AI's judgement on the margin (close-call picks),
+  say so: "our AI's choice, from our research", no clock, stars for
+  agreeing. Never call it simply right or wrong.
+- No sign-in: learner profiles and stars are kept on the device.
+- Every drill screen fits a small phone (320×568) without scrolling;
+  each screen's test checks it.
 
 ## Workflow / git
 

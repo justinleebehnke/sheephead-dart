@@ -12,11 +12,6 @@ import 'ai_factory.interface.dart';
 import 'ai_kind.dart';
 import 'ai_player.dart';
 import 'guide/guide_bury_advisor.dart';
-import 'guide/guide_pick_advisor.dart';
-import 'guide/guide_pick_patterns.dart';
-import 'guide/guide_seat_rule.dart';
-import 'guide/sampling_blind_estimator.dart';
-import 'hand_evaluator.dart';
 import 'learned/learned_play_advisor.dart';
 import 'learned/mlp.dart';
 import 'learned/network.interface.dart';
@@ -25,6 +20,9 @@ import 'learned/strongest_network.g.dart';
 import 'passive_ai.dart';
 import 'phase_advisor.dart';
 import 'principles/card_names.dart';
+import 'principles/count_pick_advisor.dart';
+import 'principles/pick_counter.dart';
+import 'principles/pick_counter.interface.dart';
 import 'principles/card_values.dart';
 import 'principles/cover_friend.dart';
 import 'principles/defender_leads_fail.dart';
@@ -50,7 +48,6 @@ import 'principles/picker_cashes_boss.dart';
 import 'principles/picker_leads_high_trump.dart';
 import 'principles/principled_play_advisor.dart';
 import 'principles/safe_schmear.dart';
-import 'principles/seat_pick_adjuster.dart';
 import 'principles/table_reader.dart';
 import 'principles/throw_cheapest.dart';
 import 'principles/win_cheaply.dart';
@@ -60,18 +57,15 @@ import 'random_ai.dart';
 import 'sheephead_ai.interface.dart';
 import 'steal_advisor.dart';
 
-/// Builds the AI object graph. The principled AI ("v9") and its thresholds
+/// Builds the AI object graph. The principled AI ("v11") and its thresholds
 /// were chosen by seeded simulation; see `AI_PRINCIPLES.md` at the repo root.
 class AiFactory implements IAiFactory {
   const AiFactory();
 
-  static const _stealThreshold = 13;
+  static const _stealThreshold = 33;
 
   /// The share of a novice's decisions that are random legal moves.
   static const _noviceBlunderRate = 0.25;
-
-  /// The hint advisor's blind estimates are seeded so a hint is repeatable.
-  static const _advisorSeed = 0;
 
   /// Decoded once, on first use, and shared: it is read-only.
   static final INetwork _strongestNetwork = Mlp.fromBase64(
@@ -85,14 +79,14 @@ class AiFactory implements IAiFactory {
       AiKind.random => RandomAi(Random(seed)),
       AiKind.passive => const PassiveAi(),
       AiKind.rules => AdvisedAi(
-        pick: _pick(config, Random(seed)),
+        pick: _pick(config),
         bury: _bury(config),
         steal: _steal(config),
         play: _play(config),
       ),
       AiKind.novice => _novice(config, seed),
       AiKind.strongest => AdvisedAi(
-        pick: _pick(config, Random(seed)),
+        pick: _pick(config),
         bury: _bury(config),
         steal: _steal(config),
         play: _learnedPlay(config),
@@ -123,34 +117,25 @@ class AiFactory implements IAiFactory {
 
   @override
   IAdvisor createAdvisor(GameConfig config) => PhaseAdvisor(
-    pick: _pick(config, Random(_advisorSeed)),
+    pick: _pick(config),
     bury: _bury(config),
     steal: _steal(config),
     play: _play(config),
   );
 
-  IAdvisor _pick(GameConfig config, Random random) {
-    final trump = TrumpEvaluator(config.trumpOrder);
-    final patterns = GuidePickPatterns(config, trump);
-    return SeatPickAdjuster(
-      GuidePickAdvisor(
-        patterns,
-        SamplingBlindEstimator(config, trump, GuideSeatRule(patterns), random),
-        config,
-      ),
-      HandEvaluator(config),
-      config,
-    );
-  }
+  IAdvisor _pick(GameConfig config) => CountPickAdvisor(_counter(config));
+
+  IPickCounter _counter(GameConfig config) =>
+      PickCounter(config, TrumpEvaluator(config.trumpOrder));
 
   IAdvisor _bury(GameConfig config) => GuideBuryAdvisor(
     config,
     TrumpEvaluator(config.trumpOrder),
-    HandEvaluator(config),
+    _counter(config),
   );
 
   IAdvisor _steal(GameConfig config) =>
-      StealAdvisor(HandEvaluator(config), threshold: _stealThreshold);
+      StealAdvisor(_counter(config), threshold: _stealThreshold);
 
   IAdvisor _learnedPlay(GameConfig config) {
     final trump = TrumpEvaluator(config.trumpOrder);

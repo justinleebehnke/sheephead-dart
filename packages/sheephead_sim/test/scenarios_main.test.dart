@@ -23,7 +23,7 @@ void main() {
     final file = const ScenarioCodec(
       ProtocolCodec(),
     ).decodeFile(jsonDecode('${run.stdout}'))!;
-    expect(file.aiVersion, 'v9.1');
+    expect(file.aiVersion, 'v11');
     expect(file.scenarios, isNotEmpty);
     expect(
       file.scenarios.map((s) => s.betterPoints - s.aiPoints),

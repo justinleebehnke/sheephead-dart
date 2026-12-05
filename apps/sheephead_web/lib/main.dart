@@ -48,6 +48,7 @@ void main() {
         ),
         settings: const BrowserSettingsStore('sheephead.settings'),
         pace: const BrowserSettingsStore('sheephead.pace'),
+        learners: const BrowserSettingsStore('sheephead.learners'),
         account: account,
         signIn: code == null ? null : signIn,
       ),
