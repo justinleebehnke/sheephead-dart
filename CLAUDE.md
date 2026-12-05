@@ -427,7 +427,9 @@ crack/recrack doublers; bury-legality rules.
 - Where the answer is the AI's judgement on the margin (close-call picks),
   say so: "our AI's choice, from our research", no clock, stars for
   agreeing. Never call it simply right or wrong.
-- No sign-in: learner profiles and stars are kept on the device.
+- No sign-in needed: learner profiles and stars are kept on the device;
+  when signed in they are also kept with the account and merged (best
+  stars win) when Training opens.
 - Every drill screen fits a small phone (320×568) without scrolling;
   each screen's test checks it.
 

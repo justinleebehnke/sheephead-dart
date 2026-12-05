@@ -31,7 +31,10 @@ PlayerViewDto _view(String hand, {bool isChopAllowed = true, int passes = 0}) =>
 void main() {
   final config = GameConfig.spitzer4();
   const trump = TrumpEvaluator(TrumpOrders.spitzer);
-  final advisor = GuideBuryAdvisor(config, trump, PickCounter(config, trump));
+  final advisor = GuideBuryAdvisor(
+    trump,
+    BuryJudge(config, trump, PickCounter(config, trump)),
+  );
 
   BuryCommandDto bury(
     String hand, {

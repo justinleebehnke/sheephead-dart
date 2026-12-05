@@ -8,7 +8,27 @@ import 'follow_drill.interface.dart';
 import 'follow_question_maker.dart';
 import '../trick_resolver.dart';
 import '../ai/principles/pick_counter.dart';
+import '../ai/guide/bury_judge.dart';
+import '../hand_settlement.dart';
 import 'agreement_rater.dart';
+import 'bury_question_maker.dart';
+import 'choice_drill.dart';
+import 'choice_drill.interface.dart';
+import 'choice_lesson.dart';
+import 'choice_question_maker.interface.dart';
+import 'chop_question_maker.dart';
+import 'count_question_maker.dart';
+import 'doubles_question_maker.dart';
+import 'hand_simulator.dart';
+import 'lead_question_maker.dart';
+import 'leaster_question_maker.dart';
+import 'partner_find_question_maker.dart';
+import 'partner_rules_question_maker.dart';
+import 'schmear_question_maker.dart';
+import 'scoring_question_maker.dart';
+import 'steal_question_maker.dart';
+import 'trick_points_question_maker.dart';
+import 'trump_count_question_maker.dart';
 import 'pair_drill.dart';
 import 'pick_drill.dart';
 import 'pick_drill.interface.dart';
@@ -134,6 +154,93 @@ class TrainingFactory implements ITrainingFactory {
 
   @override
   IStarRater agreementRater(int allowed) => AgreementRater(allowed);
+
+  @override
+  IChoiceDrill choice(
+    GameConfig config,
+    IShuffler shuffler,
+    ChoiceLesson lesson, {
+    int count = 10,
+  }) => ChoiceDrill(_maker(config, shuffler, lesson), count);
+
+  IChoiceQuestionMaker _maker(
+    GameConfig config,
+    IShuffler shuffler,
+    ChoiceLesson lesson,
+  ) {
+    final deck = config.deckComposition.cards;
+    final trump = TrumpEvaluator(config.trumpOrder);
+    final counter = PickCounter(config, trump);
+    final judge = BuryJudge(config, trump, counter);
+    final simulator = HandSimulator(
+      deck,
+      FollowSuitRules(trump),
+      TrickResolver(trump),
+      shuffler,
+    );
+    BuryQuestionMaker bury({required bool isClose}) => BuryQuestionMaker(
+      deck,
+      config.partnerCard,
+      counter,
+      judge,
+      trump,
+      shuffler,
+      isClose: isClose,
+    );
+    return switch (lesson) {
+      ChoiceLesson.buryBasic => bury(isClose: false),
+      ChoiceLesson.buryClose => bury(isClose: true),
+      ChoiceLesson.partnerRules => PartnerRulesQuestionMaker(
+        deck,
+        config.partnerCard,
+        config.loneMultiplier,
+        shuffler,
+      ),
+      ChoiceLesson.count => CountQuestionMaker(deck, counter, shuffler),
+      ChoiceLesson.chop => ChopQuestionMaker(
+        deck,
+        config.partnerCard,
+        counter,
+        judge,
+        shuffler,
+      ),
+      ChoiceLesson.trickPoints => TrickPointsQuestionMaker(
+        simulator,
+        trump,
+        shuffler,
+      ),
+      ChoiceLesson.trumpCount => TrumpCountQuestionMaker(
+        simulator,
+        trump,
+        config.trumpOrder.length,
+        shuffler,
+      ),
+      ChoiceLesson.partnerFind => PartnerFindQuestionMaker(
+        simulator,
+        trump,
+        config.partnerCard,
+        shuffler,
+      ),
+      ChoiceLesson.leading => LeadQuestionMaker(deck, trump, shuffler),
+      ChoiceLesson.schmear => SchmearQuestionMaker(deck, trump, shuffler),
+      ChoiceLesson.steal => StealQuestionMaker(deck, counter, shuffler),
+      ChoiceLesson.doubles => DoublesQuestionMaker(config.seatCount, shuffler),
+      ChoiceLesson.leaster => LeasterQuestionMaker(
+        simulator,
+        trump,
+        config.isLeasterTricklessWinAllowed,
+      ),
+      ChoiceLesson.scoringPerDefender ||
+      ChoiceLesson.scoringTwoVsTwo ||
+      ChoiceLesson.scoringAlone ||
+      ChoiceLesson.scoringDoubles ||
+      ChoiceLesson.scoringNoTrick => ScoringQuestionMaker(
+        HandSettlement(config, trump),
+        scoringStages[lesson]!,
+        shuffler,
+      ),
+    };
+  }
 
   @override
   IStarRater starRater(Duration limit) => StarRater(limit);

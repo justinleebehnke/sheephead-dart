@@ -43,7 +43,7 @@ void main() {
     // Given
     final book = LearnerBook(_FakeStore(), [
       for (final l in trainingLessons) l.id,
-    ]);
+    ], optional: optionalLessons);
     await tester.pumpWidget(_app(book));
     await tester.tap(find.text('Add a learner'));
     await tester.pumpAndSettle();
@@ -73,7 +73,7 @@ void main() {
     addTearDown(tester.view.reset);
     final book = LearnerBook(_FakeStore(), [
       for (final l in trainingLessons) l.id,
-    ])..add('Ann');
+    ], optional: optionalLessons)..add('Ann');
     await tester.pumpWidget(_app(book));
     await tester.tap(find.text('Ann'));
     await tester.pumpAndSettle();
@@ -86,5 +86,40 @@ void main() {
 
     // Then
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('signed out, the sign-in note shows until it is skipped, '
+      'and stays skipped', (tester) async {
+    // Given
+    final note = _FakeStore();
+    Widget screen() => MaterialApp(
+      home: TrainingScreen(
+        book: LearnerBook(_FakeStore(), const []),
+        openLesson: (id, onFinished) => const SizedBox(),
+        signInNote: note,
+      ),
+    );
+    await tester.pumpWidget(screen());
+    final before = find.text('Keep progress on every device').evaluate().length;
+
+    // When
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(screen());
+
+    // Then
+    expect(before, 1);
+    expect(find.text('Keep progress on every device'), findsNothing);
+  });
+
+  testWidgets('with no note store (signed in), no sign-in note', (
+    tester,
+  ) async {
+    // When
+    await tester.pumpWidget(_app(LearnerBook(_FakeStore(), const [])));
+
+    // Then
+    expect(find.text('Keep progress on every device'), findsNothing);
   });
 }

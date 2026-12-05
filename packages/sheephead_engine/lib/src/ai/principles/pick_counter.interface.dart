@@ -9,6 +9,9 @@ abstract interface class IPickCounter {
   /// The count [seat] needs to pick.
   int need(int seat);
 
+  /// The count a hand needs to steal the blind (with no blind seen).
+  int stealNeed();
+
   /// The scale in words, for an explanation.
   String scale();
 }

@@ -20,6 +20,8 @@ import 'sign_in_mailer.interface.dart';
 import 'scenario_desk.dart';
 import 'scenario_routes.dart';
 import 'sign_in_routes.dart';
+import 'training_desk.dart';
+import 'training_routes.dart';
 import 'daily_play_routes.dart';
 import 'daily_tables.dart';
 import 'coached_hand_review.dart';
@@ -115,6 +117,7 @@ Future<IRunningServer> startServer({
     mailer,
   );
   final names = NameDesk(records('names', 'at'), const SystemClock());
+  final training = TrainingDesk(records('training', 'at'), const SystemClock());
   final scenarios = ScenarioDesk(
     records('scenarios', 'uploadedAt'),
     records('scenario_answers', 'at'),
@@ -131,6 +134,7 @@ Future<IRunningServer> startServer({
     days,
     [
       SignInRoutes(accounts, names),
+      TrainingRoutes(accounts, training),
       ScenarioRoutes(accounts, scenarios, codec),
       DailyPlayRoutes(
         accounts,

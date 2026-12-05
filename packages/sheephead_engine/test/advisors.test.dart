@@ -23,6 +23,9 @@ class _QueenCounter implements IPickCounter {
   int need(int seat) => 0;
 
   @override
+  int stealNeed() => 30;
+
+  @override
   String scale() => 'the scale';
 }
 
@@ -88,7 +91,7 @@ void main() {
   });
 
   group('StealAdvisor', () {
-    final advisor = StealAdvisor(_QueenCounter(), threshold: 30);
+    final advisor = StealAdvisor(_QueenCounter());
 
     test('steals when the hand counts the threshold', () {
       // When

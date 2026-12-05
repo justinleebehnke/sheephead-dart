@@ -27,6 +27,7 @@ class HomeScreen extends StatefulWidget {
     this.settings,
     this.pace,
     this.learners,
+    this.signInNote,
     this.account,
     this.signIn,
   });
@@ -49,6 +50,10 @@ class HomeScreen extends StatefulWidget {
 
   /// Where training progress is kept; no Training button when null.
   final ISettingsStore? learners;
+
+  /// Remembers whether the player skipped the note about signing in to
+  /// keep training progress on every device.
+  final ISettingsStore? signInNote;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -608,7 +613,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
-                              builder: (_) => games.training(learners),
+                              builder: (_) => games.training(
+                                learners,
+                                session: () => widget.account?.session,
+                                signInNote: widget.account == null
+                                    ? null
+                                    : widget.signInNote,
+                              ),
                             ),
                           ),
                         ),

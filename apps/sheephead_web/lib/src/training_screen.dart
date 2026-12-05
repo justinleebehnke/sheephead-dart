@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'learner_book.interface.dart';
+import 'settings_store.interface.dart';
 
-/// The lessons of the training path, in order (BACKLOG Epic C).
+/// The lessons of the training path, in order (BACKLOG Epic C): the core
+/// path to a first game, then the mastery branches.
 const trainingLessons = [
+  (id: 'why-play', title: 'Why play Sheephead?', isReady: true),
   (id: 'trump-fail', title: 'Trump or fail', isReady: true),
   (id: 'strength-fail', title: 'Tens beat kings', isReady: true),
   (id: 'strength-diamonds', title: 'Low diamonds', isReady: true),
@@ -17,12 +20,42 @@ const trainingLessons = [
   (id: 'points', title: 'Points', isReady: true),
   (id: 'picking-basic', title: 'Picking: basic', isReady: true),
   (id: 'picking-intermediate', title: 'Picking: your seat', isReady: true),
+  (id: 'bury-basic', title: 'Burying', isReady: true),
+  (id: 'partner-rules', title: 'Partner and chopping', isReady: true),
+  (id: 'ready', title: 'Ready to play', isReady: true),
   (id: 'picking-advanced', title: 'Picking: close calls', isReady: true),
-  (id: 'bury', title: 'Burying', isReady: false),
+  (id: 'count', title: 'The pick count', isReady: true),
+  (id: 'bury-close', title: 'Burying: close calls', isReady: true),
+  (id: 'chop', title: 'When to chop', isReady: true),
+  (id: 'trick-points', title: 'Points in the trick', isReady: true),
+  (id: 'trump-count', title: 'Counting trump', isReady: true),
+  (id: 'partner-find', title: 'Finding the partner', isReady: true),
+  (id: 'leading', title: 'Leading', isReady: true),
+  (id: 'schmear', title: 'Schmearing', isReady: true),
+  (id: 'steal', title: 'Stealing the blind', isReady: true),
+  (id: 'doubles', title: 'Doubles', isReady: true),
+  (id: 'leaster', title: 'Leaster', isReady: true),
+  (
+    id: 'scoring-defender',
+    title: 'Scoring: what a defender pays',
+    isReady: true,
+  ),
+  (id: 'scoring-2v2', title: 'Scoring: two against two', isReady: true),
+  (id: 'scoring-alone', title: 'Scoring: going alone', isReady: true),
+  (id: 'scoring-doubles', title: 'Scoring: doubles', isReady: true),
+  (id: 'scoring-no-trick', title: 'Scoring: no trick', isReady: true),
 ];
 
-/// Lessons that never hold back the ones after them.
-const optionalLessons = {'picking-advanced'};
+/// The first lesson past the core path.
+const firstMasteryLesson = 'picking-advanced';
+
+/// Lessons that never hold back the ones after them: the opener and every
+/// mastery lesson.
+final optionalLessons = {
+  'why-play',
+  for (final l in trainingLessons.skipWhile((l) => l.id != firstMasteryLesson))
+    l.id,
+};
 
 /// "Who's learning?": pick or add a learner. No sign-in needed.
 class TrainingScreen extends StatefulWidget {
@@ -30,9 +63,15 @@ class TrainingScreen extends StatefulWidget {
     super.key,
     required this.book,
     required this.openLesson,
+    this.signInNote,
   });
 
   final ILearnerBook book;
+
+  /// When given (signed out), remembers whether the player skipped the
+  /// note about signing in to keep progress on every device; the note
+  /// shows until they do.
+  final ISettingsStore? signInNote;
 
   /// The screen for the lesson with [id]; it calls [onFinished] with the
   /// stars earned each time the drill is finished.
@@ -90,6 +129,21 @@ class _TrainingScreenState extends State<TrainingScreen> {
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [
+          if (widget.signInNote case final note? when note.load() == null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.cloud_outlined),
+                title: const Text('Keep progress on every device'),
+                subtitle: const Text(
+                  'Sign in from the home screen and each learner\'s stars '
+                  'follow you. They are always kept on this device.',
+                ),
+                trailing: TextButton(
+                  onPressed: () => setState(() => note.save('skipped')),
+                  child: const Text('Skip'),
+                ),
+              ),
+            ),
           for (final learner in learners)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -198,8 +252,17 @@ class _PathScreenState extends State<_PathScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          for (final lesson in trainingLessons)
+          for (final lesson in trainingLessons) ...[
+            if (lesson.id == firstMasteryLesson)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 24, 8, 8),
+                child: Text(
+                  'Master the game (optional)',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             _tile(learner, lesson.id, lesson.title, isReady: lesson.isReady),
+          ],
         ],
       ),
     );

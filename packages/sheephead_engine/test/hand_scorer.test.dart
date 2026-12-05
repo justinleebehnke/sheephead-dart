@@ -17,6 +17,7 @@ void main() {
     GameConfig.spitzer4(),
     evaluator,
     SeatOrder(GameConfig.spitzer4()),
+    HandSettlement(GameConfig.spitzer4(), evaluator),
   );
 
   group('a 2v2 hand pays picker and partner the same', () {
@@ -314,6 +315,7 @@ void main() {
         GameConfig.spitzer4(noTrickPenalty: 1),
         evaluator,
         SeatOrder(GameConfig.spitzer4()),
+        HandSettlement(GameConfig.spitzer4(noTrickPenalty: 1), evaluator),
       );
 
       final outcome = lenient.score(

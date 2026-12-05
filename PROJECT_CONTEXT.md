@@ -27,9 +27,10 @@ Core pillars:
   short timed drills with up to 3 stars, a core path that gets a beginner
   to their first hand (trump, strength, following suit, tricks, points,
   picking, burying, partner rules), and optional mastery branches. No
-  sign-in: learner profiles live on the device, so a household can share
-  one. Drills are graded by the engine's own rules and the AI's own counts,
-  so a lesson never disagrees with the game.
+  sign-in needed: learner profiles live on the device, so a household can
+  share one; signing in also keeps them with the account, on every device.
+  Drills are graded by the engine's own rules and the AI's own counts, so a
+  lesson never disagrees with the game.
 - **Offline solo training** against a convincing rules-based AI (a must-have,
   modeled on King 9's training experience). Because this must work with no
   network, the engine has to run **on-device** — which is why the engine is in

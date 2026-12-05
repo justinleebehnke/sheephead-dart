@@ -1,6 +1,7 @@
 import 'dart:math';
 
-import 'package:flutter/widgets.dart' show Widget;
+import 'package:flutter/material.dart'
+    show MaterialPageRoute, Navigator, Widget;
 
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
@@ -14,6 +15,10 @@ import 'http_feedback_sender.dart';
 import 'http_lobby.dart';
 import 'http_scenario_review.dart';
 import 'http_server_info.dart';
+import 'http_training_sync.dart';
+import 'learner_merge.dart';
+import 'synced_settings_store.dart';
+import 'training_gate.dart';
 import 'local_game_client.dart';
 import 'lobby.interface.dart';
 import 'review_game_client.dart';
@@ -26,13 +31,17 @@ import 'share_text.dart';
 import 'share_text.interface.dart';
 import 'system_clipboard.dart';
 import 'table_controller.dart';
+import 'choice_screen.dart';
 import 'follow_screen.dart';
 import 'pick_screen.dart';
 import 'points_screen.dart';
 import 'strength_screen.dart';
+import 'ready_screen.dart';
+import 'table_screen.dart';
 import 'training_screen.dart';
 import 'trick_screen.dart';
 import 'trump_fail_screen.dart';
+import 'why_play_screen.dart';
 
 /// Builds games for the app: offline against the AI, or online.
 class GameFactory {
@@ -221,18 +230,181 @@ class GameFactory {
 
   IDailyMatch dailyMatch() => HttpDailyMatch(server);
 
-  /// The training path, with each learner's progress kept in [learners].
-  TrainingScreen training(ISettingsStore learners) => TrainingScreen(
-    book: LearnerBook(learners, [
-      for (final l in trainingLessons) l.id,
-    ], optional: optionalLessons),
-    openLesson: _lesson,
-  );
+  /// The multiple-choice lessons: which drill, the tip shown above it, the
+  /// seconds for 3 stars, and whether the answer is the AI's judgement.
+  static const _choiceLessons = {
+    'bury-basic': (
+      lesson: ChoiceLesson.buryBasic,
+      tip:
+          'The bury counts for you. Keep your trump; bury points; '
+          'empty a suit if you can.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+    'partner-rules': (
+      lesson: ChoiceLesson.partnerRules,
+      tip: 'Whoever holds the J♦ is the picker\'s secret partner.',
+      seconds: 60,
+      isJudgement: false,
+    ),
+    'count': (
+      lesson: ChoiceLesson.count,
+      tip: 'Our AI\'s pick count. It may change as the AI improves.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+    'bury-close': (
+      lesson: ChoiceLesson.buryClose,
+      tip: 'Close calls: our AI\'s choice, from our research.',
+      seconds: 0,
+      isJudgement: true,
+    ),
+    'chop': (
+      lesson: ChoiceLesson.chop,
+      tip: 'Close calls: our AI\'s choice, from our research.',
+      seconds: 0,
+      isJudgement: true,
+    ),
+    'trick-points': (
+      lesson: ChoiceLesson.trickPoints,
+      tip: 'A 11 · 10 10 · K 4 · Q 3 · J 2. The picking side needs 61.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+    'trump-count': (
+      lesson: ChoiceLesson.trumpCount,
+      tip: 'There are 14 trump. Watch who can\'t follow a trump lead.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+    'partner-find': (
+      lesson: ChoiceLesson.partnerFind,
+      tip: 'The J♦ is trump: no trump, no partner card.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+    'leading': (
+      lesson: ChoiceLesson.leading,
+      tip: 'Classic play: the picker leads trump, defenders lead fail.',
+      seconds: 60,
+      isJudgement: false,
+    ),
+    'schmear': (
+      lesson: ChoiceLesson.schmear,
+      tip: 'When your side has the trick won, load it with points.',
+      seconds: 60,
+      isJudgement: false,
+    ),
+    'steal': (
+      lesson: ChoiceLesson.steal,
+      tip: 'Stealing is going alone, without the blind.',
+      seconds: 0,
+      isJudgement: true,
+    ),
+    'doubles': (
+      lesson: ChoiceLesson.doubles,
+      tip: 'A doubles hand pays twice as much, never more.',
+      seconds: 60,
+      isJudgement: false,
+    ),
+    'leaster': (
+      lesson: ChoiceLesson.leaster,
+      tip: 'Everyone passed: the fewest points wins (with a trick taken).',
+      seconds: 60,
+      isJudgement: false,
+    ),
+    'scoring-defender': (
+      lesson: ChoiceLesson.scoringPerDefender,
+      tip: 'All +3 · 91+ +2 · 61–90 +1 · 31–60 −2 · 30 or less −4 · none −6',
+      seconds: 60,
+      isJudgement: false,
+    ),
+    'scoring-2v2': (
+      lesson: ChoiceLesson.scoringTwoVsTwo,
+      tip: 'Picker and partner each get it; each defender pays it.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+    'scoring-alone': (
+      lesson: ChoiceLesson.scoringAlone,
+      tip: 'Alone: three times as much, from each of the three defenders.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+    'scoring-doubles': (
+      lesson: ChoiceLesson.scoringDoubles,
+      tip: 'Doubles: twice as much.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+    'scoring-no-trick': (
+      lesson: ChoiceLesson.scoringNoTrick,
+      tip: 'A picker with no trick pays 4 to everyone, never doubled.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+  };
+
+  /// The training path, with each learner's progress kept in [learners]
+  /// and, while [session] is signed in, with the account too. Signed out,
+  /// [signInNote] remembers whether the player skipped the sign-in note.
+  Widget training(
+    ISettingsStore learners, {
+    String? Function()? session,
+    ISettingsStore? signInNote,
+  }) {
+    final sync = HttpTrainingSync(server);
+    final current = session ?? () => null;
+    return TrainingGate(
+      device: learners,
+      sync: sync,
+      merge: const LearnerMerge(),
+      session: current(),
+      child: () => TrainingScreen(
+        book: LearnerBook(SyncedSettingsStore(learners, sync, current), [
+          for (final l in trainingLessons) l.id,
+        ], optional: optionalLessons),
+        openLesson: _lesson,
+        signInNote: current() == null ? signInNote : null,
+      ),
+    );
+  }
 
   Widget _lesson(String id, void Function(int stars) onFinished) {
     const training = TrainingFactory();
     final config = GameConfig.spitzer4();
     IShuffler shuffler() => RandomShuffler(Random());
+    if (id == 'why-play') return WhyPlayScreen(onFinished: onFinished);
+    if (id == 'ready') {
+      return ReadyScreen(
+        onFinished: onFinished,
+        onPlay: (context) async {
+          final controller = offline(rounds: 1);
+          await Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TableScreen(controller: controller),
+            ),
+          );
+          controller.dispose();
+        },
+      );
+    }
+    if (_choiceLessons[id] case final lesson?) {
+      final isJudgement = lesson.isJudgement;
+      final limit = Duration(seconds: lesson.seconds);
+      return ChoiceScreen(
+        title: trainingLessons.firstWhere((l) => l.id == id).title,
+        tip: lesson.tip,
+        drill: training.choice(config, shuffler(), lesson.lesson),
+        again: () => training.choice(config, shuffler(), lesson.lesson),
+        rater: isJudgement
+            ? training.agreementRater(2)
+            : training.starRater(limit),
+        limit: isJudgement ? null : limit,
+        isJudgement: isJudgement,
+        onFinished: onFinished,
+      );
+    }
     if (id == 'trump-fail') {
       const limit = Duration(seconds: 40);
       return TrumpFailScreen(

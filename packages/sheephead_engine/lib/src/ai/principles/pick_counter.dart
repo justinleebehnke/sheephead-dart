@@ -19,6 +19,7 @@ class PickCounter implements IPickCounter {
     this.failAceTen = 1,
     this.partnerCard = const [-1, -3, -5, -1],
     this.thresholds = const [21, 21, 16, 14],
+    this.stealThreshold = 33,
   });
 
   final GameConfig _config;
@@ -29,6 +30,10 @@ class PickCounter implements IPickCounter {
   final int failAceTen;
   final List<int> partnerCard;
   final List<int> thresholds;
+
+  /// The count to steal at (v11), fitted to steal offers played out both
+  /// ways; see `AI_PRINCIPLES.md`.
+  final int stealThreshold;
 
   @override
   int value(Card card, int seat) {
@@ -43,6 +48,9 @@ class PickCounter implements IPickCounter {
 
   @override
   int need(int seat) => thresholds[seat];
+
+  @override
+  int stealNeed() => stealThreshold;
 
   @override
   String scale() {

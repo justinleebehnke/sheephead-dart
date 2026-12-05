@@ -1,5 +1,7 @@
 import '../game_config.dart';
 import '../shuffler.interface.dart';
+import 'choice_drill.interface.dart';
+import 'choice_lesson.dart';
 import 'follow_drill.interface.dart';
 import 'pair_drill.interface.dart';
 import 'pick_drill.interface.dart';
@@ -43,6 +45,14 @@ abstract interface class ITrainingFactory {
 
   /// Stars for agreeing with the AI, with no clock (for close calls).
   IStarRater agreementRater(int allowed);
+
+  /// [count] questions of a multiple-choice [lesson].
+  IChoiceDrill choice(
+    GameConfig config,
+    IShuffler shuffler,
+    ChoiceLesson lesson, {
+    int count,
+  });
 
   IStarRater starRater(Duration limit);
 }

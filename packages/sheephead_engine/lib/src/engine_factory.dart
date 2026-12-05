@@ -11,6 +11,7 @@ import 'game_config.dart';
 import 'game_flow.dart';
 import 'game_session.interface.dart';
 import 'hand_scorer.dart';
+import 'hand_settlement.dart';
 import 'leaster_scorer.dart';
 import 'hand_sorter.dart';
 import 'lay_down_judge.dart';
@@ -48,7 +49,7 @@ class EngineFactory implements IEngineFactory {
         config,
         TrickResolver(trump),
         trump,
-        HandScorer(config, trump, order),
+        HandScorer(config, trump, order, HandSettlement(config, trump)),
         LeasterScorer(config, order),
         order,
       ),

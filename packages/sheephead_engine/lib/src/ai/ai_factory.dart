@@ -11,6 +11,7 @@ import 'advisor.interface.dart';
 import 'ai_factory.interface.dart';
 import 'ai_kind.dart';
 import 'ai_player.dart';
+import 'guide/bury_judge.dart';
 import 'guide/guide_bury_advisor.dart';
 import 'learned/learned_play_advisor.dart';
 import 'learned/mlp.dart';
@@ -61,8 +62,6 @@ import 'steal_advisor.dart';
 /// were chosen by seeded simulation; see `AI_PRINCIPLES.md` at the repo root.
 class AiFactory implements IAiFactory {
   const AiFactory();
-
-  static const _stealThreshold = 33;
 
   /// The share of a novice's decisions that are random legal moves.
   static const _noviceBlunderRate = 0.25;
@@ -129,13 +128,11 @@ class AiFactory implements IAiFactory {
       PickCounter(config, TrumpEvaluator(config.trumpOrder));
 
   IAdvisor _bury(GameConfig config) => GuideBuryAdvisor(
-    config,
     TrumpEvaluator(config.trumpOrder),
-    _counter(config),
+    BuryJudge(config, TrumpEvaluator(config.trumpOrder), _counter(config)),
   );
 
-  IAdvisor _steal(GameConfig config) =>
-      StealAdvisor(_counter(config), threshold: _stealThreshold);
+  IAdvisor _steal(GameConfig config) => StealAdvisor(_counter(config));
 
   IAdvisor _learnedPlay(GameConfig config) {
     final trump = TrumpEvaluator(config.trumpOrder);

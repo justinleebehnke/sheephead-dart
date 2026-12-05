@@ -716,7 +716,7 @@ nothing hidden can leak, nothing known can be left out.
       the device. Any open lesson can be replayed anytime. Per learner (gear):
       unlock everything, start over, remove. Later: link a learner to an
       account to sync across devices (see L.5).
-- [ ] **C.0** *Why play?* A skippable 30-second replay of a hand where the
+- [x] **C.0** *Why play?* A skippable 30-second replay of a hand where the
       hidden partner is revealed (the J♦ hits the table). Shows the payoff:
       the secret partnership is what makes Sheephead different. Not a gate.
 - [x] **C.1** *Trump or fail.* Queens, jacks and diamonds are trump. The
@@ -763,16 +763,16 @@ nothing hidden can leak, nothing known can be left out.
         "what our AI does, from our research", subject to change. Advanced
         means *pick like our AI*, not *always win*. No clock; stars for
         agreeing (3 at 10/10, 2 with up to 2 differences). Shows the count.
-  - [ ] **C.6d** *Counting drill* (advanced skill, part of the C.6c branch):
+  - [x] **C.6d** *Counting drill* (advanced skill, part of the C.6c branch):
         "what does this hand count?" Subject to change as the AI is refined.
   Wrong answers explain in plain words; "How our AI counts it" shows the
   count for anyone curious.
-- [ ] **C.7** *Burying, basic* (core): the bury counts for the picker;
+- [x] **C.7** *Burying, basic* (core): the bury counts for the picker;
       don't bury trump; when burying points is safe.
-- [ ] **C.8** *Partner and chopping, the rules* (core): the J♦ holder is
+- [x] **C.8** *Partner and chopping, the rules* (core): the J♦ holder is
       the secret partner; chop = go alone; illegal to chop holding the J♦;
       burying the J♦ must be announced.
-- [ ] **C.9** *Ready to play* (core, the payoff): a first real hand against
+- [x] **C.9** *Ready to play* (core, the payoff): a first real hand against
       the computer with hints on.
 
 > Decided 2026-12-05: the **core path** (C.1–C.9) is only what a player
@@ -780,36 +780,40 @@ nothing hidden can leak, nothing known can be left out.
 > optional, any order, never holds back the core.
 
 **Picker decisions**
-- [x] C.6c Picking: close calls; [ ] C.6d counting drill (above).
-- [ ] **C.10** *Burying strategy:* why the AI buries what it does (e.g.
+- [x] C.6c Picking: close calls; [x] C.6d counting drill (above).
+- [x] **C.10** *Burying strategy:* why the AI buries what it does (e.g.
       keeping a fail ace), as levels like picking.
-- [ ] **C.11** *Chopping strategy:* when and why going alone pays.
+- [x] **C.11** *Chopping strategy:* when and why going alone pays.
 
 **Card play** (graded by the AI's play principles, which already explain
 the hint button)
-- [ ] **C.12** *Points in the trick:* add up a trick; then "did the picker
+- [x] **C.12** *Points in the trick:* add up a trick; then "did the picker
       make 61?"
-- [ ] **C.13** *Counting trump:* 14 in the deck; how many are still out and
+- [x] **C.13** *Counting trump:* 14 in the deck; how many are still out and
       who has shown out (the key read).
-- [ ] **C.14** *Finding the partner:* who likely holds the J♦, from what was
+- [x] **C.14** *Finding the partner:* who likely holds the J♦, from what was
       played (the partner-odds evidence).
-- [ ] **C.15** *Leading:* what the picker leads vs what a defender leads.
-- [ ] **C.16** *Schmearing:* giving points to a trick your side is winning.
+- [x] **C.15** *Leading:* what the picker leads vs what a defender leads.
+- [x] **C.16** *Schmearing:* giving points to a trick your side is winning.
 
 **Table rules**
-- [ ] **C.17** *Stealing the blind:* who is offered it, why it is going
+- [x] **C.17** *Stealing the blind:* who is offered it, why it is going
       alone, when it is worth it.
-- [ ] **C.18** *Doubles:* all pass, the K♦ cut, 60/60, and the queue.
-- [ ] **C.19** *Leaster*, for tables that use it.
+- [x] **C.18** *Doubles:* all pass, the K♦ cut, 60/60, and the queue.
+- [x] **C.19** *Leaster*, for tables that use it.
 
 **Scoring** (in points, never money; graded by the engine's own scorer;
 scores always add up to zero). UI: the result and both teams are shown;
 each player gets a + or − value to set.
-- [ ] **C.20a** Card points to the per-defender amount (+3 … −6).
-- [ ] **C.20b** 2 vs 2: who gets what.
-- [ ] **C.20c** Going alone: ×3 from each defender.
-- [ ] **C.20d** Doubles: ×2.
-- [ ] **C.20e** The no-trick pick penalty (not doubled).
+- [x] **C.20a** Card points to the per-defender amount (+3 … −6).
+- [x] **C.20b** 2 vs 2: who gets what.
+- [x] **C.20c** Going alone: ×3 from each defender.
+- [x] **C.20d** Doubles: ×2.
+- [x] **C.20e** The no-trick pick penalty (not doubled).
+- [x] **C.21** *Progress on every device:* signed in, each learner's stars
+      are kept with the account (`/me/training`) as well as on the device,
+      merged when Training opens (every learner, best stars per lesson).
+      Signing in stays optional: a skippable note on "Who's learning?".
 
 ## Epic A — Acceptance tests (Dave Farley's four layers)
 

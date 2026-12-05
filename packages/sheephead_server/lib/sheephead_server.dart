@@ -42,6 +42,8 @@ export 'src/no_sign_in_mailer.dart';
 export 'src/sign_in_desk.dart';
 export 'src/sign_in_desk.interface.dart';
 export 'src/name_desk.interface.dart';
+export 'src/training_desk.interface.dart';
+export 'src/training_routes.dart';
 export 'src/sign_in_mailer.interface.dart';
 export 'src/sign_in_routes.dart';
 export 'src/routes.interface.dart';
