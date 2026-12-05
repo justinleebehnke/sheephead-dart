@@ -1,6 +1,7 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
 
 import 'game_client.interface.dart';
+import 'table_invite.dto.dart';
 
 /// Reaching the server: opening tables and taking seats.
 abstract interface class ILobby {
@@ -23,6 +24,9 @@ abstract interface class ILobby {
     AiKind opponents = AiKind.rules,
     bool isCountingAidAllowed = true,
   });
+
+  /// Who is at [code], for an invite; a [LobbyException] if it is gone.
+  Future<TableInviteDto> invite(String code);
 
   /// Joins [code] as an observer, if the table allows it, and connects.
   Future<IGameClient> watch(String code, String name);

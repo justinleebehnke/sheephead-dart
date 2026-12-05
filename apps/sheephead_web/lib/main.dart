@@ -52,6 +52,8 @@ void main() {
         signInNote: const BrowserSettingsStore('sheephead.trainingNote'),
         account: account,
         signIn: code == null ? null : signIn,
+        // An invite link: play.sheephead.club/?t=<table code>.
+        inviteCode: Uri.base.queryParameters['t'],
       ),
     ),
   );

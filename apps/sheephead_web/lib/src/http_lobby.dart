@@ -11,6 +11,7 @@ import 'game_socket.interface.dart';
 import 'lobby.interface.dart';
 import 'remote_game_client.dart';
 import 'seat_store.interface.dart';
+import 'table_invite.dto.dart';
 
 class HttpLobby implements ILobby {
   const HttpLobby(this._server, this._codec, this._seats);
@@ -59,6 +60,30 @@ class HttpLobby implements ILobby {
       },
     }, expected: 201);
     return body['code']! as String;
+  }
+
+  @override
+  Future<TableInviteDto> invite(String code) async {
+    code = code.trim().toUpperCase();
+    final http.Response response;
+    try {
+      response = await http.get(_server.resolve('/tables/$code'));
+    } on Object {
+      throw const LobbyException('Could not reach the server.');
+    }
+    if (response.statusCode != 200) {
+      throw const LobbyException('That table has ended or never existed.');
+    }
+    final seats = ((jsonDecode(response.body) as Map)['seats'] as List)
+        .cast<Map<String, Object?>>();
+    return TableInviteDto(
+      code: code,
+      host: [
+        for (final s in seats)
+          if (s['kind'] == 'human') s['name'] as String,
+      ].firstOrNull,
+      openSeats: seats.where((s) => s['kind'] == 'open').length,
+    );
   }
 
   @override

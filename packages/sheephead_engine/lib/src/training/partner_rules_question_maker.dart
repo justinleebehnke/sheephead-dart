@@ -72,6 +72,7 @@ class PartnerRulesQuestionMaker implements IChoiceQuestionMaker {
       ),
       () => _ask(
         hasJack: false,
+        showsHand: false,
         prompt: 'You picked without the $j and declare chop. What happens?',
         right: 'You play alone; whoever holds the $j is a defender',
         wrong: [
@@ -85,6 +86,7 @@ class PartnerRulesQuestionMaker implements IChoiceQuestionMaker {
       ),
       () => _ask(
         hasJack: false,
+        showsHand: false,
         prompt: 'Why would you chop?',
         right: 'Going alone pays $_loneMultiplier times as much',
         wrong: [
@@ -104,6 +106,7 @@ class PartnerRulesQuestionMaker implements IChoiceQuestionMaker {
 
   ChoiceQuestion _ask({
     required bool hasJack,
+    bool showsHand = true,
     required String prompt,
     required String right,
     required List<String> wrong,
@@ -118,7 +121,9 @@ class PartnerRulesQuestionMaker implements IChoiceQuestionMaker {
         : others.take(6).toList();
     final options = _shuffler.shuffle([right, ...wrong]);
     return (
-      rows: [(label: 'Your hand', cards: hand)],
+      // A question about the rules alone shows no cards: a hand there
+      // would suggest the answer depends on it.
+      rows: [if (showsHand) (label: 'Your hand', cards: hand)],
       prompt: prompt,
       options: options,
       answers: {options.indexOf(right)},

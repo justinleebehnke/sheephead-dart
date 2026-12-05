@@ -1,28 +1,37 @@
 import '../card.dart';
 
-/// The levels of picking (BACKLOG C.6).
+/// The levels of picking (BACKLOG C.6). Every level asks which of two hands
+/// is the safer pick: picking is a judgement of risk, rarely a sure
+/// yes or no.
 enum PickLevel {
-  /// A clear pick or pass from every seat; the seat is not shown.
+  /// Hands far apart, in the same order from every seat; the seat is not
+  /// shown.
   basic,
 
-  /// The seat decides: a clear answer in the seat shown, the other answer
-  /// in some other seat.
+  /// Each hand in a different seat, shown, and the seat changes the order:
+  /// the later you choose, the less you need.
   intermediate,
 
-  /// Within 2 of the line in the seat shown: the AI's call, not a sure one.
+  /// Close calls, all near the line in one seat shown: the AI's judgement.
   advanced,
 }
 
-/// A hand to pick or pass, as the AI (v10) would in [seat] (0 first to
-/// choose, 3 last). [values] is what each card of [hand] counts there;
-/// [scale] is the count in words, as the AI explains it.
-typedef PickQuestion = ({
+/// One hand to rank, as the AI (v10) counts it in [seat] (0 first to
+/// choose, 3 last). [values] is what each card of [hand] counts there.
+typedef PickHand = ({
   List<Card> hand,
   int seat,
-  bool isSeatShown,
-  bool isPick,
   int count,
   int need,
   List<int> values,
+});
+
+/// Two hands: which is the safer pick? [safestFirst] holds
+/// indices into [hands] as the AI ranks them: by how far each count is
+/// past (or short of) its seat's need. [scale] is the count in words.
+typedef PickQuestion = ({
+  List<PickHand> hands,
+  bool isSeatShown,
+  List<int> safestFirst,
   String scale,
 });

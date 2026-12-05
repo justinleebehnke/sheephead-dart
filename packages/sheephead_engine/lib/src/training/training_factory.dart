@@ -141,7 +141,7 @@ class TrainingFactory implements ITrainingFactory {
     GameConfig config,
     IShuffler shuffler,
     PickLevel level, {
-    int count = 10,
+    int count = 6,
   }) => PickDrill(
     PickQuestionMaker(
       config.deckComposition.cards,

@@ -39,11 +39,27 @@ class TableScreen extends StatelessWidget {
               actions: [
                 if (controller.tableCode != null)
                   IconButton(
-                    tooltip: 'Copy table code',
-                    icon: const Icon(Icons.copy),
-                    onPressed: () => Clipboard.setData(
-                      ClipboardData(text: controller.tableCode!),
-                    ),
+                    tooltip: 'Copy invite link',
+                    icon: const Icon(Icons.link),
+                    onPressed: () {
+                      Clipboard.setData(
+                        ClipboardData(
+                          text: Uri.base
+                              .removeFragment()
+                              .replace(
+                                queryParameters: {'t': controller.tableCode},
+                              )
+                              .toString(),
+                        ),
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Invite link copied: send it to a friend',
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 // Every card played so far: a counting aid, so not where
                 // players must remember the cards themselves.
@@ -899,7 +915,7 @@ class _TableArea extends StatelessWidget {
       tokens: tokensForSeat(p, showsPartner: showsPartner),
       pile: _pileOf(p.id),
       showsPilePoints: showsPilePoints,
-      isPassed: p.isPassed && view.phase is PickPhaseViewDto,
+      isPassed: p.isPassed && showsPasses(view.phase),
       isToAct: p.isToAct,
       estimate: view.partnerEstimates
           .where((e) => e.playerId == p.id)
@@ -1087,7 +1103,7 @@ class _SeatName extends StatelessWidget {
             ),
         ],
       ),
-      if (tokens.isNotEmpty || pile != null || bury.isNotEmpty)
+      if (tokens.isNotEmpty || pile != null || bury.isNotEmpty || isPassed)
         Padding(
           padding: isInline
               ? const EdgeInsets.only(left: 8)
@@ -1099,6 +1115,22 @@ class _SeatName extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // The seat's part in words, beside its tokens, so nobody
+                // has to remember who picked or decode a drawing.
+                if (!isInline)
+                  if (seatRole(tokens, isPassed: isPassed) case final role?)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Text(
+                        role,
+                        key: const Key('seat-role'),
+                        style: TextStyle(
+                          color: isToAct ? Colors.black87 : Colors.white,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                 TokenRow(tokens: tokens, size: _tokenSize(context)),
                 if (pile case final points?)
                   Padding(
@@ -1182,11 +1214,28 @@ class _Seat extends StatelessWidget {
             height: 24,
             child: e == null || !isPartnerUncertain(e.percent)
                 ? null
-                : Center(
-                    child: PartnerGauge(
-                      key: oddsKey,
-                      percent: e.percent,
-                      onTap: () => _showEvidence(context, name, e),
+                // Labelled, so the dial reads as a question.
+                : GestureDetector(
+                    onTap: () => _showEvidence(context, name, e),
+                    child: FittedBox(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          PartnerGauge(
+                            key: oddsKey,
+                            percent: e.percent,
+                            onTap: () => _showEvidence(context, name, e),
+                          ),
+                          const SizedBox(width: 4),
+                          const Text(
+                            'Partner?',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
           ),
@@ -1219,6 +1268,11 @@ void _showEvidence(
           Text(
             '$who: ${partnerOddsLabel(estimate)}',
             style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const Text(
+            "How likely this player is to hold the J♦, which makes them "
+            "the picker's secret partner, judged from the cards played so "
+            'far.',
           ),
           const SizedBox(height: 8),
           for (final line in estimate.evidence)

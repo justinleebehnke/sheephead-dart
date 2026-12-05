@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide Card;
 import 'package:sheephead_engine/sheephead_engine.dart';
 
-import 'card_guide.dart';
 import 'card_widget.dart';
 import 'drill_result.dart';
 
@@ -17,36 +16,26 @@ String seatText(int seat) => switch (seat) {
   _ => 'the dealer, last to choose',
 };
 
-/// What the AI would do with the hand, in plain words (no count needed).
-String pickReasonText(PickQuestion q, PickLevel level) {
-  final trump = q.hand.where(isTrumpCard).length;
-  final trumpText = trump == 1 ? '1 trump' : '$trump trump';
-  final best = q.hand.contains(const Card(Suit.clubs, Rank.queen))
-      ? ', with the Q♣'
-      : '';
-  final where = 'when you are ${seatText(q.seat)}';
-  return switch ((level, q.isPick)) {
-    (PickLevel.basic, true) => '$trumpText$best: strong from any seat. Pick.',
-    (PickLevel.basic, false) =>
-      'Only $trumpText: too weak from any seat. Pass.',
-    (_, true) => '$trumpText$best is enough $where. Pick.',
-    (_, false) => '$trumpText$best is not enough $where. Pass.',
-  };
-}
+String _signed(int n) => n < 0 ? '−${-n}' : '+$n';
 
-/// The AI's count for the hand, card by card.
-String pickCountText(PickQuestion q) {
+/// The AI's count for one hand, card by card, against its seat's need.
+String pickCountText(PickHand h) {
   final parts = [
-    for (var i = 0; i < q.hand.length; i++)
-      '${_label(q.hand[i])} ${q.values[i] < 0 ? '−${-q.values[i]}' : q.values[i]}',
+    for (var i = 0; i < h.hand.length; i++)
+      '${_label(h.hand[i])} ${h.values[i] < 0 ? '−${-h.values[i]}' : h.values[i]}',
   ];
-  return '${parts.join(' · ')}\n'
-      '= ${q.count}; ${seatText(q.seat)} picks at ${q.need}.';
+  return '${parts.join(' · ')} = ${h.count}';
 }
 
-/// C.6: pick or pass, judged against the AI's count. Basic hides the seat;
-/// intermediate and advanced show it. Advanced has no clock and speaks of
-/// the AI's call, not a sure answer.
+/// How far a hand is past (or short of) the line, in words.
+String pickMarginText(PickHand h) {
+  final margin = h.count - h.need;
+  return 'Count ${h.count}, needs ${h.need}: ${_signed(margin)}';
+}
+
+/// C.6: which of two hands is the safer pick, compared with our AI's
+/// count. There is rarely a sure pick or pass, so nothing here is
+/// called right or wrong: the player sees how our AI orders the risk.
 class PickScreen extends StatefulWidget {
   const PickScreen({
     super.key,
@@ -80,10 +69,11 @@ class _PickScreenState extends State<PickScreen> {
   final _clock = Stopwatch();
   PickQuestion? _shown;
 
-  /// The hand just answered, kept on screen with the AI's reasons.
-  PickQuestion? _answered;
-  bool _wasRight = false;
-  bool _isCountShown = false;
+  /// The player's order, safer first, once a hand is tapped.
+  List<int> _ranking = [];
+
+  /// Pairs out of order in the answer just given; null while answering.
+  int? _outOfOrder;
   Timer? _advance;
   int? _stars;
 
@@ -101,28 +91,36 @@ class _PickScreenState extends State<PickScreen> {
     super.dispose();
   }
 
-  void _answer({required bool isPick}) {
+  void _tap(int hand) {
     final question = _shown;
-    if (question == null || _answered != null) return;
+    if (question == null || _outOfOrder != null) return;
     _clock.start();
-    final isRight = _drill.answer(isPick: isPick);
     setState(() {
-      _wasRight = isRight;
-      _answered = question;
-      _isCountShown = _isAdvanced;
+      _ranking = [..._ranking, hand];
+      // The hand left over can only be the riskier one.
+      if (_ranking.length == question.hands.length - 1) {
+        _ranking = [
+          ..._ranking,
+          for (var i = 0; i < question.hands.length; i++)
+            if (!_ranking.contains(i)) i,
+        ];
+      }
+      if (_ranking.length == question.hands.length) {
+        _outOfOrder = _drill.answer(_ranking);
+      }
     });
-    // A right answer moves on by itself, except on close calls, where the
-    // count is the lesson.
-    if (isRight && !_isAdvanced) {
-      _advance = Timer(const Duration(milliseconds: 600), _next);
+    // The same order as the AI moves on by itself, except on close calls,
+    // where the counts are the lesson.
+    if (_outOfOrder == 0 && !_isAdvanced) {
+      _advance = Timer(const Duration(milliseconds: 900), _next);
     }
   }
 
   void _next() {
     if (!mounted) return;
     setState(() {
-      _answered = null;
-      _isCountShown = false;
+      _ranking = [];
+      _outOfOrder = null;
       _shown = _drill.current;
       if (_shown == null && _stars == null) {
         _clock.stop();
@@ -138,8 +136,8 @@ class _PickScreenState extends State<PickScreen> {
   void _restart() => setState(() {
     _drill = widget.again();
     _clock.reset();
-    _answered = null;
-    _isCountShown = false;
+    _ranking = [];
+    _outOfOrder = null;
     _stars = null;
     _shown = _drill.current;
   });
@@ -151,7 +149,7 @@ class _PickScreenState extends State<PickScreen> {
       appBar: AppBar(title: Text(widget.title)),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: question == null
               ? DrillResult(
                   stars: _stars ?? 0,
@@ -159,9 +157,7 @@ class _PickScreenState extends State<PickScreen> {
                   elapsed: _clock.elapsed,
                   limit: widget.limit,
                   onAgain: _restart,
-                  perfect: _isAdvanced
-                      ? 'You pick just like our AI!'
-                      : 'Perfect! You know a good hand.',
+                  perfect: 'You weigh the risk just like our AI!',
                 )
               : _question(context, question),
         ),
@@ -171,19 +167,21 @@ class _PickScreenState extends State<PickScreen> {
 
   String get _intro => switch (widget.level) {
     PickLevel.basic =>
-      'Would you pick this hand, from any seat?\n'
+      'Which hand is the safer pick? Tap it.\n'
           'Count your trump, and the high ones most of all.',
     PickLevel.intermediate =>
-      'Your seat matters: the later you choose, the less you need.',
+      'Which is the safer pick? Each hand is in a different seat: '
+          'the later you choose, the less you need.',
     PickLevel.advanced =>
-      'Close calls: no sure answer. Our AI\'s choice, from our research '
-          '(it may change as the AI improves).',
+      'Close calls: which is the safer pick? Our AI\'s judgement, from our '
+          'research (it may change as the AI improves).',
   };
 
   Widget _question(BuildContext context, PickQuestion q) {
     final theme = Theme.of(context);
-    final answered = _answered;
     final limit = widget.limit;
+    final isAnswered = _outOfOrder != null;
+    final seats = {for (final h in q.hands) h.seat};
     return Column(
       children: [
         Text(
@@ -193,139 +191,183 @@ class _PickScreenState extends State<PickScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          '${_drill.remaining + (answered != null ? 1 : 0)} left'
-          '${limit == null ? '' : ' · 3 stars: no mistakes in ${limit.inSeconds} s'}',
+          '${_drill.remaining + (isAnswered ? 1 : 0)} left'
+          '${limit == null ? '' : ' · 3 stars: our AI\'s order every time, in ${limit.inSeconds} s'}',
           style: theme.textTheme.bodySmall,
         ),
+        if (q.isSeatShown && seats.length == 1) ...[
+          const SizedBox(height: 4),
+          Text(
+            'You are ${seatText(seats.single)}',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w900,
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final width = ((constraints.maxWidth - 6 * 8) / 6).clamp(
-                40.0,
-                80.0,
+              final width = ((constraints.maxWidth - 56 - 6 * 4) / 6).clamp(
+                30.0,
+                70.0,
               );
               // Scales down to fit a short screen; never scrolls.
               return FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Column(
                   children: [
-                    if (q.isSeatShown) ...[
-                      Text(
-                        'You are ${seatText(q.seat)}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          color: theme.colorScheme.primary,
-                        ),
+                    for (var i = 0; i < q.hands.length; i++)
+                      _handRow(
+                        theme,
+                        q,
+                        i,
+                        width,
+                        showsSeat: q.isSeatShown && seats.length > 1,
                       ),
-                      const SizedBox(height: 16),
-                    ],
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final card in q.hand)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: CardWidget(
-                              card,
-                              width: width,
-                              isHintShown: false,
-                            ),
-                          ),
-                      ],
-                    ),
                   ],
                 ),
               );
             },
           ),
         ),
-        if (answered != null) _feedback(theme, answered),
+        if (isAnswered) _feedback(),
         const SizedBox(height: 8),
         SizedBox(
-          height: 56,
-          child: answered != null && (!_wasRight || _isAdvanced)
-              ? SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonal(
-                    onPressed: _next,
-                    child: const Text('Next'),
+          height: 52,
+          width: double.infinity,
+          child: isAnswered && (_outOfOrder! > 0 || _isAdvanced)
+              ? FilledButton(onPressed: _next, child: const Text('Next'))
+              : Center(
+                  child: Text(
+                    isAnswered ? '' : 'Tap the safer pick',
+                    style: theme.textTheme.bodyMedium,
                   ),
-                )
-              : Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 56,
-                        child: FilledButton(
-                          onPressed: answered == null
-                              ? () => _answer(isPick: true)
-                              : null,
-                          child: const Text(
-                            'Pick',
-                            style: TextStyle(fontSize: 20),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: SizedBox(
-                        height: 56,
-                        child: FilledButton.tonal(
-                          onPressed: answered == null
-                              ? () => _answer(isPick: false)
-                              : null,
-                          child: const Text(
-                            'Pass',
-                            style: TextStyle(fontSize: 20),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
         ),
       ],
     );
   }
 
-  Widget _feedback(ThemeData theme, PickQuestion q) {
-    final color = _wasRight ? Colors.green.shade700 : Colors.red.shade700;
-    final verdict = _isAdvanced
-        ? '${_wasRight ? 'Same as' : 'Different from'} our AI: '
-              '${q.isPick ? 'it picks' : 'it passes'}.'
-        : _wasRight
-        ? 'Right'
-        : 'Not quite. ${pickReasonText(q, widget.level)}';
-    return Column(
-      children: [
-        Text(
-          verdict,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: color,
+  /// One hand, its place in the player's ranking and, once answered, in
+  /// our AI's, with the AI's count.
+  Widget _handRow(
+    ThemeData theme,
+    PickQuestion q,
+    int index,
+    double width, {
+    required bool showsSeat,
+  }) {
+    final h = q.hands[index];
+    final mine = _ranking.indexOf(index);
+    final isAnswered = _outOfOrder != null;
+    final ai = q.safestFirst.indexOf(index);
+    final agrees = mine == ai;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Material(
+        color: mine == 0
+            ? theme.colorScheme.primaryContainer
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          key: Key('pick-hand-$index'),
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => _tap(index),
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showsSeat || isAnswered)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 4),
+                    child: Text(
+                      [
+                        if (showsSeat) 'You are ${seatText(h.seat)}',
+                        if (isAnswered) pickMarginText(h),
+                      ].join(' · '),
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 52,
+                      child: Column(
+                        children: [
+                          _rankBadge(theme, mine),
+                          if (isAnswered && !agrees) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              ai == 0 ? 'Our AI' : '',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    for (final card in h.hand)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: CardWidget(
+                          card,
+                          width: width,
+                          isHintShown: false,
+                        ),
+                      ),
+                  ],
+                ),
+                if (isAnswered && _isAdvanced)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, top: 4),
+                    child: Text(
+                      pickCountText(h),
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-        if (_isCountShown) ...[
-          const SizedBox(height: 4),
-          Text(
-            pickCountText(q),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall,
-          ),
-          Text(
-            q.scale,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelSmall,
-          ),
-        ] else if (!_wasRight)
-          TextButton(
-            onPressed: () => setState(() => _isCountShown = true),
-            child: const Text('How our AI counts it'),
-          ),
-      ],
+      ),
+    );
+  }
+
+  Widget _rankBadge(ThemeData theme, int place) => CircleAvatar(
+    radius: 18,
+    backgroundColor: place == 0
+        ? theme.colorScheme.primary
+        : theme.colorScheme.outlineVariant,
+    child: Text(
+      place == 0 ? '✓' : '',
+      style: TextStyle(
+        fontWeight: FontWeight.bold,
+        color: place == 0
+            ? theme.colorScheme.onPrimary
+            : theme.colorScheme.onSurface,
+      ),
+    ),
+  );
+
+  Widget _feedback() {
+    final same = _outOfOrder == 0;
+    return Text(
+      same
+          ? 'Same order as our AI.'
+          : 'Our AI finds the other hand safer: see the counts.',
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.bold,
+        color: same ? Colors.green.shade700 : Colors.orange.shade900,
+      ),
     );
   }
 }

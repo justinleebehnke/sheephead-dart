@@ -481,6 +481,21 @@ void main() {
     // Then
     expect(wrong, isEmpty);
   });
+
+  test('partner-rule questions the cards play no part in show no hand', () {
+    // When
+    final shown = [
+      for (var seed = 0; seed < 10; seed++)
+        for (final q in _questions(ChoiceLesson.partnerRules, seed))
+          if ((q.prompt.startsWith('Why would you chop') ||
+                  q.prompt.contains('declare chop')) &&
+              q.rows.isNotEmpty)
+            q.prompt,
+    ];
+
+    // Then
+    expect(shown, isEmpty);
+  });
 }
 
 bool _isMadeIt(ChoiceQuestion q) => q.prompt.contains('make it');

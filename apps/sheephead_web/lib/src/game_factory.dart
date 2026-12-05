@@ -451,12 +451,14 @@ class GameFactory {
     };
     if (level != null) {
       final isClose = level == PickLevel.advanced;
-      const limit = Duration(seconds: 40);
+      // About 15 s per pair: picking gets better with practice, but it
+      // should never feel rushed.
+      const limit = Duration(seconds: 15 * pickPairs);
       return PickScreen(
         title: trainingLessons.firstWhere((l) => l.id == id).title,
         level: level,
-        drill: training.pick(config, shuffler(), level),
-        again: () => training.pick(config, shuffler(), level),
+        drill: training.pick(config, shuffler(), level, count: pickPairs),
+        again: () => training.pick(config, shuffler(), level, count: pickPairs),
         rater: isClose ? training.agreementRater(2) : training.starRater(limit),
         limit: isClose ? null : limit,
         onFinished: onFinished,
@@ -526,3 +528,6 @@ class GameFactory {
     );
   }
 }
+
+/// Pairs of hands in one picking drill.
+const pickPairs = 6;

@@ -17,7 +17,7 @@ const trainingLessons = [
   (id: 'follow', title: 'Following suit', isReady: true),
   (id: 'trick', title: 'Who won the trick', isReady: true),
   (id: 'points', title: 'Points', isReady: true),
-  (id: 'picking-basic', title: 'Picking: basic', isReady: true),
+  (id: 'picking-basic', title: 'Picking: safest to riskiest', isReady: true),
   (id: 'picking-intermediate', title: 'Picking: your seat', isReady: true),
   (id: 'bury-basic', title: 'Burying', isReady: true),
   (id: 'partner-rules', title: 'Partner and chopping', isReady: true),

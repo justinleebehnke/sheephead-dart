@@ -222,6 +222,32 @@ dart analyze --fatal-infos --fatal-warnings           # static analysis; infos a
   moment's animation runs; all kept on the device.
   Picks, passes and other decisions are never held back.
 
+### Screens and navigation (2026-12-05)
+
+Design for why people come. In order: **A** play a hand now, **D** play
+with specific people (via a link), **B** learn from zero. One tap deeper:
+**C** improve (drills, review), **F** daily match, **E** play strangers.
+Two taps deeper: **G** stats/profile, **H** settings and house rules,
+**I** watch a game. Revisit the ranking as the audience grows.
+
+- **Assume the main job.** The first screen does the most likely thing in
+  one tap. Everything else is at most one more tap away.
+- **One main action per screen**, visibly dominant. Secondary actions
+  look secondary but never disabled: light/grey means off, solid means
+  active, a glow means your turn. Never reuse a style for another meaning.
+- **A link goes to its place.** An invite link opens that table (asking
+  only for a name), never the home screen.
+- **Show more only when needed.** Advanced options start at sensible
+  defaults and stay hidden until asked for.
+- **The table explains itself.** Lasting facts (dealer, who passed, the
+  picker, the partner once known) stay shown on the seats for as long as
+  they hold, not announced once. If a player must remember it, show it.
+- **Every symbol you have to learn has a label or tap-to-explain.**
+- **Newcomers get the defaults; regulars can turn on more** (odds,
+  faster pacing, hints off).
+- **Check with people, not opinions:** a 5-second test ("what can you do
+  here?") and a first-task test ("start a game") with someone new.
+
 ---
 
 ## Design rules: contracts, factories, composition

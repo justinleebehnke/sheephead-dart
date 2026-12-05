@@ -13,58 +13,56 @@ List<PickQuestion> _questions(PickLevel level, [int seed = 7]) =>
       RandomShuffler(Random(seed)),
     ).make(level, 10);
 
-/// How far the hand's count is past the line in [seat] (0 or more picks).
+/// How far [hand]'s count is past the line in [seat] (0 or more picks).
 int _margin(List<Card> hand, int seat) =>
     hand.fold(0, (sum, c) => sum + _counter.value(c, seat)) -
     _counter.need(seat);
 
+/// The margins of a question's hands, safest first as the AI ranks them.
+List<int> _ranked(PickQuestion q) => [
+  for (final i in q.safestFirst) _margin(q.hands[i].hand, q.hands[i].seat),
+];
+
 void main() {
-  test('it makes the number of questions asked for, six cards each', () {
+  test('it makes the questions asked for, two six-card hands each', () {
     // When
-    final sizes = [for (final q in _questions(PickLevel.basic)) q.hand.length];
+    final sizes = {
+      for (final q in _questions(PickLevel.basic))
+        for (final h in q.hands) (q.hands.length, h.hand.length),
+    };
 
     // Then
-    expect(sizes, List.filled(10, 6));
+    expect(sizes, {(2, 6)});
   });
 
-  test('half the questions are picks and half are passes', () {
+  test('safest first is the AI count past the line, highest first', () {
     // When
-    final picks = _questions(PickLevel.basic).where((q) => q.isPick);
-
-    // Then
-    expect(picks, hasLength(5));
-  });
-
-  test('the answer is what the AI would do in the seat it is judged in', () {
-    // When
-    final questions = [
-      for (final level in PickLevel.values) ..._questions(level),
+    final unordered = [
+      for (final level in PickLevel.values)
+        for (final q in _questions(level))
+          if (!(_ranked(q)[0] > _ranked(q)[1])) q,
     ];
 
     // Then
-    expect(
-      questions.where((q) => q.isPick != (_margin(q.hand, q.seat) >= 0)),
-      isEmpty,
-    );
+    expect(unordered, isEmpty);
   });
 
-  test('a basic hand is a clear pick or pass from every seat', () {
+  test('basic hands are far apart, in the same order from every seat', () {
     // When
-    final questions = _questions(PickLevel.basic);
+    final bad = [
+      for (final q in _questions(PickLevel.basic))
+        for (var seat = 0; seat < 4; seat++)
+          if (_margin(q.hands[q.safestFirst[0]].hand, seat) -
+                  _margin(q.hands[q.safestFirst[1]].hand, seat) <
+              4)
+            q,
+    ];
 
     // Then
-    expect(
-      questions.where(
-        (q) => [0, 1, 2, 3].any(
-          (seat) =>
-              q.isPick ? _margin(q.hand, seat) < 4 : _margin(q.hand, seat) > -4,
-        ),
-      ),
-      isEmpty,
-    );
+    expect(bad, isEmpty);
   });
 
-  test('a basic hand hides the seat, the others show it', () {
+  test('basic hides the seat; the other levels show it', () {
     // When
     final shown = [
       for (final level in PickLevel.values)
@@ -79,48 +77,71 @@ void main() {
     ]);
   });
 
-  test('an intermediate hand is decided by the seat, clearly', () {
+  test('intermediate hands sit in two seats, and the seat changes the '
+      'order', () {
     // When
-    final questions = _questions(PickLevel.intermediate);
-
-    // Then
-    expect(
-      questions.where((q) {
-        final margins = [for (var s = 0; s < 4; s++) _margin(q.hand, s)];
-        final isSplit = margins.any((m) => m >= 0) && margins.any((m) => m < 0);
-        final m = _margin(q.hand, q.seat);
-        return !isSplit || (m < 3 && m > -4);
-      }),
-      isEmpty,
-    );
-  });
-
-  test('an advanced hand is within 2 of the line in its seat', () {
-    // When
-    final margins = [
-      for (final q in _questions(PickLevel.advanced)) _margin(q.hand, q.seat),
+    final bad = [
+      for (final q in _questions(PickLevel.intermediate))
+        if ({for (final h in q.hands) h.seat}.length != 2 ||
+            _sameOrderIgnoringSeat(q))
+          q,
     ];
 
     // Then
-    expect(margins, everyElement(inInclusiveRange(-2, 2)));
+    expect(bad, isEmpty);
   });
 
-  test('the count and what the seat needs come with each question', () {
+  test('advanced hands are all within 3 of the line, in one seat', () {
     // When
-    final q = _questions(PickLevel.advanced).first;
+    final qs = _questions(PickLevel.advanced);
 
     // Then
-    expect((q.count - q.need, q.values.length), (_margin(q.hand, q.seat), 6));
+    expect([
+      for (final q in qs) ..._ranked(q),
+    ], everyElement(inInclusiveRange(-3, 3)));
+    expect(
+      {
+        for (final q in qs) {for (final h in q.hands) h.seat}.length,
+      },
+      {1},
+    );
+  });
+
+  test('a close call can sit a full 3 from the line', () {
+    // When
+    final margins = {
+      for (var seed = 0; seed < 10; seed++)
+        for (final q in _questions(PickLevel.advanced, seed)) ..._ranked(q),
+    };
+
+    // Then
+    expect(margins.intersection({-3, 3}), isNotEmpty);
+  });
+
+  test('each hand comes with its count, card by card, and its seat need', () {
+    // When
+    final h = _questions(PickLevel.advanced).first.hands.first;
+
+    // Then
+    expect((h.count - h.need, h.values.length), (_margin(h.hand, h.seat), 6));
   });
 
   test('every seed makes all the questions asked for, at every level', () {
     // When
     final counts = {
-      for (var seed = 0; seed < 60; seed++)
+      for (var seed = 0; seed < 40; seed++)
         for (final level in PickLevel.values) _questions(level, seed).length,
     };
 
     // Then
     expect(counts, {10});
   });
+}
+
+/// Ranking by raw count (as if every hand sat in seat 0) gives the same
+/// order as ranking by margin in their own seats.
+bool _sameOrderIgnoringSeat(PickQuestion q) {
+  int raw(int i) => q.hands[i].hand.fold(0, (s, c) => s + _counter.value(c, 0));
+  final byRaw = [0, 1]..sort((a, b) => raw(b).compareTo(raw(a)));
+  return byRaw.join() == q.safestFirst.join() || raw(0) == raw(1);
 }

@@ -187,4 +187,72 @@ void main() {
     expect(find.byKey(const Key('pile-points')), findsOneWidget);
     expect(find.text('17'), findsOneWidget);
   });
+
+  test('a seat that passed says so while players pick', () {
+    // When
+    final role = seatRole(const [SeatToken.dealer], isPassed: true);
+
+    // Then
+    expect(role, 'Passed');
+  });
+
+  test('the picker is named under their name all hand', () {
+    // When
+    final role = seatRole(const [
+      SeatToken.dealer,
+      SeatToken.picker,
+    ], isPassed: false);
+
+    // Then
+    expect(role, 'Picker');
+  });
+
+  test('a picker who went alone says so', () {
+    // When
+    final role = seatRole(const [SeatToken.chopped], isPassed: false);
+
+    // Then
+    expect(role, 'Picker · alone');
+  });
+
+  test('a seat with only the dealer chip says nothing more', () {
+    // When
+    final role = seatRole(const [SeatToken.dealer], isPassed: false);
+
+    // Then
+    expect(role, isNull);
+  });
+
+  test('passes show from the deal until the first card is played', () {
+    // When
+    final shown = [
+      for (final phase in const <PhaseViewDto>[
+        PickPhaseViewDto(),
+        BuryPhaseViewDto(isChopAllowed: true),
+        StealPhaseViewDto(),
+        TrickPlayPhaseViewDto(),
+      ])
+        showsPasses(phase),
+    ];
+
+    // Then
+    expect(shown, everyElement(isTrue));
+  });
+
+  test('passes go once the first card is played', () {
+    // When
+    final shown = showsPasses(
+      const TrickPlayPhaseViewDto(
+        trick: [
+          PlayedCardDto(
+            playerId: PlayerId(1),
+            card: Card(Suit.clubs, Rank.queen),
+          ),
+        ],
+      ),
+    );
+
+    // Then
+    expect(shown, isFalse);
+  });
 }

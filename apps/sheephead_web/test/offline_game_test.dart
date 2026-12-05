@@ -25,7 +25,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Play against the computer'));
+    await tester.tap(find.text('Play now'));
     await tester.pumpAndSettle();
 
     for (var step = 0; step < 300; step++) {
@@ -58,7 +58,7 @@ void main() {
 
     // When
     await _done(tester);
-    await tester.tap(find.text('Play against the computer'));
+    await tester.tap(find.text('Play now'));
     await tester.pumpAndSettle();
     for (var step = 0; step < 300; step++) {
       if (find.text('Hand result').evaluate().isNotEmpty) break;
@@ -89,7 +89,7 @@ void main() {
 
     // When
     await _done(tester);
-    await tester.tap(find.text('Play against the computer'));
+    await tester.tap(find.text('Play now'));
     await tester.pumpAndSettle();
 
     // Then
@@ -129,7 +129,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Play against the computer'));
+    await tester.tap(find.text('Play now'));
     await tester.pumpAndSettle();
 
     // When
@@ -227,7 +227,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Play against the computer'));
+    await tester.tap(find.text('Play now'));
     await tester.pumpAndSettle();
 
     final chip = find.byWidgetPredicate(

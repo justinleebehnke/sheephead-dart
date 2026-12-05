@@ -54,12 +54,30 @@ void main() {
     await _home(tester, _FakeSettings());
 
     // Then
-    expect(find.text('Play against the computer'), findsOneWidget);
+    expect(find.text('Play now'), findsOneWidget);
     expect(find.byKey(const Key('rounds')), findsNothing);
     await tester.tap(find.byKey(const Key('settings')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('rounds')), findsOneWidget);
   });
+
+  testWidgets(
+    'the first screen asks nothing; joining friends is one tap away',
+    (tester) async {
+      // Given
+      await _home(tester, _FakeSettings());
+      expect(find.widgetWithText(TextField, 'Table code'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Your name'), findsNothing);
+
+      // When
+      await tester.tap(find.text('Play with friends'));
+      await tester.pumpAndSettle();
+
+      // Then
+      expect(find.text('Open a new table'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Table code'), findsOneWidget);
+    },
+  );
 
   testWidgets('a changed setting is saved on the device', (tester) async {
     // Given

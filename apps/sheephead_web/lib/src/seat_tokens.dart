@@ -6,15 +6,31 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 /// what it means.
 enum SeatToken {
   dealer('Dealer'),
-  picker('Picked the blind'),
-  partner('Partner: holds the J♦'),
-  chopped('Picked and chopped: going alone'),
-  buriedJack('Picked and buried the J♦: going alone'),
-  stole('Stole the blind: going alone'),
-  robbed('Picked, but the blind was stolen');
+  picker('Picked the blind', role: 'Picker'),
+  partner('Partner: holds the J♦', role: 'Partner'),
+  chopped('Picked and chopped: going alone', role: 'Picker · alone'),
+  buriedJack('Picked and buried the J♦: going alone', role: 'Picker · alone'),
+  stole('Stole the blind: going alone', role: 'Stole · alone'),
+  robbed('Picked, but the blind was stolen', role: 'Robbed');
 
-  const SeatToken(this.meaning);
+  const SeatToken(this.meaning, {this.role});
   final String meaning;
+
+  /// The seat's part in the hand, in a word or two, written under the
+  /// name so nobody has to remember who picked; null for the dealer, whose
+  /// chip is already familiar.
+  final String? role;
+}
+
+/// What a seat says under its name: "Passed" while players pick, otherwise
+/// its part in the hand (picker first), or null.
+String? seatRole(List<SeatToken> tokens, {required bool isPassed}) {
+  if (isPassed) return 'Passed';
+  final roles = [
+    for (final t in tokens)
+      if (t.role != null) t.role!,
+  ];
+  return roles.isEmpty ? null : roles.join(' · ');
 }
 
 /// What another player's seat shows. Without [showsPartner], the J♦ is
@@ -539,3 +555,12 @@ void paintAxe(Canvas canvas, double size) {
       ..strokeWidth = s * 0.03,
   );
 }
+
+/// Who passed shows from the deal until the first card is played: a read
+/// on the hands while picking, burying and stealing, and on the lead.
+bool showsPasses(PhaseViewDto phase) => switch (phase) {
+  PickPhaseViewDto() || BuryPhaseViewDto() || StealPhaseViewDto() => true,
+  TrickPlayPhaseViewDto(:final trick, :final history) =>
+    trick.isEmpty && history.isEmpty,
+  _ => false,
+};

@@ -21,12 +21,20 @@ class PickDrill implements IPickDrill {
   int get mistakes => _mistakes;
 
   @override
-  bool answer({required bool isPick}) {
+  int answer(List<int> safestFirst) {
     final question = current;
-    if (question == null) return false;
+    if (question == null) return 0;
     _next++;
-    final isRight = question.isPick == isPick;
-    if (!isRight) _mistakes++;
-    return isRight;
+    final ai = question.safestFirst;
+    var outOfOrder = 0;
+    for (var i = 0; i < safestFirst.length; i++) {
+      for (var j = i + 1; j < safestFirst.length; j++) {
+        if (ai.indexOf(safestFirst[i]) > ai.indexOf(safestFirst[j])) {
+          outOfOrder++;
+        }
+      }
+    }
+    if (outOfOrder > 0) _mistakes++;
+    return outOfOrder;
   }
 }

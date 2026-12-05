@@ -14,6 +14,7 @@ import 'lobby.interface.dart';
 import 'server_about.dto.dart';
 import 'settings_store.interface.dart';
 import 'table_controller.dart';
+import 'table_invite.dto.dart';
 import 'my_answers_screen.dart';
 import 'review_screen.dart';
 import 'table_screen.dart';
@@ -30,7 +31,12 @@ class HomeScreen extends StatefulWidget {
     this.signInNote,
     this.account,
     this.signIn,
+    this.inviteCode,
   });
+
+  /// The table an invite link names, if the page was opened from one: the
+  /// first screen is then that table's invite.
+  final String? inviteCode;
 
   /// Who is signed in; no account icon when null.
   final IAccountKeeper? account;
@@ -79,8 +85,13 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _faceUp = false;
   bool _countingAids = true;
 
-  /// Showing the table settings instead of the ways to play.
-  bool _isEditing = false;
+  /// Which page of the home screen is showing.
+  late _Page _page = widget.inviteCode == null ? _Page.home : _Page.invite;
+
+  /// Who is at the invited table, looked up once.
+  late final Future<TableInviteDto>? _invite = widget.inviteCode == null
+      ? null
+      : widget.games.lobby().invite(widget.inviteCode!);
 
   /// The player's own settings as saved, kept whole: only the pace is
   /// changed here, every help switched on at a table stays as it was.
@@ -520,6 +531,8 @@ class _HomeScreenState extends State<HomeScreen> {
             _allowObservers,
             (on) => _allowObservers = on,
           ),
+          _section(context, 'About'),
+          _versionText(),
         ],
       ),
     ),
@@ -543,181 +556,288 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// The app and server versions, for a bug report.
+  Widget _versionText() => FutureBuilder<ServerAboutDto?>(
+    future: _about,
+    builder: (context, snapshot) {
+      final isDone = snapshot.connectionState == ConnectionState.done;
+      final report = versionReport(
+        appVersion: webAppVersion,
+        appBuild: webAppBuild,
+        expectedServer: expectedServerVersion,
+        server: snapshot.data,
+      );
+      final lines = isDone
+          ? report.lines
+          : [...report.lines.take(2), 'Server: checking…'];
+      return Text(
+        lines.join('\n'),
+        style: TextStyle(
+          fontSize: 12,
+          color: isDone && report.isMismatch
+              ? Colors.deepOrange
+              : Colors.black54,
+        ),
+      );
+    },
+  );
+
+  void _go(_Page page) => setState(() {
+    _page = page;
+    _error = null;
+  });
+
+  /// One full-width button of the first screen; all solid, so none looks
+  /// switched off.
+  Widget _bigButton(String label, IconData icon, VoidCallback? onPressed) =>
+      SizedBox(
+        height: 60,
+        child: FilledButton.icon(
+          icon: Icon(icon),
+          label: Text(label, style: const TextStyle(fontSize: 18)),
+          onPressed: onPressed,
+        ),
+      );
+
+  Widget _pageOf(List<Widget> children) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 480),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24 + badgeStrip),
+        children: children,
+      ),
+    ),
+  );
+
+  /// The first screen: the likeliest things a player came to do.
+  Widget _homeView(BuildContext context) {
+    final games = widget.games;
+    final learners = widget.learners;
+    final account = widget.account;
+    return _pageOf([
+      const SizedBox(height: 8),
+      _bigButton(
+        'Play now',
+        Icons.play_arrow,
+        _busy ? null : () => _open(_offline),
+      ),
+      const SizedBox(height: 12),
+      _bigButton('Play with friends', Icons.group, () => _go(_Page.friends)),
+      if (learners != null) ...[
+        const SizedBox(height: 12),
+        _bigButton(
+          'Learn to play',
+          Icons.school_outlined,
+          () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => games.training(
+                learners,
+                session: () => account?.session,
+                signInNote: account == null ? null : widget.signInNote,
+              ),
+            ),
+          ),
+        ),
+      ],
+      const SizedBox(height: 24),
+      Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        children: [
+          if (account != null)
+            TextButton(
+              onPressed: () => _go(_Page.daily),
+              child: const Text("Today's match"),
+            ),
+          TextButton(
+            onPressed: () => _go(_Page.friends),
+            child: const Text('Join with a code'),
+          ),
+        ],
+      ),
+      if (_error != null) ...[
+        const SizedBox(height: 16),
+        Text(_error!, style: const TextStyle(color: Colors.red)),
+      ],
+    ]);
+  }
+
+  /// Playing with people: open a table to share, or join one by its code.
+  Widget _friendsView(BuildContext context) => _pageOf([
+    TextField(
+      controller: _name,
+      decoration: const InputDecoration(labelText: 'Your name'),
+    ),
+    const SizedBox(height: 16),
+    FilledButton(
+      onPressed: _busy ? null : () => _open(_openOnline),
+      child: const Text('Open a new table'),
+    ),
+    const SizedBox(height: 24),
+    Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _code,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(labelText: 'Table code'),
+          ),
+        ),
+        const SizedBox(width: 12),
+        FilledButton(
+          onPressed: _busy
+              ? null
+              : () => _open(() => widget.games.online(_code.text, _name.text)),
+          child: const Text('Join'),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton(
+          onPressed: _busy
+              ? null
+              : () => _open(() => widget.games.watch(_code.text, _name.text)),
+          child: const Text('Watch'),
+        ),
+      ],
+    ),
+    if (_error != null) ...[
+      const SizedBox(height: 16),
+      Text(_error!, style: const TextStyle(color: Colors.red)),
+    ],
+  ]);
+
+  /// Arrived by an invite link: take a seat at that table, or watch.
+  Widget _inviteView(BuildContext context) => FutureBuilder<TableInviteDto>(
+    future: _invite,
+    builder: (context, snapshot) {
+      final theme = Theme.of(context);
+      if (snapshot.hasError) {
+        return _pageOf([
+          Text(
+            snapshot.error is LobbyException
+                ? '${snapshot.error}'
+                : 'Could not find that table.',
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => _go(_Page.home),
+            child: const Text('Go to the home screen'),
+          ),
+        ]);
+      }
+      final invite = snapshot.data;
+      if (invite == null) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final host = invite.host;
+      return _pageOf([
+        Text(
+          host == null ? "You're invited to play" : '$host invited you to play',
+          style: theme.textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Table ${invite.code} · ${switch (invite.openSeats) {
+            0 => 'no seats left',
+            1 => '1 seat open',
+            final n => '$n seats open',
+          }}',
+        ),
+        const SizedBox(height: 24),
+        TextField(
+          controller: _name,
+          decoration: const InputDecoration(labelText: 'Your name'),
+        ),
+        const SizedBox(height: 16),
+        _bigButton(
+          'Take a seat',
+          Icons.event_seat,
+          _busy
+              ? null
+              : () => _open(() => widget.games.online(invite.code, _name.text)),
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _busy
+              ? null
+              : () => _open(() => widget.games.watch(invite.code, _name.text)),
+          child: const Text('Just watch'),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 16),
+          Text(_error!, style: const TextStyle(color: Colors.red)),
+        ],
+      ]);
+    },
+  );
+
+  Widget _dailyView(IAccountKeeper account) {
+    final games = widget.games;
+    return _pageOf([
+      DailyMatchCard(
+        daily: games.dailyMatch(),
+        account: account,
+        onPlay: (ticket) => _open(() => games.daily(ticket)),
+        onPractise: (hand) =>
+            _open(() async => games.practice(seed: hand.seed, seat: hand.seat)),
+        onReview: () => _review(account),
+        onRevisit: () => _revisit(account),
+        share: games.shareText(),
+        clipboard: games.clipboard(),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final games = widget.games;
-    final theme = Theme.of(context);
+    final account = widget.account;
+    final isHome = _page == _Page.home;
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Table settings' : 'Sheephead'),
-        // Nothing on the left: the hosting badge sits there.
+        title: Text(switch (_page) {
+          _Page.home => 'Sheephead',
+          _Page.friends => 'Play with friends',
+          _Page.daily => "Today's match",
+          _Page.invite => 'Sheephead',
+          _Page.settings => 'Table settings',
+        }),
+        // Nothing on the left at home: the hosting badge sits there.
         automaticallyImplyLeading: false,
+        leading: isHome
+            ? null
+            : IconButton(
+                key: const Key('home-back'),
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => _go(_Page.home),
+              ),
         actions: [
-          if (_isEditing)
+          if (_page == _Page.settings)
             TextButton.icon(
               key: const Key('settings-done'),
               icon: const Icon(Icons.check),
               label: const Text('Done'),
-              onPressed: () => setState(() => _isEditing = false),
+              onPressed: () => _go(_Page.home),
             ),
-          if (!_isEditing && widget.account != null)
-            AccountButton(widget.account!),
-          if (!_isEditing)
+          if (isHome && account != null) AccountButton(account),
+          if (isHome)
             IconButton(
               key: const Key('settings'),
               tooltip: 'Table settings',
               icon: const Icon(Icons.settings),
-              onPressed: () => setState(() => _isEditing = true),
+              onPressed: () => _go(_Page.settings),
             ),
         ],
       ),
-      body: _isEditing
-          ? _settingsView(context)
-          : Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    24,
-                    24,
-                    24,
-                    24 + badgeStrip,
-                  ),
-                  children: [
-                    Text(
-                      '4-player Spitzer Sheephead',
-                      style: theme.textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 16),
-                    // The way in: one tap, with the settings kept from last time.
-                    SizedBox(
-                      height: 64,
-                      child: FilledButton.icon(
-                        icon: const Icon(Icons.smart_toy_outlined),
-                        label: const Text(
-                          'Play against the computer',
-                          style: TextStyle(fontSize: 18),
-                        ),
-                        onPressed: _busy ? null : () => _open(_offline),
-                      ),
-                    ),
-                    if (widget.learners case final learners?) ...[
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 56,
-                        child: FilledButton.tonalIcon(
-                          icon: const Icon(Icons.school_outlined),
-                          label: const Text(
-                            'Learn to play',
-                            style: TextStyle(fontSize: 18),
-                          ),
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => games.training(
-                                learners,
-                                session: () => widget.account?.session,
-                                signInNote: widget.account == null
-                                    ? null
-                                    : widget.signInNote,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    if (widget.account case final account?) ...[
-                      DailyMatchCard(
-                        daily: games.dailyMatch(),
-                        account: account,
-                        onPlay: (ticket) => _open(() => games.daily(ticket)),
-                        onPractise: (hand) => _open(
-                          () async =>
-                              games.practice(seed: hand.seed, seat: hand.seat),
-                        ),
-                        onReview: () => _review(account),
-                        onRevisit: () => _revisit(account),
-                        share: games.shareText(),
-                        clipboard: games.clipboard(),
-                      ),
-                      const SizedBox(height: 24),
-                    ],
-                    Text('Play online', style: theme.textTheme.titleMedium),
-                    TextField(
-                      controller: _name,
-                      decoration: const InputDecoration(labelText: 'Your name'),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.tonal(
-                      onPressed: _busy ? null : () => _open(_openOnline),
-                      child: const Text('Open a new table'),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _code,
-                            textCapitalization: TextCapitalization.characters,
-                            decoration: const InputDecoration(
-                              labelText: 'Table code',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        FilledButton.tonal(
-                          onPressed: _busy
-                              ? null
-                              : () => _open(
-                                  () => games.online(_code.text, _name.text),
-                                ),
-                          child: const Text('Join'),
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _open(
-                                  () => games.watch(_code.text, _name.text),
-                                ),
-                          child: const Text('Watch'),
-                        ),
-                      ],
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 16),
-                      Text(_error!, style: const TextStyle(color: Colors.red)),
-                    ],
-                    const Divider(height: 48),
-                    FutureBuilder<ServerAboutDto?>(
-                      future: _about,
-                      builder: (context, snapshot) {
-                        final isDone =
-                            snapshot.connectionState == ConnectionState.done;
-                        final report = versionReport(
-                          appVersion: webAppVersion,
-                          appBuild: webAppBuild,
-                          expectedServer: expectedServerVersion,
-                          server: snapshot.data,
-                        );
-                        final lines = isDone
-                            ? report.lines
-                            : [...report.lines.take(2), 'Server: checking…'];
-                        return Text(
-                          lines.join('\n'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isDone && report.isMismatch
-                                ? Colors.deepOrange
-                                : Colors.black54,
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
+      body: switch (_page) {
+        _Page.home => _homeView(context),
+        _Page.friends => _friendsView(context),
+        _Page.daily when account != null => _dailyView(account),
+        _Page.daily => _homeView(context),
+        _Page.settings => _settingsView(context),
+        _Page.invite => _inviteView(context),
+      },
     );
   }
 }
+
+enum _Page { home, friends, daily, settings, invite }

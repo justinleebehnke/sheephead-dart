@@ -28,9 +28,16 @@ void main() {
           home: HomeScreen(games: GameFactory(Uri.parse(_api), _MemorySeats())),
         ),
       );
-      await tester.tap(find.text('0').last);
+      await tester.tap(find.byKey(const Key('settings')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('ai-seats')));
+      await tester.tap(find.byKey(const Key('ai-seats')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('3').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-done')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Play with friends'));
       await tester.pumpAndSettle();
 
       // When

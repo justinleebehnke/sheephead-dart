@@ -1,8 +1,8 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:test/test.dart';
 
-const PickQuestion _question = (
-  hand: [
+PickHand _hand(int count) => (
+  hand: const [
     Card(Suit.clubs, Rank.queen),
     Card(Suit.diamonds, Rank.seven),
     Card(Suit.spades, Rank.queen),
@@ -11,11 +11,15 @@ const PickQuestion _question = (
     Card(Suit.hearts, Rank.ace),
   ],
   seat: 0,
-  isSeatShown: false,
-  isPick: true,
-  count: 32,
+  count: count,
   need: 21,
-  values: [9, 7, 7, 5, 5, 1],
+  values: const [9, 7, 7, 5, 5, 1],
+);
+
+final PickQuestion _question = (
+  hands: [_hand(20), _hand(30)],
+  isSeatShown: false,
+  safestFirst: const [1, 0],
   scale: 'The count: every trump 5.',
 );
 
@@ -41,26 +45,26 @@ void main() {
     expect(maker.asked, PickLevel.intermediate);
   });
 
-  test('picking a hand the AI picks is right and moves on', () {
+  test('choosing the hand the AI finds safer agrees with it', () {
     // Given
     final drill = PickDrill(_FakeMaker(), PickLevel.basic, 1);
 
     // When
-    final isRight = drill.answer(isPick: true);
+    final outOfOrder = drill.answer([1, 0]);
 
     // Then
-    expect((isRight, drill.mistakes, drill.current), (true, 0, null));
+    expect((outOfOrder, drill.mistakes, drill.current), (0, 0, null));
   });
 
-  test('passing a hand the AI picks is a mistake', () {
+  test('choosing the riskier hand is a mistake', () {
     // Given
     final drill = PickDrill(_FakeMaker(), PickLevel.basic, 2);
 
     // When
-    final isRight = drill.answer(isPick: false);
+    final outOfOrder = drill.answer([0, 1]);
 
     // Then
-    expect((isRight, drill.mistakes, drill.remaining), (false, 1, 1));
+    expect((outOfOrder, drill.mistakes, drill.remaining), (1, 1, 1));
   });
 
   test('answering after the end changes nothing', () {
@@ -68,9 +72,9 @@ void main() {
     final drill = PickDrill(_FakeMaker(), PickLevel.basic, 0);
 
     // When
-    final isRight = drill.answer(isPick: true);
+    final outOfOrder = drill.answer([1, 0]);
 
     // Then
-    expect((isRight, drill.mistakes), (false, 0));
+    expect((outOfOrder, drill.mistakes), (0, 0));
   });
 }

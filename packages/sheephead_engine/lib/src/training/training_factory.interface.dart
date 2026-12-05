@@ -35,7 +35,8 @@ abstract interface class ITrainingFactory {
   /// The whole deck of [config], shuffled, to value in points.
   IPointsDrill points(GameConfig config, IShuffler shuffler);
 
-  /// [count] hands to pick or pass at [level], judged by the AI's count.
+  /// [count] pairs of hands, to say which is the safer pick at [level],
+  /// judged by the AI's count.
   IPickDrill pick(
     GameConfig config,
     IShuffler shuffler,

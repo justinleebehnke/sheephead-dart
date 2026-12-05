@@ -752,21 +752,24 @@ nothing hidden can leak, nothing known can be left out.
       worth 0. Payoff: 120 in the deck, the picker needs 61.
 - [x] **C.6** *Picking*, graded by the AI's pick count (v10, `PickCounter`,
       shared with `CountPickAdvisor` so lessons follow the AI as it changes).
-      Hands sorted by distance from the seat's pick line. Decided 2026-12-05:
-  - [x] **C.6a** *Basic:* a clear pick or pass from every seat (4+ past the
-        line in all of them); seat not shown; no counting needed.
-  - [x] **C.6b** *Your seat:* the seat decides (a pick in one seat, a pass in
-        another), clear in the seat shown; no counting needed. Graduating
-        from C.6b means "Ready to play".
+      Which of two hands is the safer pick (count past the seat's line),
+      never a right/wrong pick call: there is rarely a sure answer (tester
+      feedback, 2026-12-05). Six pairs per drill, about 15 s each for 3
+      stars, so it never feels rushed. Decided 2026-12-05:
+  - [x] **C.6a** *Basic:* hands 4+ apart, in the same order from every
+        seat; seat not shown; no counting needed.
+  - [x] **C.6b** *Your seat:* the two hands in different seats, 3+ apart, and
+        the seat changes the order from the bare counts. Graduating from
+        C.6b means "Ready to play".
   - [x] **C.6c** *Close calls* (optional; never holds back later lessons):
-        within 2 of the line. Said plainly: on the margin, no sure answer,
-        "what our AI does, from our research", subject to change. Advanced
-        means *pick like our AI*, not *always win*. No clock; stars for
-        agreeing (3 at 10/10, 2 with up to 2 differences). Shows the count.
+        both within 3 of the line in one seat. Said plainly: on the
+        margin, "our AI's judgement, from our research", subject to change.
+        No clock; stars for agreeing (3 with none different, 2 with up to
+        2). Shows each card's count.
   - [x] **C.6d** *Counting drill* (advanced skill, part of the C.6c branch):
         "what does this hand count?" Subject to change as the AI is refined.
-  Wrong answers explain in plain words; "How our AI counts it" shows the
-  count for anyone curious.
+  After each answer, both hands show their count against their seat's
+  need, and if the player chose differently, the AI's choice is marked.
 - [x] **C.7** *Burying, basic* (core): the bury counts for the picker;
       don't bury trump; when burying points is safe.
 - [x] **C.8** *Partner and chopping, the rules* (core): the J♦ holder is

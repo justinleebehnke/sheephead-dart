@@ -48,6 +48,9 @@ void main() {
     await tester.tap(find.byKey(const Key('settings-done')));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Play with friends'));
+    await tester.pumpAndSettle();
+
     // When
     await tester.ensureVisible(find.text('Open a new table'));
     await tester.pumpAndSettle();
@@ -95,6 +98,8 @@ void main() {
         home: HomeScreen(games: GameFactory(server.baseUri, _MemorySeats())),
       ),
     );
+    await tester.tap(find.text('Join with a code'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Your name'), 'Jan');
     await tester.enterText(find.widgetWithText(TextField, 'Table code'), code);
 
@@ -116,7 +121,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the home screen shows the app and server versions', (
+  testWidgets('an invite link names the host and seats the friend', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(600, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    HttpOverrides.global = null;
+
+    // Given
+    final games = GameFactory(server.baseUri, _MemorySeats());
+    final code = (await tester.runAsync(
+      () => games.lobby().openTable(rounds: 1, aiSeats: 2),
+    ))!;
+    final host = (await tester.runAsync(
+      () => games.lobby().sitDown(code, 'Jake'),
+    ))!;
+    addTearDown(host.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(games: games, inviteCode: code),
+      ),
+    );
+    for (var i = 0; i < 200; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      if (find.textContaining('invited').evaluate().isNotEmpty) break;
+    }
+    expect(find.text('Jake invited you to play'), findsOneWidget);
+    expect(find.text('Table $code · 1 seat open'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Your name'), 'Hoss');
+
+    // When
+    await tester.tap(find.text('Take a seat'));
+    for (var i = 0; i < 500; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+      if (find.byType(TableScreen).evaluate().isNotEmpty) break;
+    }
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Then
+    expect(find.text('Table $code'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 30));
+  });
+
+  testWidgets('table settings show the app and server versions', (
     tester,
   ) async {
     HttpOverrides.global = null;
@@ -130,6 +185,8 @@ void main() {
         home: HomeScreen(games: GameFactory(server.baseUri, _MemorySeats())),
       ),
     );
+    await tester.tap(find.byKey(const Key('settings')));
+    await tester.pumpAndSettle();
 
     // When
     for (var i = 0; i < 200; i++) {
