@@ -164,6 +164,51 @@ void main() {
     expect(note.bottom, lessThanOrEqualTo(1600 - 600));
   });
 
+  testWidgets('the note is a roomy box that takes a long, many-line '
+      'answer', (tester) async {
+    // Given
+    final review = await open(tester);
+    await tester.tap(find.text('Pick'));
+    await _settle(tester);
+    final long = List.filled(
+      40,
+      'The passes said the blind was rich.\n',
+    ).join();
+    await tester.tap(find.byKey(const Key('opinion-mine')));
+
+    // When
+    await tester.enterText(find.byKey(const Key('review-note')), long);
+    await tester.pump();
+    final note = tester.widget<TextField>(find.byKey(const Key('review-note')));
+    await tester.tap(find.byKey(const Key('review-submit')));
+    await _settle(tester);
+
+    // Then
+    expect(note.minLines, greaterThanOrEqualTo(3));
+    expect(review.note, long.trim());
+  });
+
+  testWidgets('on a small phone with the keyboard up, the long note still '
+      'fits: the panel scrolls rather than overflowing', (tester) async {
+    // Given
+    final review = await open(tester);
+    await tester.tap(find.text('Pick'));
+    await _settle(tester);
+    await tester.enterText(
+      find.byKey(const Key('review-note')),
+      List.filled(12, 'line').join('\n'),
+    );
+
+    // When: an iPhone SE with its keyboard open
+    tester.view.physicalSize = const Size(375, 667);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pump();
+
+    // Then
+    expect(review.note, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('choosing as the AI did asks whether the reviewer agrees', (
     tester,
   ) async {

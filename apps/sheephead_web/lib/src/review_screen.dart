@@ -218,7 +218,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
               ],
             );
           },
-          child: TableScreen(controller: controller),
+          // The keyboard covers the table while the note is typed; the table
+          // keeps its size underneath rather than squashing to fit.
+          child: MediaQuery.removeViewInsets(
+            context: context,
+            removeBottom: true,
+            child: TableScreen(controller: controller),
+          ),
         ),
         // Sits on top of the phone's keyboard while the note is typed.
         Positioned(
@@ -307,7 +313,20 @@ class _ReviewScreenState extends State<ReviewScreen> {
       color: Theme.of(context).colorScheme.surface,
       child: SafeArea(
         top: false,
-        child: Padding(padding: const EdgeInsets.all(16), child: body),
+        // Never taller than the space above the keyboard: scrolls instead.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight:
+                (MediaQuery.sizeOf(context).height -
+                    MediaQuery.viewInsetsOf(context).bottom -
+                    MediaQuery.paddingOf(context).top) *
+                0.85,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: body,
+          ),
+        ),
       ),
     );
   }
@@ -353,9 +372,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
         TextField(
           key: const Key('review-note'),
           controller: _note,
-          maxLength: 280,
+          // Room to think out loud: grows from 3 lines to 8, then scrolls.
+          minLines: 3,
+          maxLines: 8,
+          maxLength: 2000,
+          keyboardType: TextInputType.multiline,
+          textCapitalization: TextCapitalization.sentences,
           decoration: const InputDecoration(
             labelText: 'Why? (optional)',
+            alignLabelWithHint: true,
+            border: OutlineInputBorder(),
             counterText: '',
           ),
         ),
