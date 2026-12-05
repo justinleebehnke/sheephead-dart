@@ -6,8 +6,9 @@ import 'scenario_answer.dto.dart';
 import 'scenario_desk.interface.dart';
 
 /// Scenarios are known by seed and decision, across every file uploaded.
-/// The next one for a player is the one, of those they have not answered,
-/// with the fewest answers so far, so answers spread over them all.
+/// The next one for a player is the one, of those they have not answered
+/// and found against the newest AI uploaded, with the fewest answers so
+/// far, so answers spread over them all.
 class ScenarioDesk implements IScenarioDesk {
   ScenarioDesk(
     this._files,
@@ -53,7 +54,9 @@ class ScenarioDesk implements IScenarioDesk {
     }
     ScenarioDto? best;
     var fewest = 0;
-    for (final (_, s) in _scenarios()) {
+    final newest = _newestAi();
+    for (final (version, s) in _scenarios()) {
+      if (version != newest) continue;
       final key = _key(s.seed, s.decision);
       if (mine.contains(key)) continue;
       final n = counts[key] ?? 0;
@@ -146,6 +149,16 @@ class ScenarioDesk implements IScenarioDesk {
       }
     }
     return byKey.values.toList();
+  }
+
+  /// The AI of the latest file uploaded: only its scenarios are given
+  /// out, so an older AI's stop once a newer AI's are in.
+  String? _newestAi() {
+    String? newest;
+    for (final record in _files.all()) {
+      newest = _codec.decodeFile(record)?.aiVersion ?? newest;
+    }
+    return newest;
   }
 
   String _key(int seed, int decision) => '$seed-$decision';

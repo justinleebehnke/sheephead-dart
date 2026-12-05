@@ -206,7 +206,7 @@ ISheepheadAi makeAi(String spec, int seed) {
   }
   for (final (suffix, wrap) in <(String, ISheepheadAi Function(ISheepheadAi))>[
     ('+void', (ai) => _BuryOverride(ai, aceKeepWorth: 15)),
-    ('+chop11', (ai) => _BuryOverride(ai, chopStrength: 11)),
+    ('+chop11', (ai) => _BuryOverride(ai, chopCounts: const [31, 32, 31, 31])),
     ('+third9', _ThirdSeatJack.new),
     ('+payvoid', (ai) => _MakeThemPay(ai, pickerOnly: false, onlyVoid: true)),
     ('+payrich', (ai) => _MakeThemPay(ai, pickerOnly: false, richAt: 15)),
@@ -246,16 +246,22 @@ class _LastPicks implements ISheepheadAi {
   CommandDto decidePlay(PlayerViewDto v) => _inner.decidePlay(v);
 }
 
-/// v7's bury and chop rule with one setting changed.
+/// v11's bury and chop rule with one setting changed.
 class _BuryOverride implements ISheepheadAi {
-  _BuryOverride(this._inner, {int aceKeepWorth = 12, int chopStrength = 12})
-    : _bury = GuideBuryAdvisor(
-        config,
-        TrumpEvaluator(config.trumpOrder),
-        HandEvaluator(config),
-        aceKeepWorth: aceKeepWorth,
-        chopStrength: chopStrength,
-      );
+  _BuryOverride(
+    this._inner, {
+    int aceKeepWorth = 12,
+    List<int> chopCounts = const [32, 33, 32, 32],
+  }) : _bury = GuideBuryAdvisor(
+         TrumpEvaluator(config.trumpOrder),
+         BuryJudge(
+           config,
+           TrumpEvaluator(config.trumpOrder),
+           PickCounter(config, TrumpEvaluator(config.trumpOrder)),
+           chopCounts: chopCounts,
+           aceKeepWorth: aceKeepWorth,
+         ),
+       );
   final ISheepheadAi _inner;
   final GuideBuryAdvisor _bury;
 

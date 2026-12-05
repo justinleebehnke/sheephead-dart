@@ -18,8 +18,8 @@ Map<String, Object?> _scenario(int seed) => {
   'lookAhead': 'mistake',
 };
 
-Map<String, Object?> _file(List<int> seeds) => {
-  'aiVersion': 'v9.1',
+Map<String, Object?> _file(List<int> seeds, {String ai = 'v9.1'}) => {
+  'aiVersion': ai,
   'scenarios': [for (final s in seeds) _scenario(s)],
 };
 
@@ -183,6 +183,34 @@ void main() {
     // Then
     expect(again, isNotNull);
     expect([for (final a in answers.all()) a['revision']], [0, 1]);
+  });
+
+  test('once a newer AI\'s scenarios are uploaded, the older AI\'s are no '
+      'longer given out', () {
+    // Given
+    desk.upload('k', _file([7, 8]));
+    desk.upload('k', _file([9], ai: 'v11'));
+    desk.answer('a@b.c', _answer(9));
+
+    // When
+    final next = desk.next('a@b.c');
+
+    // Then
+    expect(next, isNull);
+  });
+
+  test('an older AI\'s scenario a player answered stays among their '
+      'answers', () {
+    // Given
+    desk.upload('k', _file([7]));
+    desk.answer('a@b.c', _answer(7));
+    desk.upload('k', _file([9], ai: 'v11'));
+
+    // When
+    final mine = desk.mine('a@b.c');
+
+    // Then
+    expect([for (final m in mine) m.scenario.seed], [7]);
   });
 
   test('a player\'s answers come back newest first, the latest for each '
