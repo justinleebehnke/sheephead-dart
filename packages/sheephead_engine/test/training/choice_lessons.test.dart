@@ -125,6 +125,95 @@ void main() {
     expect(wrong, isEmpty);
   });
 
+  test('a card\'s value is the AI\'s count for it, in the seat shown', () {
+    // When
+    final wrong = [
+      for (var seed = 0; seed < 5; seed++)
+        for (final q in _questions(ChoiceLesson.cardValues, seed))
+          if (int.parse(q.options[q.answers.single].replaceAll('−', '-')) !=
+              _counter.value(
+                q.rows.single.cards.single,
+                _seat(q.rows.single.label) < 0 ? 0 : _seat(q.rows.single.label),
+              ))
+            q.prompt,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('the J♦, whose value turns on the seat, comes with its seat', () {
+    // When
+    final seats = {
+      for (var seed = 0; seed < 5; seed++)
+        for (final q in _questions(ChoiceLesson.cardValues, seed))
+          if (q.rows.single.cards.single == _jd) _seat(q.rows.single.label),
+    };
+
+    // Then
+    expect(seats, containsAll([0, 1, 2]));
+  });
+
+  test('the J♦ is explained by seat; every other card by the scale', () {
+    // When
+    final wrong = [
+      for (final q in _questions(ChoiceLesson.cardValues))
+        if ((q.rows.single.cards.single == _jd) !=
+            q.why.contains('a lot in the middle'))
+          q.why,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('pick or pass is the count against the seat\'s line', () {
+    // When
+    final wrong = [
+      for (var seed = 0; seed < 5; seed++)
+        for (final q in _questions(ChoiceLesson.pickCount, seed))
+          if ((q.answers.single == q.options.indexOf('Pick')) !=
+              (q.rows.single.cards.fold(
+                    0,
+                    (s, c) => s + _counter.value(c, _seat(q.rows.single.label)),
+                  ) >=
+                  _counter.need(_seat(q.rows.single.label))))
+            q.rows.single.label,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('pick or pass says how far over or short of the line the hand is', () {
+    // When
+    final wrong = [
+      for (final q in _questions(ChoiceLesson.pickCount))
+        if (!q.why.endsWith(_overOrShort(q))) q.why,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('pick or pass asks as many picks as passes', () {
+    // When
+    final picks = _questions(
+      ChoiceLesson.pickCount,
+    ).where((q) => q.options[q.answers.single] == 'Pick');
+
+    // Then
+    expect(picks, hasLength(5));
+  });
+
+  test('pick or pass calls the line our AI\'s, not the right answer', () {
+    // When
+    final whys = {for (final q in _questions(ChoiceLesson.pickCount)) q.why};
+
+    // Then
+    expect(whys, everyElement(contains('our AI')));
+  });
+
   test('a chop is right exactly when the kept cards reach the AI\'s line', () {
     // When
     final wrong = [
@@ -496,6 +585,17 @@ void main() {
     // Then
     expect(shown, isEmpty);
   });
+}
+
+/// "3 to spare." or "2 short.", from the hand and seat a question shows.
+String _overOrShort(ChoiceQuestion q) {
+  final seat = _seat(q.rows.single.label);
+  final total = q.rows.single.cards.fold(
+    0,
+    (s, c) => s + _counter.value(c, seat),
+  );
+  final gap = total - _counter.need(seat);
+  return gap >= 0 ? '$gap to spare.' : '${-gap} short.';
 }
 
 bool _isMadeIt(ChoiceQuestion q) => q.prompt.contains('make it');

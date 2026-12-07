@@ -113,6 +113,17 @@ void main() {
     );
   });
 
+  test('a lesson already earned stays open, even behind a new lesson', () {
+    // Given
+    final book = _book()..add('Ann');
+
+    // When
+    book.record('Ann', 'three', 2);
+
+    // Then
+    expect(book.isUnlocked('Ann', 'three'), isTrue);
+  });
+
   test('unlock everything opens every lesson', () {
     // Given
     final book = _book()..add('Ann');

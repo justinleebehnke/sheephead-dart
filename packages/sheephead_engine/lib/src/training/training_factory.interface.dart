@@ -4,8 +4,6 @@ import 'choice_drill.interface.dart';
 import 'choice_lesson.dart';
 import 'follow_drill.interface.dart';
 import 'pair_drill.interface.dart';
-import 'pick_drill.interface.dart';
-import 'pick_question.dart';
 import 'points_drill.interface.dart';
 import 'trick_drill.interface.dart';
 import 'star_rater.interface.dart';
@@ -34,15 +32,6 @@ abstract interface class ITrainingFactory {
 
   /// The whole deck of [config], shuffled, to value in points.
   IPointsDrill points(GameConfig config, IShuffler shuffler);
-
-  /// [count] pairs of hands, to say which is the safer pick at [level],
-  /// judged by the AI's count.
-  IPickDrill pick(
-    GameConfig config,
-    IShuffler shuffler,
-    PickLevel level, {
-    int count,
-  });
 
   /// Stars for agreeing with the AI, with no clock (for close calls).
   IStarRater agreementRater(int allowed);

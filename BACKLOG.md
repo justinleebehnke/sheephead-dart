@@ -750,26 +750,22 @@ nothing hidden can leak, nothing known can be left out.
       the double E of thrEE; 9, 8, 7 are single digits, so zero. Stinger
       card: "Strength ≠ points" — the 7♦ is the second-strongest card and
       worth 0. Payoff: 120 in the deck, the picker needs 61.
-- [x] **C.6** *Picking*, graded by the AI's pick count (v10, `PickCounter`,
-      shared with `CountPickAdvisor` so lessons follow the AI as it changes).
-      Which of two hands is the safer pick (count past the seat's line),
-      never a right/wrong pick call: there is rarely a sure answer (tester
-      feedback, 2026-12-05). Six pairs per drill, about 15 s each for 3
-      stars, so it never feels rushed. Decided 2026-12-05:
-  - [x] **C.6a** *Basic:* hands 4+ apart, in the same order from every
-        seat; seat not shown; no counting needed.
-  - [x] **C.6b** *Your seat:* the two hands in different seats, 3+ apart, and
-        the seat changes the order from the bare counts. Graduating from
-        C.6b means "Ready to play".
-  - [x] **C.6c** *Close calls* (optional; never holds back later lessons):
-        both within 3 of the line in one seat. Said plainly: on the
-        margin, "our AI's judgement, from our research", subject to change.
-        No clock; stars for agreeing (3 with none different, 2 with up to
-        2). Shows each card's count.
-  - [x] **C.6d** *Counting drill* (advanced skill, part of the C.6c branch):
-        "what does this hand count?" Subject to change as the AI is refined.
-  After each answer, both hands show their count against their seat's
-  need, and if the player chose differently, the AI's choice is marked.
+- [x] **C.6** *Picking by the count* (core), the AI's pick count (v11,
+      `PickCounter`, so lessons follow the AI as it changes). Decided
+      2026-12-07, replacing the pick/pass and hand-comparison drills
+      (testers found judging picks too hard): the count is what lets a
+      player decide picking, chopping and stealing.
+  - [x] **C.6a** *The count: card by card:* what one card counts. Every
+        fourth question is the J♦ with its seat ("a little at the ends, a
+        lot in the middle"; the simple J♦ 0 rule lost in duels, see
+        `AI_PRINCIPLES.md`).
+  - [x] **C.6b** *The count: the whole hand:* add up six cards in a seat.
+  - [x] **C.6c** *Pick or pass by the count:* the count against the
+        seat's line (21, 21, 16, 14), half picks and half passes; the line
+        is called our AI's, from our research. Graduating from C.6c means
+        "Ready to play" on picking.
+  About 15 s a question for 3 stars. A lesson already earned stays open
+  when a new one is put before it.
 - [x] **C.7** *Burying, basic* (core): the bury counts for the picker;
       don't bury trump; when burying points is safe.
 - [x] **C.8** *Partner and chopping, the rules* (core): the J♦ holder is
@@ -783,7 +779,6 @@ nothing hidden can leak, nothing known can be left out.
 > optional, any order, never holds back the core.
 
 **Picker decisions**
-- [x] C.6c Picking: close calls; [x] C.6d counting drill (above).
 - [x] **C.10** *Burying strategy:* why the AI buries what it does (e.g.
       keeping a fail ace), as levels like picking.
 - [x] **C.11** *Chopping strategy:* when and why going alone pays.

@@ -33,7 +33,6 @@ import 'system_clipboard.dart';
 import 'table_controller.dart';
 import 'choice_screen.dart';
 import 'follow_screen.dart';
-import 'pick_screen.dart';
 import 'points_screen.dart';
 import 'strength_screen.dart';
 import 'ready_screen.dart';
@@ -232,6 +231,22 @@ class GameFactory {
   /// The multiple-choice lessons: which drill, the tip shown above it, the
   /// seconds for 3 stars, and whether the answer is the AI's judgement.
   static const _choiceLessons = {
+    'card-values': (
+      lesson: ChoiceLesson.cardValues,
+      tip:
+          'Our AI\'s pick count: every trump 5, the top three more; a fail '
+          'ace or ten 1; the J♦ counts against you.',
+      seconds: 90,
+      isJudgement: false,
+    ),
+    'pick-count': (
+      lesson: ChoiceLesson.pickCount,
+      tip:
+          'Count the hand, then compare with your seat: first and second '
+          'pick at 21, third at 16, the dealer at 14.',
+      seconds: 150,
+      isJudgement: false,
+    ),
     'bury-basic': (
       lesson: ChoiceLesson.buryBasic,
       tip:
@@ -248,8 +263,10 @@ class GameFactory {
     ),
     'count': (
       lesson: ChoiceLesson.count,
-      tip: 'Our AI\'s pick count. It may change as the AI improves.',
-      seconds: 90,
+      tip:
+          'Add up the cards. Our AI\'s count; it may change as the AI '
+          'improves.',
+      seconds: 150,
       isJudgement: false,
     ),
     'bury-close': (
@@ -443,27 +460,6 @@ class GameFactory {
         onFinished: onFinished,
       );
     }
-    final level = switch (id) {
-      'picking-basic' => PickLevel.basic,
-      'picking-intermediate' => PickLevel.intermediate,
-      'picking-advanced' => PickLevel.advanced,
-      _ => null,
-    };
-    if (level != null) {
-      final isClose = level == PickLevel.advanced;
-      // About 15 s per pair: picking gets better with practice, but it
-      // should never feel rushed.
-      const limit = Duration(seconds: 15 * pickPairs);
-      return PickScreen(
-        title: trainingLessons.firstWhere((l) => l.id == id).title,
-        level: level,
-        drill: training.pick(config, shuffler(), level, count: pickPairs),
-        again: () => training.pick(config, shuffler(), level, count: pickPairs),
-        rater: isClose ? training.agreementRater(2) : training.starRater(limit),
-        limit: isClose ? null : limit,
-        onFinished: onFinished,
-      );
-    }
     final (stage, tip) = switch (id) {
       'strength-fail' => (
         StrengthStage.failSuit,
@@ -528,6 +524,3 @@ class GameFactory {
     );
   }
 }
-
-/// Pairs of hands in one picking drill.
-const pickPairs = 6;

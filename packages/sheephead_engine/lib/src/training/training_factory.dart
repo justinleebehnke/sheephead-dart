@@ -18,6 +18,8 @@ import 'choice_lesson.dart';
 import 'choice_question_maker.interface.dart';
 import 'chop_question_maker.dart';
 import 'count_question_maker.dart';
+import 'card_value_question_maker.dart';
+import 'pick_count_question_maker.dart';
 import 'doubles_question_maker.dart';
 import 'hand_simulator.dart';
 import 'lead_question_maker.dart';
@@ -30,10 +32,6 @@ import 'steal_question_maker.dart';
 import 'trick_points_question_maker.dart';
 import 'trump_count_question_maker.dart';
 import 'pair_drill.dart';
-import 'pick_drill.dart';
-import 'pick_drill.interface.dart';
-import 'pick_question.dart';
-import 'pick_question_maker.dart';
 import 'points_drill.dart';
 import 'points_drill.interface.dart';
 import 'trick_drill.dart';
@@ -137,22 +135,6 @@ class TrainingFactory implements ITrainingFactory {
   );
 
   @override
-  IPickDrill pick(
-    GameConfig config,
-    IShuffler shuffler,
-    PickLevel level, {
-    int count = 6,
-  }) => PickDrill(
-    PickQuestionMaker(
-      config.deckComposition.cards,
-      PickCounter(config, TrumpEvaluator(config.trumpOrder)),
-      shuffler,
-    ),
-    level,
-    count,
-  );
-
-  @override
   IStarRater agreementRater(int allowed) => AgreementRater(allowed);
 
   @override
@@ -197,6 +179,13 @@ class TrainingFactory implements ITrainingFactory {
         shuffler,
       ),
       ChoiceLesson.count => CountQuestionMaker(deck, counter, shuffler),
+      ChoiceLesson.cardValues => CardValueQuestionMaker(
+        deck,
+        config.partnerCard,
+        counter,
+        shuffler,
+      ),
+      ChoiceLesson.pickCount => PickCountQuestionMaker(deck, counter, shuffler),
       ChoiceLesson.chop => ChopQuestionMaker(
         deck,
         config.partnerCard,

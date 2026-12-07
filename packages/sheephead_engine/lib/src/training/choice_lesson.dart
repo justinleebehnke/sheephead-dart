@@ -2,6 +2,8 @@ import 'scoring_question_maker.dart';
 
 /// The multiple-choice lessons of the training path (BACKLOG Epic C).
 enum ChoiceLesson {
+  cardValues,
+  pickCount,
   buryBasic,
   partnerRules,
   count,

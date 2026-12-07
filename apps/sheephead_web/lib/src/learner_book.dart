@@ -70,6 +70,9 @@ class LearnerBook implements ILearnerBook {
   bool isUnlocked(String learner, String lesson) {
     final index = _lessons.indexOf(lesson);
     if (index <= 0 || isUnlockAll(learner)) return true;
+    // Earned once, open for good: a lesson added before it later must not
+    // lock it away again.
+    if (stars(learner, lesson) > 0) return true;
     final before = _lessons
         .sublist(0, index)
         .lastWhere((l) => !_optional.contains(l), orElse: () => '');

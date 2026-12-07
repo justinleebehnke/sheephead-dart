@@ -631,6 +631,22 @@ v9.1 controls of +0.57 and −0.10 on the same seeds: **+1.12 and +1.38**.
 The steal still uses the old strength (13+); the count has not been
 fitted to it.
 
+**A simpler J♦ rule for teaching, tried and not kept (v11, 2026-12-07).**
+"Count the J♦ 0; holding it you need 21 unless you deal" is the J♦ at
+0 / 0 / −5 / 0 by seat. One seat picking that way vs three v11, 12,000
+games, against all-v11 controls on the same seeds (−0.02, +0.08):
+
+| J♦ by seat (1st, 2nd, 3rd, dealer) | Seed 1 | Seed 2 |
+|---|---|---|
+| 0 / 0 / −5 / 0 (the simple rule) | −0.57 | −0.35 |
+| −1 / 0 / −5 / −1 (second seat only) | −0.42 | |
+| 0 / −3 / −5 / 0 (first and dealer only) | −0.17 | |
+
+Nearly all the loss is second seat: holding the J♦ there needs about 24
+from the other five cards, the most of any seat (one pass seen, two
+players still to be offered the steal). So the lessons teach the fitted
+values, pictured as "a little at the ends, a lot in the middle".
+
 ## Stealing and chopping by the count (v11, 2026-12-05)
 
 The same count as picking (trump 5, Q♣ 9, 7♦ and Q♠ 7, J♦ −1, fail ace or

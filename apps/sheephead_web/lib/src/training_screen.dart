@@ -17,13 +17,12 @@ const trainingLessons = [
   (id: 'follow', title: 'Following suit', isReady: true),
   (id: 'trick', title: 'Who won the trick', isReady: true),
   (id: 'points', title: 'Points', isReady: true),
-  (id: 'picking-basic', title: 'Picking: safest to riskiest', isReady: true),
-  (id: 'picking-intermediate', title: 'Picking: your seat', isReady: true),
+  (id: 'card-values', title: 'The count: card by card', isReady: true),
+  (id: 'count', title: 'The count: the whole hand', isReady: true),
+  (id: 'pick-count', title: 'Pick or pass by the count', isReady: true),
   (id: 'bury-basic', title: 'Burying', isReady: true),
   (id: 'partner-rules', title: 'Partner and chopping', isReady: true),
   (id: 'ready', title: 'Ready to play', isReady: true),
-  (id: 'picking-advanced', title: 'Picking: close calls', isReady: true),
-  (id: 'count', title: 'The pick count', isReady: true),
   (id: 'bury-close', title: 'Burying: close calls', isReady: true),
   (id: 'chop', title: 'When to chop', isReady: true),
   (id: 'trick-points', title: 'Points in the trick', isReady: true),
@@ -46,7 +45,7 @@ const trainingLessons = [
 ];
 
 /// The first lesson past the core path.
-const firstMasteryLesson = 'picking-advanced';
+const firstMasteryLesson = 'bury-close';
 
 /// Lessons that never hold back the ones after them: every mastery lesson.
 final optionalLessons = {
