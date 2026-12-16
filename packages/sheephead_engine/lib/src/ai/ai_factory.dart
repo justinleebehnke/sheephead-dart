@@ -20,6 +20,12 @@ import 'learned/play_encoder.dart';
 import 'learned/strongest_network.g.dart';
 import 'passive_ai.dart';
 import 'phase_advisor.dart';
+import 'principles/bank_sure_points.dart';
+import 'principles/equal_cards.dart';
+import 'principles/equal_cards.interface.dart';
+import 'principles/name_equal_cards.dart';
+import 'principles/picker_second_queen.dart';
+import 'principles/second_hand_low.dart';
 import 'principles/card_names.dart';
 import 'principles/count_pick_advisor.dart';
 import 'principles/pick_counter.dart';
@@ -39,6 +45,7 @@ import 'principles/picker_leads_jack.dart';
 import 'principles/shed_fewest_trump_points.dart';
 import 'principles/trump_in_for_friend.dart';
 import 'principles/lead_fail_ace.dart';
+import 'principles/keep_partner_card_hidden.dart';
 import 'principles/make_them_pay.dart';
 import 'principles/only_card.dart';
 import 'principles/partner_reader.dart';
@@ -47,6 +54,7 @@ import 'principles/partner_leads_trump.dart';
 import 'principles/picker_cashes_aces_when_enemies_out.dart';
 import 'principles/picker_cashes_boss.dart';
 import 'principles/picker_leads_high_trump.dart';
+import 'principles/picker_takes_a_trick.dart';
 import 'principles/principled_play_advisor.dart';
 import 'principles/safe_schmear.dart';
 import 'principles/table_reader.dart';
@@ -145,12 +153,45 @@ class AiFactory implements IAiFactory {
     );
   }
 
+  @override
+  IEqualCards createEqualCards(GameConfig config) {
+    final trump = TrumpEvaluator(config.trumpOrder);
+    return EqualCards(
+      CardValues(trump, TrickResolver(trump)),
+      config.partnerCard,
+    );
+  }
+
   IAdvisor _play(GameConfig config) {
     final trump = TrumpEvaluator(config.trumpOrder);
     final values = CardValues(trump, TrickResolver(trump));
     final names = CardNames(values);
-    // "Make them pay" adjusts the card the principles chose to trump with.
-    return MakeThemPay(_principled(config, values, names), trump);
+    // "Make them pay" adjusts the card the principles chose to trump with;
+    // a picker secretly holding the J♦ leads an equal card instead.
+    // Playing last to a trick it wins, it banks the richest winning card.
+    // Second to a trick: the picker takes 10+ points with a queen, not the
+    // A♦ or 10♦; a defender plays second hand low on a cheap one.
+    // Finally the hint names every card equal to the one chosen.
+    final reader = TableReader(config, values, PartnerReader(config, values));
+    return NameEqualCards(
+      SecondHandLow(
+        PickerSecondQueen(
+          BankSurePoints(
+            KeepPartnerCardHidden(
+              MakeThemPay(_principled(config, values, names), trump),
+              values,
+              config.partnerCard,
+            ),
+            values,
+          ),
+          reader,
+          values,
+        ),
+        reader,
+        values,
+      ),
+      EqualCards(values, config.partnerCard),
+    );
   }
 
   /// Order matters: the first principle that applies decides the card.
@@ -174,6 +215,8 @@ class AiFactory implements IAiFactory {
         DefenderLeadsTrump(values),
         LeadCheapest(values, names),
         // Following.
+        // A picker with no trick yet takes a sure one, even from a friend.
+        PickerTakesATrick(values),
         // Thou shalt not risk thine only schmear: a defender schmears only
         // to a friend at most 30% likely to be the hidden partner.
         SafeSchmear(values, names, isTrumpCounted: true, partnerDoubtLimit: 30),

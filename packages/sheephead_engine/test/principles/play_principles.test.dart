@@ -31,6 +31,7 @@ TableReadDto _read({
   List<Suit> ledSuits = const [],
   bool isWinnerUnbeatable = false,
   Map<PlayerId, int> partnerOdds = const {},
+  bool isTrickTaken = false,
 }) {
   final legalCards = cards(legal ?? hand);
   PlayedCardDto? winning;
@@ -70,6 +71,7 @@ TableReadDto _read({
       for (final MapEntry(:key, :value) in partnerOdds.entries)
         PartnerEstimateDto(playerId: key, percent: value, evidence: const []),
     ],
+    isTrickTaken: isTrickTaken,
   );
 }
 
@@ -783,6 +785,82 @@ void main() {
 
       // Then
       expect(_played(advice), card('AS'));
+    });
+  });
+
+  group('PickerTakesATrick', () {
+    // A friend leads, an enemy follows, the partner (right) is winning,
+    // and the picker plays last.
+    final trick = [_p(_left, 'AC'), _p(_across, '9C'), _p(_right, '8D')];
+    TableReadDto picker({
+      bool isTrickTaken = false,
+      List<PlayerId>? playersAfter,
+      String hand = 'AH QS JH 9D',
+      PlayRole role = PlayRole.picker,
+    }) => _read(
+      hand: hand,
+      trick: trick,
+      role: role,
+      friends: const [_right],
+      playersAfter: playersAfter ?? const [],
+      isTrickTaken: isTrickTaken,
+    );
+
+    test('a picker with no trick yet takes a sure one, as cheaply as they '
+        'can', () {
+      // When
+      final advice = const PickerTakesATrick(_values).advise(picker());
+
+      // Then
+      expect(_played(advice), card('9D'));
+    });
+
+    test('says the no-trick penalty is why', () {
+      // When
+      final advice = const PickerTakesATrick(_values).advise(picker());
+
+      // Then
+      expect(advice!.reasons.join(' '), contains('no trick'));
+    });
+
+    test('leaves it to the others once the picker has a trick', () {
+      // When
+      final advice = const PickerTakesATrick(
+        _values,
+      ).advise(picker(isTrickTaken: true));
+
+      // Then
+      expect(advice, isNull);
+    });
+
+    test('waits while someone still plays after the picker', () {
+      // When
+      final advice = const PickerTakesATrick(
+        _values,
+      ).advise(picker(playersAfter: const [_across]));
+
+      // Then
+      expect(advice, isNull);
+    });
+
+    test('is only for the picker', () {
+      // When
+      final advice = const PickerTakesATrick(
+        _values,
+      ).advise(picker(role: PlayRole.partner));
+
+      // Then
+      expect(advice, isNull);
+    });
+
+    test('stays out of it when the picker cannot win the trick', () {
+      // When
+      final advice = const PickerTakesATrick(
+        _values,
+      ).advise(picker(hand: 'AH 10S KH'));
+
+      // Then
+      expect(advice, isNull);
     });
   });
 

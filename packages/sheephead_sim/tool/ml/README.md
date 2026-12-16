@@ -9,10 +9,10 @@ into a working folder outside the repo (they write data files there):
 
 ```bash
 mkdir -p ~/ml && cd ~/ml
-for t in log label match duel disagree bench; do
+for t in log label match duplicate duel disagree bench; do
   dart compile exe ~/sheephead/packages/sheephead_sim/tool/ml/$t.dart -o $t
 done
-cp ~/sheephead/packages/sheephead_sim/tool/ml/{*.py,panel.sh} .
+cp ~/sheephead/packages/sheephead_sim/tool/ml/{*.py,*.sh} .
 ```
 
 Python needs PyTorch (CPU) and NumPy, e.g. `pip3 install --target pylib torch numpy`,
@@ -26,13 +26,16 @@ processes; training keeps data as uint8). Never run the test suites alongside.
 | File | What it does |
 |---|---|
 | `ml_common.dart` | The 280-feature encoder (identical to the engine's `PlayEncoder`) and a simple MLP loader. |
-| `players.dart` | Named card-play policies for duels and playouts: `v6`, variants (`v6nt`, `v6t70`, `v6lowlead`, `noisy`), `net:PATH`, and `v7:FLAGS` (see below). |
+| `players.dart` | Named card-play policies for duels and playouts: `v6`, variants (`v6nt`, `v6t70`, `v6lowlead`, `noisy`), `net:PATH`, `v7:FLAGS` (see below); `cur` (the shipped AI rebuilt, with `-take`/`-keep`/`-bank`/`-second`/`-pickq` to switch off a recent change and `@N` to trust partner reads from N%), `beginner`, and a `+noisy` suffix (15% random cards). |
 | `log.dart` | Logs v6's decisions as training data for the first (cloning) stage. |
 | `train.py` | Stage 1: train the network to copy v6. |
 | `label.dart` | Stage 2: for logged decisions, value every legal card by look-ahead (sampled deals consistent with what the player has seen, played out by policies). `label GAMES SEED OUT SAMPLES SELF POOL`. |
 | `train2.py` | Stage 2 training on look-ahead values: `TAU LAM OUT THREADS`, env `PRE` (label file prefix) and `INIT` (starting weights). |
 | `match.dart` | One candidate seat against three opponents: `match CAND OPP GAMES SEED`. |
-| `panel.sh` | Candidate vs a v6 (or `CTL=...`) control on the same seeds, against each opponent in `PANEL`; 4 processes. This is the duel. |
+| `panel.sh` | Candidate vs a v6 (or `CTL=...`) control on the same seeds, against each opponent in `PANEL`; 4 processes. The older duel: one seat, no interval. |
+| `duplicate.dart`, `duel.sh` | **The duel** (since 2026-12-08): `duel.sh CAND CTL [DEALS]`. Each deal is played with the candidate and the control in all four seats; prints mean ± 95% interval per opponent in `PANEL` (default: the robustness panel). |
+| `robust.sh` | `panel.sh` over the robustness panel (`cur`, `cur+noisy`, `beginner`, `cur@70`, `v7:…`). |
+| `triage.dart` | Prints flagged review scenarios as readable situations with v11+ look-ahead values, for sorting by hand. |
 | `disagree.dart` | Disagreement study: every seat plays the shipped rules AI; at each card decision the network is asked too; disagreements are valued by look-ahead and written as TSV. `disagree GAMES SEED OUT SAMPLES WEIGHTS [PLAYOUT_POLICY]`. |
 | `analyze_dis.py`, `dig.py` | Group and rank disagreements by situation and v6/v7 principle. |
 | `duel.dart`, `bench.dart` | Older duel and timing helpers. |
@@ -86,3 +89,21 @@ python3 analyze_dis.py 30 d
 python3 ~/sheephead/tool/export_network.py weights.json \
   ~/sheephead/packages/sheephead_engine/lib/src/ai/learned/strongest_network.g.dart
 ```
+
+## Counterfactual mining (`mine.dart`, `mine_report.dart`)
+
+For every decision the rules AI makes in a stand-alone hand, from every
+seat, `mine` replays the hand once per other option (AI playing on) and
+adds the gain to running totals per situation (role, position, who is
+winning, trick, card kinds; pick margin by seat; bury by what it gives
+up). Every alternative is counted, losses too, so a situation's mean is
+an honest estimate across deals rather than hindsight. Equal cards are
+skipped. About 0.4 s a deal (4 seats) per process.
+
+    for i in 0 1 2 3; do setsid nohup ./mine $((2000000 + i*100000)) 100000 \
+      mined/w$i.txt > mined/w$i.log 2>&1 < /dev/null & done
+    ./mine_report mined/w*.txt [--z 3.5] [--min 300] [--grep pick]
+
+Each file is rewritten every 200 deals, so the report works mid-run.
+Intervals are optimistic (same-deal alternatives correlate; thousands of
+situations tested), hence z 3.5: every line is a lead for `duel.sh`.

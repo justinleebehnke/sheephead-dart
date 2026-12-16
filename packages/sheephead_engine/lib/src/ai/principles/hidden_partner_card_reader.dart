@@ -48,6 +48,9 @@ class HiddenPartnerCardReader implements ITableReader {
       trumpVoids: r.trumpVoids,
       isWinnerSafe: r.isWinnerSafe,
       isPickerOutOfTrump: r.isPickerOutOfTrump,
+      isTrickTaken: r.isTrickTaken,
+      sidePoints: r.sidePoints,
+      enemyPoints: r.enemyPoints,
       areEnemiesOutOfTrump: r.areEnemiesOutOfTrump,
     );
   }

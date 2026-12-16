@@ -3,6 +3,7 @@ import '../game_observer.interface.dart';
 import '../game_session.interface.dart';
 import '../player_id.dart';
 import 'advisor.interface.dart';
+import 'principles/equal_cards.interface.dart';
 import 'ai_kind.dart';
 import 'sheephead_ai.interface.dart';
 
@@ -20,4 +21,8 @@ abstract interface class IAiFactory {
 
   /// The rules-based adviser behind [AiKind.rules], for coaching a human.
   IAdvisor createAdvisor(GameConfig config);
+
+  /// Which cards do exactly what a given card does, so a play equal to
+  /// the AI's counts as the AI's.
+  IEqualCards createEqualCards(GameConfig config);
 }

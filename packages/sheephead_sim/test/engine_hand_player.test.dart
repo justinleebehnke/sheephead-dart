@@ -22,6 +22,10 @@ class _SeedNotingAis implements IAiFactory {
 
   @override
   IAdvisor createAdvisor(GameConfig config) => _real.createAdvisor(config);
+
+  @override
+  IEqualCards createEqualCards(GameConfig config) =>
+      _real.createEqualCards(config);
 }
 
 void main() {

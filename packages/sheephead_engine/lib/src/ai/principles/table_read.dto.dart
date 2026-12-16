@@ -43,6 +43,9 @@ class TableReadDto {
     this.isWinnerSafe = false,
     this.isPickerOutOfTrump = false,
     this.areEnemiesOutOfTrump = false,
+    this.isTrickTaken = false,
+    this.sidePoints = 0,
+    this.enemyPoints = 0,
   });
 
   final PlayerId playerId;
@@ -121,4 +124,14 @@ class TableReadDto {
 
   /// Every other player not known to be a friend has shown out of trump.
   final bool areEnemiesOutOfTrump;
+
+  /// This player has taken a trick this hand.
+  final bool isTrickTaken;
+
+  /// Card points this player's side has taken in tricks (this player and
+  /// their friends), plus the picker's own bury.
+  final int sidePoints;
+
+  /// Card points everyone else has taken in tricks.
+  final int enemyPoints;
 }

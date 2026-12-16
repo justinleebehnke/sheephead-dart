@@ -19,6 +19,9 @@ class _Factory implements IAiFactory {
       _base.createPlayer(s, id, ai);
   @override
   IAdvisor createAdvisor(GameConfig c) => _base.createAdvisor(c);
+
+  @override
+  IEqualCards createEqualCards(GameConfig c) => _base.createEqualCards(c);
 }
 
 void main(List<String> a) {

@@ -78,6 +78,9 @@ class _CountFactory implements IAiFactory {
       _base.createPlayer(s, id, ai);
   @override
   IAdvisor createAdvisor(GameConfig c) => _base.createAdvisor(c);
+
+  @override
+  IEqualCards createEqualCards(GameConfig c) => _base.createEqualCards(c);
 }
 
 /// v10 (which picks by the count) with the environment's steal and chop.
@@ -91,6 +94,9 @@ class _V11Factory implements IAiFactory {
       _base.createPlayer(s, id, ai);
   @override
   IAdvisor createAdvisor(GameConfig c) => _base.createAdvisor(c);
+
+  @override
+  IEqualCards createEqualCards(GameConfig c) => _base.createEqualCards(c);
 }
 
 IAiFactory _factory(List<String> args) {

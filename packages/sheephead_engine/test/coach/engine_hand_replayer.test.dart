@@ -148,4 +148,26 @@ void main() {
     expect(bury.options, everyElement(isA<BuryCommandDto>()));
     expect(bury.options.length, anyOf(28, 56));
   });
+
+  test('playing a card equal to the AI\'s counts as playing the AI\'s '
+      'card', () {
+    // Given: at decision 6 the AI leads the Q♦, and the Q♠ is equal.
+    final moves = [
+      for (final d in aiLine.decisions.take(6)) d.played,
+      const PlayCardCommandDto(
+        playerId: PlayerId(seat),
+        card: Card(Suit.spades, Rank.queen),
+      ),
+    ];
+
+    // When
+    final replayed = replayer.replay(config, seed, seat, moves);
+
+    // Then
+    expect(
+      (replayed.decisions[6].aiChoice as PlayCardCommandDto).card,
+      const Card(Suit.diamonds, Rank.queen),
+    );
+    expect(replayed.decisions[6].isAsAi, isTrue);
+  });
 }

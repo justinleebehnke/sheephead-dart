@@ -53,6 +53,7 @@ TableReadDto _read({
   bool alone = false,
   bool isPartner = false,
   Map<PlayerId, int> odds = const {},
+  String bury = '',
 }) => _readerWith(odds).read(
   PlayerViewDto(
     id: _me,
@@ -61,6 +62,7 @@ TableReadDto _read({
     isIPicker: picker == _me,
     isIGoingAlone: picker == _me && alone,
     isIPartner: isPartner,
+    myBury: cards(bury),
     opponents: [
       _seat(_left, RelativeSeat.left, picker: picker == _left, alone: alone),
       _seat(
@@ -374,6 +376,74 @@ void main() {
         ], _left),
       ];
       expect(_read(history: history).friendThrowSuits, isEmpty);
+    });
+  });
+
+  group('tricks taken', () {
+    test('knows whether this player has taken a trick yet', () {
+      // Given
+      final mine = _taken([
+        _p(_me, 'QC'),
+        _p(_left, '9D'),
+        _p(_across, '8D'),
+        _p(_right, 'KD'),
+      ], _me);
+      final theirs = _taken([
+        _p(_left, 'AS'),
+        _p(_across, 'KS'),
+        _p(_right, '9S'),
+        _p(_me, '10S'),
+      ], _left);
+
+      // When
+      final none = _read(history: [theirs]);
+      final one = _read(history: [theirs, mine]);
+
+      // Then
+      expect(none.isTrickTaken, isFalse);
+      expect(one.isTrickTaken, isTrue);
+    });
+  });
+
+  group('points taken', () {
+    // The left took 25 (a defender's friend); the right took 15 (the picker).
+    final history = [
+      _taken([
+        _p(_left, 'AS'),
+        _p(_across, '10S'),
+        _p(_right, '9S'),
+        _p(_me, 'KH'),
+      ], _left),
+      _taken([
+        _p(_right, 'QC'),
+        _p(_me, '10D'),
+        _p(_left, '9D'),
+        _p(_across, 'JC'),
+      ], _right),
+    ];
+
+    test("a defender counts their side's points and the picker's", () {
+      // When
+      final read = _read(hand: 'AH 9H', history: history);
+
+      // Then
+      expect(read.sidePoints, 25);
+      expect(read.enemyPoints, 15);
+    });
+
+    test('the picker counts their own bury for their side', () {
+      // When
+      final read = _read(
+        hand: 'AH 9H',
+        history: history,
+        picker: _me,
+        alone: true,
+        bury: 'AC 10H',
+      );
+
+      // Then
+      expect(read.sidePoints, 21);
+      expect(read.enemyPoints, 40);
     });
   });
 

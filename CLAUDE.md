@@ -423,15 +423,23 @@ crack/recrack doublers; bury-legality rules.
 - Provide a `RandomAi` baseline and a headless simulation runner (seeded) to
   benchmark any rules-based AI against random over large samples. AI changes
   should be validated by simulation, not vibes.
-- Benchmark a candidate principle as a seeded duel: one AI with the change
-  against three of the current best, 12,000 games. Keep it only if it wins
-  points. A Monte Carlo look-ahead player is the occasional final exam and a
-  source of ideas, never the routine test.
+- Benchmark a candidate as a **duplicate-deal duel** (`sheephead_sim/tool/ml/
+  duel.sh`): every deal is played with the candidate and with the current
+  AI in each of the four seats, against the same opponents, so seat and card
+  luck cancel. Report the mean difference a game **with its 95% confidence
+  interval**; never claim a gain from a few hundred games.
+- Run it against the **robustness panel**, opponent types that each break
+  one of our assumptions: the current AI, a careless player, a beginner who
+  reads nothing, an over-reader, an older version. Keep a change only if
+  it gains against the current AI and loses to none of them (no interval
+  wholly below zero). Self-play alone overfits: a rule can beat our own AI
+  and lose to people. A Monte Carlo look-ahead player is the occasional
+  final exam and a source of ideas, never the routine test.
 - The **daily-match oracle** (`sheephead_sim/tool/daily_oracle.dart`) brute-
   forces every line one seat can take through a stand-alone hand against
   the AI; its `explain` mode is a source of candidates (v8 and v9 came from
   it). Most of its gaps are hindsight, so a lead still has to win a duel.
-- A principle that duels as **no effect** (within noise) may still ship when
+- A principle that duels as **no effect** (its interval spans zero) may still ship when
   it teaches classic, explainable play; record it as "shipped for teaching"
   in `AI_PRINCIPLES.md`. One that loses points never ships.
 

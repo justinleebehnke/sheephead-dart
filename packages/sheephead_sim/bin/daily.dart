@@ -29,7 +29,7 @@ void main(List<String> args) {
   );
   final day = DayChooser(
     oracle,
-    aiVersion: 'v11',
+    aiVersion: 'v16',
   ).choose(args[0], first, count);
   stdout.writeln(jsonEncode(const DailyDayCodec().encodeDay(day)));
 }

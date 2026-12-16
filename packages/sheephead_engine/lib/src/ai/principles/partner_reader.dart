@@ -265,8 +265,8 @@ class PartnerReader implements IPartnerReader {
         if (winning.playerId == picker && beats) {
           weights[id] = weights[id]! / beatPickerWeight;
           evidence[id]!.add(
-            'Took trick $number away from the picker with the '
-            '${play.card.label}: acting like a defender.',
+            "Beat the picker's ${winning.card.label} with the "
+            '${play.card.label} in trick $number: acting like a defender.',
           );
         } else if (winning.playerId == picker && points >= 10) {
           weights[id] = weights[id]! * schmearWeight;

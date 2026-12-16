@@ -212,6 +212,24 @@ class TableReader implements ITableReader {
         for (final id in others)
           if (!friends.contains(id)) id,
       ].every(trumpVoids.contains),
+      isTrickTaken: phase.history.any((t) => t.winnerId == view.id),
+      sidePoints:
+          view.myBury.fold(0, (s, c) => s + _values.points(c)) +
+          _pointsTaken(phase, (id) => id == view.id || friends.contains(id)),
+      enemyPoints: _pointsTaken(
+        phase,
+        (id) => id != view.id && !friends.contains(id),
+      ),
     );
   }
+
+  /// Card points in the tricks won by players [isCounted] picks.
+  int _pointsTaken(
+    TrickPlayPhaseViewDto phase,
+    bool Function(PlayerId) isCounted,
+  ) => [
+    for (final t in phase.history)
+      if (isCounted(t.winnerId))
+        for (final p in t.plays) _values.points(p.card),
+  ].fold(0, (s, n) => s + n);
 }

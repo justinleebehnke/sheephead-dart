@@ -158,6 +158,20 @@ void main() {
     expect(odds[_left]!.evidence.first, contains('acting like a defender'));
   });
 
+  test('beating the picker says only what happened, not who took it', () {
+    // Given: the picker leads, left beats it, across overtakes left.
+    final trick = [_p(_right, 'AD'), _p(_me, '9S'), _p(_left, 'JS')];
+
+    // When
+    final odds = _estimate(trick: [...trick, _p(_across, 'QH')]);
+
+    // Then
+    expect(
+      odds[_left]!.evidence.first,
+      "Beat the picker's A♦ with the J♠ in trick 1: acting like a defender.",
+    );
+  });
+
   test(
     'feeding points to a trick the picker is losing looks like a defender',
     () {

@@ -1115,22 +1115,6 @@ class _SeatName extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // The seat's part in words, beside its tokens, so nobody
-                // has to remember who picked or decode a drawing.
-                if (!isInline)
-                  if (seatRole(tokens, isPassed: isPassed) case final role?)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Text(
-                        role,
-                        key: const Key('seat-role'),
-                        style: TextStyle(
-                          color: isToAct ? Colors.black87 : Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
                 TokenRow(tokens: tokens, size: _tokenSize(context)),
                 if (pile case final points?)
                   Padding(
@@ -1210,10 +1194,26 @@ class _Seat extends StatelessWidget {
           ),
           // A dial while it is in doubt; once known, the J♦ token (or
           // nothing) says it instead.
+          // The seat's part in words, or while the partner is in doubt a
+          // dial. A seat with a part is never in doubt, so they share one
+          // line and the tokens above keep their size.
           SizedBox(
             height: 24,
             child: e == null || !isPartnerUncertain(e.percent)
-                ? null
+                ? switch (seatRole(tokens, isPassed: isPassed)) {
+                    final role? => FittedBox(
+                      child: Text(
+                        role,
+                        key: const Key('seat-role'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    null => null,
+                  }
                 // Labelled, so the dial reads as a question.
                 : GestureDetector(
                     onTap: () => _showEvidence(context, name, e),

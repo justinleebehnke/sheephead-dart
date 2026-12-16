@@ -380,6 +380,55 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 
 ---
 
+## Epic R — A robust, teachable AI (decided 2026-12-08)
+
+> Goal: an AI that is strong against people, not just against copies of
+> itself, and whose every gain is a rule a player can learn. Every change
+> is measured as a duplicate-deal duel with a confidence interval, against
+> a panel of opponent types, and recorded in `AI_PRINCIPLES.md` (kept and
+> rejected alike, with their intervals). No self-play RL or search-based
+> play: strong but unexplainable, and prone to private signals.
+
+- [x] **R.1** *Duplicate duels with confidence intervals.*
+      `tool/ml/duplicate.dart` + `duel.sh`: each deal played with the
+      candidate and the control in all four seats; mean ± 95% interval per
+      opponent type. *Done:* an identical candidate scores exactly 0.
+- [x] **R.2** *Robustness panel.* Opponent types `cur` (shipped AI),
+      `cur+noisy` (15% random cards), `beginner` (simple habits, reads
+      nothing), `cur@70` (over-reader), `v7:…` (older version); `cur-take`,
+      `cur-keep`, `cur-bank` switch off each recent change.
+- [x] **R.3** *Re-check v12–v14 on the panel* (2026-12-08, duplicate
+      duels with 95% intervals). Taking a trick (+0.02 to +0.12) and banking
+      points (+0.06 to +0.63) gain against every opponent. Hiding the J♦
+      lost to beginners (−0.47) and v7 (−0.30); narrowed to equal cards it
+      gains +0.30 to +0.41 against readers and loses to no one.
+- [ ] **R.4** *A frozen benchmark:* fixed deal seeds and fixed opponent
+      bots that never change as the AI improves, run on every new version
+      to show progress over time.
+- [ ] **R.5** *A partner belief model:* refit the partner reader's
+      evidence weights to simulated hands where the truth is known, kept as
+      simple weights so it still explains itself (better "Partner?" dial
+      and hints). Include smaller schmears, e.g. a king thrown on the
+      picker's trick (feedback 2026-12-07). Later: who holds which unseen
+      trump.
+- [ ] **R.6** *More from the points read:* give up the pointless 7♦ late
+      when points decide the hand; a lone picker leading the A♦ vs the 7♦
+      (triage 2026-12-07). Already tried: win the trick that crosses a
+      line (lost).
+- [ ] **R.7** *Mixed tables:* duels with uneven opponents (e.g. two
+      careless players and one good one), as at a family table.
+- [ ] **R.8** *Learn people's habits from archived games:* pick rates,
+      leads, schmears; model the beginner opponent on them, and find hands
+      where people beat the AI seats or ignored a hint and did better.
+- [ ] **R.9** *Triage after every version:* regenerate the review
+      scenarios, run `tool/ml/triage.dart` over the flags, sort noise from
+      patterns, duel the patterns.
+- [ ] **R.10** *Check feedback 2026-12-07 #4:* does a defender overtake a
+      winning friend against a lone picker with no enemy behind?
+- [ ] **R.11** *Invariant fuzzing:* millions of random games asserting
+      every hand's points sum to 120, every play is legal, scores balance.
+      Check what the engine tests already cover first.
+
 ## Epic S — Online play (engine behind an HTTP + WebSocket API)
 
 > Milestone: friends play together from their own machines; empty seats can be
@@ -766,6 +815,11 @@ nothing hidden can leak, nothing known can be left out.
         "Ready to play" on picking.
   About 15 s a question for 3 stars. A lesson already earned stays open
   when a new one is put before it.
+  - [ ] **C.6d** *The J♦ is its whole value:* say outright in the card-by-card
+        lesson that the J♦ is not also counted as a trump (−5 in third seat,
+        not 5 − 5), and include J♦ hands in the whole-hand lesson (a
+        regular counted Q♥ Q♦ J♦ 10♦ K♣ 10♠ in third seat as 16, not 11,
+        2026-12-08).
 - [x] **C.7** *Burying, basic* (core): the bury counts for the picker;
       don't bury trump; when burying points is safe.
 - [x] **C.8** *Partner and chopping, the rules* (core): the J♦ holder is

@@ -120,8 +120,9 @@ void main() {
         await (await game().playToday(session))!.letTheComputerPlayItOut();
       }
 
-      // Then: the scores the computer gets on these seeds (AI v10)
-      expect(await game().myDailyScores(session), [2, -6, -3, 2]);
+      // Then: the scores the computer gets on these seeds (the rules AI as
+      // of 2026-12-10; a change to its play may change them)
+      expect(await game().myDailyScores(session), [2, -6, -3, -1]);
       expect(await game().playToday(session), isNull);
     });
 

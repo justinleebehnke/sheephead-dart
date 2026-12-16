@@ -10,9 +10,13 @@ near-tie, the maintainer's rules decide.
 Burying and stealing are still `guide`'s throughout. Picking is `guide`'s
 plus the one J♦ filter below (principle 0).
 
-## The current standard: v11 (`AiKind.rules`, 2026-12-05)
+## The current standard: v16 (`AiKind.rules`, 2026-12-10)
 
-Each version is the last plus changes that won a 12,000-game duel:
+Each version is the last plus changes that won a 12,000-game duel. **From
+2026-12-08 the duel is a duplicate-deal duel with a 95% confidence
+interval, run against the robustness panel** (`tool/ml/duel.sh`; see
+CLAUDE.md and `BACKLOG.md` Epic R); the results before v15 used the older
+one-seat method:
 
 | Version | Adds | Duel vs previous |
 |---|---|---|
@@ -23,6 +27,11 @@ Each version is the last plus changes that won a 12,000-game duel:
 | v9.1 | **Thou shalt not risk thine only schmear**: a defender schmears only to a friend at most 30% likely to be the hidden partner (`SafeSchmear.partnerDoubtLimit`) | +0.017, within noise: **shipped for teaching** |
 | v10 | **Pick by the count** (`CountPickAdvisor`), replacing the guide's pick shapes and the seat adjuster; see "Picking by a count" below | +1.12, +1.38 (two seed sets) |
 | v11 | **Steal and chop by the count** (`StealAdvisor`, `GuideBuryAdvisor.chopCounts`): steal at 33+; chop when the six cards kept count 32+ (33+ after picking second); see "Stealing and chopping by the count" below | +2.10, +1.98, +2.02, +2.36 (four seed sets) |
+| v12 | **A picker takes a trick** (`PickerTakesATrick`): a picker with no trick yet, playing last to a trick they can win, takes it with their cheapest winning card, even from a friend; see "A picker takes a trick" below | +0.11, +0.10 (two seed sets) |
+| v13 | **Keep the J♦ hidden** (`KeepPartnerCardHidden`): a picker secretly holding the J♦ leads an equal card instead (same points, no unseen card ranked between, e.g. the J♥); narrowed 2026-12-08; see "Keep the J♦ hidden" below | +0.54, +0.66 (two seed sets) |
+| v14 | **Bank sure points** (`BankSurePoints`): playing last to a trick it wins, win with the richest winning card, never a queen, jack or the 7♦; see "The points target" below | +0.69, +0.53 (two seed sets) |
+| v15 | v14 with **Keep the J♦ hidden** narrowed to equal cards (see "Keep the J♦ hidden", *Narrowed*) | +0.39 ±0.09 vs `cur`; loses to no panel opponent |
+| v16 | **Second hand low** (`SecondHandLow`) and **the picker takes a rich trick second with a queen** (`PickerSecondQueen`), both from counterfactual mining; see "Counterfactual mining" | +0.53 ±0.05 and +0.33 ±0.10 vs `cur`; neither loses to any panel opponent |
 
 v8 and v9 came from the **daily-match oracle**
 (`packages/sheephead_sim/tool/daily_oracle.dart`): brute-force every line
@@ -385,7 +394,7 @@ as opponents and as the paired control):
 | F. Defender leads the suit a friend threw off | −0.02 (no effect) |
 | G. Defender trumps with a jack, not a low diamond, with an enemy behind | +0.00 (no effect) |
 | H. The hidden partner never plays the J♦ while another card will do | −0.22 |
-| K. A picker secretly holding the J♦ never leads it as their jack, keeping it hidden (raised by the maintainer, 2026-12-02: leading it on trick one reads unlike human play) | −0.13 |
+| K. A picker secretly holding the J♦ never leads it as their jack, keeping it hidden (raised by the maintainer, 2026-12-02: leading it on trick one reads unlike human play) | −0.13 (but **+0.54/+0.66 against v12**, whose defenders read the partner: shipped as v13) |
 
 L is the instructive one: a jack usually beats the low diamonds the defenders
 hold, so the picker keeps the lead and can draw trump again; an 8♦ hands the
@@ -671,3 +680,120 @@ v11 lost in duels, both looser (20/21/15/14: −0.02 to −0.13 below control)
 and stricter (21/22/16/14: −0.2; 22/22/17/15: −0.5), so the pick count
 stays 21/21/16/14.
 
+## A picker takes a trick (v12, 2026-12-07)
+
+From a triage of the 75 card plays flagged as v11 "mistakes" in the review
+scenarios (`~/sheephead-backups/scenarios-v11/triage-2026-12-07.txt`, made
+with `tool/ml/triage.dart`, which re-scores each flag by look-ahead played
+out with v11). Eight of the flags shared one shape: the picker plays last,
+a friend (often the revealed partner) is winning, and v11 schmears an ace or
+ten. In all eight the picker had taken no trick, so the schmear costs the
+no-trick penalty, 4 to each of three players: look-ahead's gaps were 4 to 11
+points.
+
+`PickerTakesATrick`: a picker (or stealer) with no trick yet, playing last
+to a trick they can win, takes it with their cheapest winning card. Duels
+(one candidate seat against three v11, 12,000 games, against an all-v11
+control on the same seeds): **+0.112** (seed 900000) and **+0.101** (seed
+950000). Small because the situation is rare, but consistent, and it
+teaches a rule of the house: take a trick yourself before you feed your
+partner.
+
+Not yet tried: the same when the picker is not last but would surely win;
+banking the A♦/10♦ when winning for sure ("candidate B" in the triage).
+
+## Keep the J♦ hidden (v13, 2026-12-08)
+
+Player feedback (2026-12-07): "leading the Jack of diamonds ... just
+revealed to everyone that he is going alone." v7's candidate K had tried
+this and lost (−0.13), with the caution that v7's defenders read nothing
+from the J♦ staying hidden. Since v9.1 they do: a defender schmears only
+to a friend at most 30% likely to be the hidden partner. While the J♦ is
+unseen, each defender has to suspect the others, so they hold back their
+points; leading it on trick one gives that away for nothing.
+
+`KeepPartnerCardHidden` wraps the card play: a picker who holds the J♦
+without having announced going alone, about to lead it, leads the lowest
+other jack instead (else the lowest other trump); with no other trump the
+J♦ is led. Duels (one candidate seat against three v12, 12,000 games,
+against an all-v12 control on the same seeds): **+0.543** (seed 900000) and
+**+0.655** (seed 950000).
+
+Part of the gain depends on the opponents reading the partner the way v12's
+defenders do; people who read the table should be fooled the same way, but
+the size may differ.
+
+**Narrowed (2026-12-08).** The duplicate-deal duel against the robustness
+panel (3,000 deals each, v14 against v14 without it, 95% intervals) found
+the first version losing to players who read nothing: beginner
+**−0.47 ±0.10**, older AI v7 **−0.30 ±0.12** (against `cur` +0.59 ±0.16).
+Swapping the J♦ for a weaker trump, or for a stronger jack, gives up real
+trick-taking power, and only the hiding pays it back. Now it swaps only for
+an **equal card**: a trump worth the same points with no unseen card ranked
+between it and the J♦ (in hand, buried or played), nearest first; otherwise
+it leads the J♦. Same panel: `cur` **+0.39 ±0.09**, `cur+noisy`
+**+0.30 ±0.07**, beginner **0.00 ±0.00** (equal cards change nothing for a
+player who reads nothing, as it should), `cur@70` **+0.41 ±0.09**, v7
+**+0.02 ±0.01**. Kept: no loss to anyone.
+
+## The points target (v14, 2026-12-08)
+
+The v11 triage (candidate B) showed v11 choosing among trump by rank alone,
+blind to card points and to the scoring lines. The table read now counts
+the points each side has taken (`TableReadDto.sidePoints`, `enemyPoints`;
+the picker's own bury counts for their side). Two candidates, each one seat
+against three v13, 12,000 games, against an all-v13 control:
+
+| Candidate | Duel vs v13 |
+|---|---|
+| **B1. Bank sure points** (`BankSurePoints`): playing last with a card that wins, win with the richest winning card (A♦, 10♦, K♦, or a fail ace or ten following suit), never a queen, jack or the 7♦ | **+0.686, +0.530: kept (v14)** |
+| B2. Win the trick that crosses a line: following with an enemy still to play, if taking this trick carries my side past its next line (picking side 31/61/91, defenders 30/60/90), win with the strongest winning card | −0.495, −0.648 |
+
+B2 is "win as cheaply as you can" lost again in a new form: spending a top
+trump to make sure of a line costs more later than the line is worth.
+Still to try with the points read: giving up the pointless 7♦ late in a
+hand when points decide it, and the picker's alone lead of the A♦ vs the
+7♦ (both from the triage).
+
+
+## Counterfactual mining (2026-12-09)
+
+`sheephead_sim/tool/ml/mine.dart` replays every v15 decision in stand-alone
+hands once per alternative (the AI playing on) and totals the gain per
+situation: role, position, who is winning, points on the table, trick,
+card kinds. Every alternative counts, losses too, so a situation's mean is
+an estimate across deals rather than hindsight. 68,800 deals (×4 seats);
+`mine_report` ranks the situations clearing zero at z 3.5. The top four
+were duelled (duplicate deals, robustness panel, 3,000 deals each,
+95% intervals):
+
+| Candidate | cur | noisy | beginner | cur@70 | v7 | |
+|---|---|---|---|---|---|---|
+| **Second hand low** (below) | +0.53 ±0.05 | +0.50 ±0.06 | +0.48 ±0.06 | +0.54 ±0.05 | +0.51 ±0.05 | kept |
+| Picker second takes 10+ with a queen, not the A♦/10♦ | +0.33 ±0.10 | +0.26 ±0.10 | +0.04 ±0.05 | +0.32 ±0.10 | +0.31 ±0.10 | passes |
+| Defender doesn't lead a fail ace into a picker last | +0.15 ±0.05 | +0.15 ±0.05 | +0.02 ±0.04 | +0.15 ±0.05 | +0.15 ±0.05 | passes |
+| A lone picker leads queens, not lower trump | +0.12 ±0.18 | +0.24 ±0.17 | **−0.77 ±0.09** | +0.12 ±0.18 | +0.13 ±0.18 | rejected |
+
+The miner's per-decision gains overstate a rule's worth in whole games
+(the lone-picker rule mined at +0.4 to +3.7 a decision): mining finds
+leads, the duel decides.
+
+## Second hand low (2026-12-09)
+
+`SecondHandLow` wraps the card play: a defender second to a trick an enemy
+is winning, with under 10 points on it, about to take it with a queen or
+better, plays their lowest low diamond instead (a trump below the jacks
+worth under 10); with none it keeps the queen. Two players still to play
+can overtrump, and there is little to win, so the queen is better saved.
+Gains against every opponent type, beginners included, so it does not
+rest on anyone reading the table.
+
+## The picker takes a rich trick second with a queen (2026-12-10)
+
+`PickerSecondQueen` wraps the card play: the picker second to a trick an
+enemy is winning, with 10 or more points on it, about to take it with the
+A♦ or 10♦, takes it with their lowest queen or better instead; with none
+it keeps the diamond. Two players still to play could overtrump, and the
+diamond's own 10 or 11 points would go with the trick. Duels +0.26 to
++0.33 against the AI opponents and no effect against beginners (see
+"Counterfactual mining").

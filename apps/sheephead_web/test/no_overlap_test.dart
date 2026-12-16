@@ -10,6 +10,7 @@ import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'package:sheephead_web/src/badge_strip.dart';
 import 'package:sheephead_web/src/card_widget.dart';
 import 'package:sheephead_web/src/game_client.interface.dart';
+import 'package:sheephead_web/src/seat_tokens.dart';
 import 'package:sheephead_web/src/table_controller.dart';
 import 'package:sheephead_web/src/table_screen.dart';
 
@@ -228,6 +229,19 @@ void main() {
         for (final card in played) {
           expect(_overlaps(r, card), isFalse, reason: 'a pile overlaps');
         }
+      }
+      // A seat's words never shrink its tokens: the picker's role reads,
+      // and tokens give way only a little, to a trick pile on a phone.
+      expect(find.byKey(const Key('seat-role')), findsOneWidget);
+      final tokenSize = size.height < 560 ? 36.0 : 44.0;
+      for (final row in find.byType(TokenRow).evaluate()) {
+        final r = tester.getRect(find.byWidget(row.widget));
+        if (r.height == 0) continue;
+        expect(
+          r.height,
+          greaterThanOrEqualTo(tokenSize * 2 / 3),
+          reason: 'seat tokens shrank to ${r.height}',
+        );
       }
       // A long name gives way: the score is never cut off.
       expect(find.text(' +24'), findsOneWidget);

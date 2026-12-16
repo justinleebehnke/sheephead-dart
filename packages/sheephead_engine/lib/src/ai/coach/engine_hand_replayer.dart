@@ -5,6 +5,7 @@ import '../../phase_view.dto.dart';
 import '../../player_id.dart';
 import '../../player_view.dto.dart';
 import '../advisor.interface.dart';
+import '../principles/equal_cards.interface.dart';
 import '../ai_factory.interface.dart';
 import '../ai_kind.dart';
 import '../sheephead_ai.interface.dart';
@@ -37,6 +38,7 @@ class EngineHandReplayer implements IHandReplayer {
     final watched = _Watched(
       aiFor(seat),
       _ais.createAdvisor(config),
+      _ais.createEqualCards(config),
       moves,
       switchAt,
     );
@@ -60,10 +62,11 @@ class EngineHandReplayer implements IHandReplayer {
 /// Plays the player's moves (until [_switchAt], if set), the AI's after;
 /// notes at each decision what the AI would have done.
 class _Watched implements ISheepheadAi {
-  _Watched(this._ai, this._advisor, this._moves, this._switchAt);
+  _Watched(this._ai, this._advisor, this._equal, this._moves, this._switchAt);
 
   final ISheepheadAi _ai;
   final IAdvisor _advisor;
+  final IEqualCards _equal;
   final List<CommandDto> _moves;
   final int? _switchAt;
   final decisions = <ReplayedDecisionDto>[];
@@ -83,7 +86,7 @@ class _Watched implements ISheepheadAi {
       ReplayedDecisionDto(
         played: played,
         aiChoice: aiChoice,
-        isAsAi: _same(played, aiChoice),
+        isAsAi: _same(played, aiChoice) || _isEqual(played, aiChoice, view),
         summary: explains ? advice.summary : '',
         reasons: explains ? advice.reasons : const [],
         options: options,
@@ -91,6 +94,17 @@ class _Watched implements ISheepheadAi {
     );
     return played;
   }
+
+  /// A card equal to the AI's (see [IEqualCards]) does what the AI's does.
+  bool _isEqual(CommandDto played, CommandDto aiChoice, PlayerViewDto view) =>
+      switch ((played, aiChoice)) {
+        (
+          PlayCardCommandDto(card: final x),
+          PlayCardCommandDto(card: final y),
+        ) =>
+          _equal.equalTo(y, view).contains(x),
+        _ => false,
+      };
 
   static bool _same(CommandDto a, CommandDto b) => switch ((a, b)) {
     (PickCommandDto(), PickCommandDto()) ||
