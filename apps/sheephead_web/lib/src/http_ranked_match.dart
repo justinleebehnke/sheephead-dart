@@ -50,9 +50,22 @@ class HttpRankedMatch implements IRankedMatch {
       final response = await http.get(url).timeout(_wait);
       if (response.statusCode != 200) return null;
       return switch (jsonDecode(response.body)) {
-        {'length': final int length, 'hands': final List<Object?> hands} =>
+        {
+          'length': final int length,
+          'hands': final List<Object?> hands,
+          'rating': {
+            'hands': final int rated,
+            'perHand': final num perHand,
+            'isProvisional': final bool isProvisional,
+          },
+        } =>
           RankedMatchDto(
             length: length,
+            rating: RankedRatingDto(
+              hands: rated,
+              perHand: perHand.toDouble(),
+              isProvisional: isProvisional,
+            ),
             hands: [
               for (final hand in hands)
                 if (hand case {
@@ -69,6 +82,46 @@ class HttpRankedMatch implements IRankedMatch {
                   ),
             ],
           ),
+        _ => null,
+      };
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<List<RankedStandingRowDto>?> standings(
+    String session, {
+    required bool allTime,
+  }) async {
+    try {
+      final url = _server.replace(
+        path: '/ranked/standings',
+        queryParameters: {
+          'session': session,
+          'period': allTime ? 'all' : 'week',
+        },
+      );
+      final response = await http.get(url).timeout(_wait);
+      if (response.statusCode != 200) return null;
+      return switch (jsonDecode(response.body)) {
+        {'rows': final List<Object?> rows} => [
+          for (final row in rows)
+            if (row case {
+              'place': final int place,
+              'name': final String name,
+              'hands': final int hands,
+              'perHand': final num perHand,
+              'isMe': final bool isMe,
+            })
+              RankedStandingRowDto(
+                place: place,
+                name: name,
+                hands: hands,
+                perHand: perHand.toDouble(),
+                isMe: isMe,
+              ),
+        ],
         _ => null,
       };
     } on Object {

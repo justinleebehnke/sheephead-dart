@@ -6,7 +6,18 @@ import 'package:sheephead_web/src/ranked_match.interface.dart';
 import 'package:sheephead_web/src/ranked_match_screen.dart';
 
 class _FakeRanked implements IRankedMatch {
-  _FakeRanked(this.hands, {this.isDown = false, this.left = const {}});
+  _FakeRanked(
+    this.hands, {
+    this.isDown = false,
+    this.left = const {},
+    this.rating = const RankedRatingDto(
+      hands: 0,
+      perHand: 0,
+      isProvisional: true,
+    ),
+  });
+
+  final RankedRatingDto rating;
 
   /// Each finished hand's (points, ai).
   final List<(int, int)> hands;
@@ -28,10 +39,17 @@ class _FakeRanked implements IRankedMatch {
   }
 
   @override
+  Future<List<RankedStandingRowDto>?> standings(
+    String session, {
+    required bool allTime,
+  }) async => const [];
+
+  @override
   Future<RankedMatchDto?> match(String session) async => isDown
       ? null
       : RankedMatchDto(
           length: 20,
+          rating: rating,
           hands: [
             for (final (i, (points, ai)) in hands.indexed)
               RankedHandDto(
@@ -134,6 +152,69 @@ void main() {
     expect(find.text('Start a new match'), findsOneWidget);
   });
 
+  testWidgets('a provisional rating says how many hands it is over', (
+    tester,
+  ) async {
+    // When
+    await _show(
+      tester,
+      _FakeRanked(
+        [(1, 4)],
+        rating: const RankedRatingDto(
+          hands: 1,
+          perHand: -3,
+          isProvisional: true,
+        ),
+      ),
+    );
+
+    // Then
+    expect(
+      find.text('Rating −3.0 a hand · provisional, 1 of 100 hands'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a settled rating says how many hands it is over', (
+    tester,
+  ) async {
+    // When
+    await _show(
+      tester,
+      _FakeRanked(
+        [(4, 4)],
+        rating: const RankedRatingDto(
+          hands: 250,
+          perHand: 0.44,
+          isProvisional: false,
+        ),
+      ),
+    );
+
+    // Then
+    expect(find.text('Rating +0.4 a hand over 250 hands'), findsOneWidget);
+  });
+
+  testWidgets('before any hand there is no rating to show', (tester) async {
+    // When
+    await _show(tester, _FakeRanked([]));
+
+    // Then
+    expect(find.textContaining('Rating'), findsNothing);
+  });
+
+  testWidgets('the standings are a tap away', (tester) async {
+    // Given
+    await _show(tester, _FakeRanked([]));
+
+    // When
+    await tester.tap(find.byKey(const Key('ranked-standings')));
+    await tester.pumpAndSettle();
+
+    // Then
+    expect(find.text('Ranked standings'), findsOneWidget);
+  });
+
   testWidgets('a hand the player left says so', (tester) async {
     // When
     await _show(tester, _FakeRanked([(2, 1), (4, 4)], left: {1}));
@@ -159,7 +240,17 @@ void main() {
     addTearDown(tester.view.reset);
 
     // When
-    await _show(tester, _FakeRanked([for (var i = 0; i < 20; i++) (-12, 9)]));
+    await _show(
+      tester,
+      _FakeRanked(
+        [for (var i = 0; i < 20; i++) (-12, 9)],
+        rating: const RankedRatingDto(
+          hands: 99,
+          perHand: -21,
+          isProvisional: true,
+        ),
+      ),
+    );
 
     // Then
     expect(tester.takeException(), isNull);

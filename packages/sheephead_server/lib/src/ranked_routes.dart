@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shelf/shelf.dart';
 
+import 'daily_results.dto.dart';
+import 'name_desk.interface.dart';
 import 'ranked_tables.interface.dart';
 import 'routes.interface.dart';
 import 'sign_in_desk.interface.dart';
@@ -13,13 +15,19 @@ import 'sign_in_desk.interface.dart';
 ///                                  403 if not signed in, 503 if the
 ///                                  server is full
 ///     GET  /ranked/match?session=  → 200 {length, hands: [{points, ai,
-///                                  vsAi, hasLeft}…]}: the player's
-///                                  current match; 403 if not signed in
+///                                  vsAi, hasLeft}…], rating: {hands,
+///                                  perHand, isProvisional}}: the
+///                                  player's current match and rating;
+///                                  403 if not signed in
+///     GET  /ranked/standings?session=&period=week|all → 200 {rows:
+///                                  [{place, name, hands, perHand,
+///                                  isMe}…]}; 403 if not signed in
 class RankedRoutes implements IRoutes {
-  const RankedRoutes(this._accounts, this._tables);
+  const RankedRoutes(this._accounts, this._tables, this._names);
 
   final ISignInDesk _accounts;
   final IRankedTables _tables;
+  final INameDesk _names;
 
   @override
   Future<Response?> route(Request request) async {
@@ -52,6 +60,7 @@ class RankedRoutes implements IRoutes {
         return _json(403, {'error': 'Sign in to see your match.'});
       }
       final match = _tables.match(email);
+      final rating = _tables.rating(email);
       return _json(200, {
         'length': match.length,
         'hands': [
@@ -63,10 +72,43 @@ class RankedRoutes implements IRoutes {
               'hasLeft': hand.hasLeft,
             },
         ],
+        'rating': {
+          'hands': rating.hands,
+          'perHand': rating.perHand,
+          'isProvisional': rating.isProvisional,
+        },
+      });
+    }
+    if (request.url.pathSegments case [
+      'ranked',
+      'standings',
+    ] when request.method == 'GET') {
+      final query = request.url.queryParameters;
+      final email = _accounts.emailFor(query['session'] ?? '');
+      if (email == null) {
+        return _json(403, {'error': 'Sign in to see the standings.'});
+      }
+      final period = query['period'] == 'all'
+          ? StandingsPeriod.allTime
+          : StandingsPeriod.week;
+      return _json(200, {
+        'rows': [
+          for (final row in _tables.standings(email, period))
+            {
+              'place': row.place,
+              'name': _names.nameFor(row.email) ?? _unnamed,
+              'hands': row.hands,
+              'perHand': row.perHand,
+              'isMe': row.isMe,
+            },
+        ],
       });
     }
     return null;
   }
+
+  /// Shown for a player who has chosen no name.
+  static const _unnamed = 'A player';
 
   Future<Map<String, Object?>> _body(Request request) async {
     try {

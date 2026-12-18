@@ -1,5 +1,7 @@
 import 'ai_scorer.interface.dart';
+import 'clock.interface.dart';
 import 'create_table_request.dto.dart';
+import 'daily_results.dto.dart';
 import 'game_table.interface.dart';
 import 'leave_watch.interface.dart';
 import 'ranked_match.dto.dart';
@@ -18,6 +20,7 @@ class RankedTables implements IRankedTables {
     this._scorer,
     this._seeds,
     this._leaving,
+    this._clock,
   ) {
     // Hands left unfinished before a restart: keep their scores when they
     // end, like any other.
@@ -37,6 +40,7 @@ class RankedTables implements IRankedTables {
   final IAiScorer _scorer;
   final ISeedSource _seeds;
   final ILeaveWatch _leaving;
+  final IClock _clock;
 
   /// Hands in a match: 5 rounds of 4 (Epic K.1).
   static const _length = 20;
@@ -44,6 +48,20 @@ class RankedTables implements IRankedTables {
   /// Points against the AI lost by leaving a hand for the computer to
   /// finish (Epic K.4).
   static const _leavingPenalty = 3;
+
+  /// The rating is over this many recent hands: 20 matches (Epic K.1).
+  static const _window = 400;
+
+  /// Hands before a rating is more than provisional: about enough to tell
+  /// a beginner from the AI (Epic K.1).
+  static const _settledAt = 100;
+
+  /// Hands finished this week to be placed on the week's standings: one
+  /// match.
+  static const _fewestThisWeek = 20;
+
+  /// How many lead the standings, shown to everyone.
+  static const _top = 10;
 
   @override
   RankedPlayResult play(String email) {
@@ -145,6 +163,7 @@ class RankedTables implements IRankedTables {
       'code': sat.seat.code,
       'points': points,
       'ai': ai,
+      'at': _clock.now().toUtc().toIso8601String(),
     });
     return _hand(sat, points, ai);
   }
@@ -161,6 +180,15 @@ class RankedTables implements IRankedTables {
       hasLeft: hasLeft,
     );
   }
+
+  /// Whether [sat]'s hand was scored at or after [from].
+  bool _isScoredSince(_Sat sat, DateTime from) => _store.all().any(
+    (r) =>
+        r['kind'] == 'rankedScore' &&
+        r['code'] == sat.seat.code &&
+        r['at'] is String &&
+        !DateTime.parse(r['at']! as String).isBefore(from),
+  );
 
   /// Where [email] has sat for ranked hands, in order.
   List<_Sat> _seats(String email) =>
@@ -198,6 +226,84 @@ class RankedTables implements IRankedTables {
           if (sat.match == current) ?_scoreOf(sat),
       ],
     );
+  }
+
+  @override
+  RankedRatingDto rating(String email) {
+    final all = [for (final sat in _seats(email)) ?_scoreOf(sat)];
+    final hands = all.length > _window
+        ? all.sublist(all.length - _window)
+        : all;
+    return RankedRatingDto(
+      hands: hands.length,
+      perHand: _average(hands),
+      isProvisional: hands.length < _settledAt,
+    );
+  }
+
+  @override
+  List<RankedStandingRowDto> standings(String email, StandingsPeriod period) {
+    final players = {
+      for (final r in _store.all())
+        if (r case {'kind': 'rankedSeat', 'email': final String e}) e,
+    };
+    final placed =
+        [
+          for (final player in players)
+            if (_standing(player, period) case final standing?)
+              (player, standing),
+        ]..sort((a, b) {
+          final byAvg = b.$2.perHand.compareTo(a.$2.perHand);
+          return byAvg != 0 ? byAvg : a.$1.compareTo(b.$1);
+        });
+    final me = placed.indexWhere((p) => p.$1 == email);
+    return [
+      for (final (i, (player, standing)) in placed.indexed)
+        if (i < _top || (me >= 0 && (i - me).abs() <= 1))
+          RankedStandingRowDto(
+            place:
+                1 + placed.where((p) => p.$2.perHand > standing.perHand).length,
+            email: player,
+            hands: standing.hands,
+            perHand: standing.perHand,
+            isMe: player == email,
+          ),
+    ];
+  }
+
+  /// [email]'s hands and average a hand over [period], or null if they
+  /// have too few hands to be placed in it.
+  RankedRatingDto? _standing(String email, StandingsPeriod period) {
+    switch (period) {
+      case StandingsPeriod.allTime:
+        final settled = rating(email);
+        return settled.isProvisional ? null : settled;
+      case StandingsPeriod.week:
+        final hands = [
+          for (final sat in _seats(email))
+            if (_isScoredSince(sat, _monday())) ?_scoreOf(sat),
+        ];
+        if (hands.length < _fewestThisWeek) return null;
+        return RankedRatingDto(
+          hands: hands.length,
+          perHand: _average(hands),
+          isProvisional: false,
+        );
+    }
+  }
+
+  /// Points against the AI a hand; 0 for no hands.
+  double _average(List<RankedHandDto> hands) =>
+      hands.isEmpty ? 0 : hands.fold(0, (a, h) => a + h.vsAi) / hands.length;
+
+  /// The Monday that began this week (UTC).
+  DateTime _monday() {
+    final now = _clock.now().toUtc();
+    return DateTime.utc(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: now.weekday - DateTime.monday));
   }
 }
 

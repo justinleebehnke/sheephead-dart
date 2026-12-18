@@ -1,3 +1,4 @@
+import 'daily_results.dto.dart';
 import 'ranked_match.dto.dart';
 
 /// What a player gets on asking to play their ranked match.
@@ -34,4 +35,12 @@ abstract interface class IRankedTables {
 
   /// The player's current (or just finished) match.
   RankedMatchDto match(String email);
+
+  /// The player's rating over their recent finished hands.
+  RankedRatingDto rating(String email);
+
+  /// Players placed over [period] by their average a hand against the AI:
+  /// this week's hands, or each one's rating. The top ten, and [email]
+  /// with those either side.
+  List<RankedStandingRowDto> standings(String email, StandingsPeriod period);
 }

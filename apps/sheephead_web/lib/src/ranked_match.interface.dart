@@ -10,4 +10,11 @@ abstract interface class IRankedMatch {
   /// The player's current match; null if the server refuses or can't be
   /// asked.
   Future<RankedMatchDto?> match(String session);
+
+  /// The ranked standings, this week's or all time; null if the server
+  /// refuses or can't be asked.
+  Future<List<RankedStandingRowDto>?> standings(
+    String session, {
+    required bool allTime,
+  });
 }

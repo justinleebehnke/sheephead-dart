@@ -104,5 +104,58 @@ void main() {
     // Then
     final hand = match!.hands.single;
     expect((hand.points, hand.vsAi, hand.hasLeft), (hand.ai, -3, true));
+    expect(
+      (match.rating.hands, match.rating.perHand, match.rating.isProvisional),
+      (1, -3.0, true),
+    );
+  });
+
+  test(
+    'a signed-in player gets the standings; with no one placed, none',
+    () async {
+      // Given
+      final session = await signIn();
+
+      // When
+      final week = await ranked.standings(session, allTime: false);
+      final allTime = await ranked.standings(session, allTime: true);
+
+      // Then
+      expect(week, isEmpty);
+      expect(allTime, isEmpty);
+    },
+  );
+
+  test('a player who finishes a match this week is on its standings', () async {
+    // Given
+    final session = await signIn();
+    for (var hand = 1; hand <= 20; hand++) {
+      final ticket = (await ranked.play(session))!;
+      final client = await GameFactory(
+        server.baseUri,
+        _Seats()..remember(ticket.code, ticket.token),
+      ).lobby().sitDown(ticket.code, 'You');
+      await client.setAutopilot(on: true);
+      var match = await ranked.match(session);
+      for (var i = 0; i < 100 && match!.hands.length < hand; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        match = await ranked.match(session);
+      }
+      client.close();
+    }
+
+    // When
+    final week = (await ranked.standings(session, allTime: false))!;
+
+    // Then
+    expect(
+      [for (final r in week) (r.place, r.name, r.hands, r.perHand, r.isMe)],
+      [(1, 'A player', 20, -3.0, true)],
+    );
+  });
+
+  test('someone not signed in gets no standings', () async {
+    // Then
+    expect(await ranked.standings('no', allTime: false), isNull);
   });
 }

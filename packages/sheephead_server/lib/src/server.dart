@@ -153,7 +153,9 @@ Future<IRunningServer> startServer({
           ),
           RandomSeedSource(Random.secure()),
           GraceLeaveWatch(const DartTurnTimers(), rankedGrace),
+          clock,
         ),
+        names,
       ),
       DailyPlayRoutes(
         accounts,

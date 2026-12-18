@@ -708,9 +708,11 @@ which the sim may now use.
       minutes, or who hands their seat to the computer, has left: the AI
       finishes the hand and it counts, less 3 against the AI, marked
       "left". Coming back within the grace keeps the seat.
-- [ ] **K.5** *A rating.* Average points against the AI a hand over a
-      window of recent ranked hands (from K.1), shown as a number with
-      "provisional" until enough hands; its own weekly and all-time boards.
+- [x] **K.5** *A rating.* (2026-12-18) Average points against the AI a
+      hand over the last 400 ranked hands, "provisional" under 100, shown
+      on the match screen. Standings ›: this week (average over the
+      week's hands, 20 to be placed) and all time (the rating, once
+      settled); top ten plus me with neighbours, ties share a place.
       Tier names (Lamb → … → Grand Shepherd) only later, cut from the real
       spread of ratings.
 - [ ] **K.6** *Tournament mode,* modelled on the Gaylord, MN tournament

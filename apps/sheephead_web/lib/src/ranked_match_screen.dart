@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'daily_match.dto.dart';
 import 'ranked_match.dto.dart';
 import 'ranked_match.interface.dart';
+import 'ranked_standings_screen.dart';
 import 'score_text.dart';
 
 /// The player's ranked match: how far ahead or behind the AI they are,
@@ -75,6 +76,7 @@ class _RankedMatchScreenState extends State<RankedMatchScreen> {
                     '${signedScore(match.hands.fold(0, (a, h) => a + h.vsAi))} vs the AI',
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
+                  if (match.rating.hands > 0) Text(_ratingText(match.rating)),
                   Text(
                     'Your points less what our AI scored with the same '
                     'cards, from the same seat. Leave a hand and our AI '
@@ -94,7 +96,11 @@ class _RankedMatchScreenState extends State<RankedMatchScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  TextButton(
+                    key: const Key('ranked-standings'),
+                    onPressed: _standings,
+                    child: const Text('Standings ›'),
+                  ),
                   Expanded(
                     child: ListView(
                       children: [
@@ -117,4 +123,17 @@ class _RankedMatchScreenState extends State<RankedMatchScreen> {
             ),
     );
   }
+
+  /// "Rating +0.4 a hand over 250 hands", or how far a provisional one has
+  /// to go.
+  String _ratingText(RankedRatingDto rating) =>
+      'Rating ${signedScore(rating.perHand, 1)} a hand'
+      '${rating.isProvisional ? ' · provisional, ${rating.hands} of 100 hands' : ' over ${rating.hands} hands'}';
+
+  void _standings() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          RankedStandingsScreen(ranked: widget.ranked, session: widget.session),
+    ),
+  );
 }

@@ -110,10 +110,51 @@ void main() {
       },
     );
 
+    test('a player is rated by their average against the AI a hand, '
+        'provisional at first', () async {
+      // Given
+      final session = await signIn('ann@example.com');
+      await (await game().playRanked(session))!.letTheComputerPlayItOut();
+
+      // When
+      final rating = (await game().myRankedMatch(session))!.rating;
+
+      // Then
+      expect(
+        (rating.hands, rating.perHand, rating.isProvisional),
+        (1, -3.0, true),
+      );
+    });
+
+    test('a player who finishes a match this week is on this week\'s '
+        'standings, by name, but not yet all time', () async {
+      // Given
+      final session = await signIn('ann@example.com');
+      await game().chooseName(session, 'Ann');
+      for (var i = 0; i < 20; i++) {
+        await (await game().playRanked(session))!.letTheComputerPlayItOut();
+      }
+
+      // When
+      final week = (await game().rankedStandings(session, thisWeek: true))!;
+      final allTime = (await game().rankedStandings(session, thisWeek: false))!;
+
+      // Then
+      expect(
+        [for (final r in week) (r.place, r.name, r.hands, r.perHand, r.isMe)],
+        [(1, 'Ann', 20, -3.0, true)],
+      );
+      expect(allTime, isEmpty);
+    });
+
     test('someone not signed in cannot play', () async {
       // Then
       expect(await game().playRanked('not-a-session'), isNull);
       expect(await game().myRankedMatch('not-a-session'), isNull);
+      expect(
+        await game().rankedStandings('not-a-session', thisWeek: true),
+        isNull,
+      );
     });
   });
 }

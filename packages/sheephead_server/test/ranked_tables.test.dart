@@ -58,8 +58,11 @@ class _FakeRegistry implements ITableRegistry {
 
 /// The AI scores the seed's last digit less the seat.
 class _FakeScorer implements IAiScorer {
+  /// When set, the AI scores this on every hand instead.
+  int? always;
+
   @override
-  int aiPoints(int seed, int seat) => seed % 10 - seat;
+  int aiPoints(int seed, int seat) => always ?? seed % 10 - seat;
 }
 
 /// Seeds 101, 102, 103, …
@@ -83,18 +86,29 @@ class _FakeLeaveWatch implements ILeaveWatch {
   void leave(String code) => _onLeft[code]!();
 }
 
+/// Time set by the test: 2026-12-18 is a Friday.
+class _FakeClock implements IClock {
+  DateTime time = DateTime.utc(2026, 12, 18, 12);
+  @override
+  DateTime now() => time;
+}
+
 void main() {
   late _FakeRegistry registry;
   late MemoryRecordStore store;
   late _FakeLeaveWatch leaving;
+  late _FakeScorer scorer;
+  late _FakeClock clock;
   late RankedTables tables;
 
   RankedTables build() =>
-      RankedTables(registry, store, _FakeScorer(), _FakeSeeds(), leaving);
+      RankedTables(registry, store, scorer, _FakeSeeds(), leaving, clock);
 
   setUp(() {
     registry = _FakeRegistry();
     leaving = _FakeLeaveWatch();
+    scorer = _FakeScorer();
+    clock = _FakeClock();
     store = MemoryRecordStore();
     tables = build();
   });
@@ -319,5 +333,184 @@ void main() {
 
     // Then
     expect(leaving.watched, [(seat.code, seat.seat)]);
+  });
+
+  /// [email] finishes [count] hands, each [vsAi] against the AI.
+  void finishHands(String email, int count, int vsAi) {
+    scorer.always = 0;
+    for (var i = 0; i < count; i++) {
+      finishHand(email, vsAi);
+      tables.match(email);
+    }
+  }
+
+  group('the rating', () {
+    test('a player with no hands has no rating yet', () {
+      // When
+      final rating = tables.rating('ann@example.com');
+
+      // Then
+      expect(
+        (rating.hands, rating.perHand, rating.isProvisional),
+        (0, 0.0, true),
+      );
+    });
+
+    test('is the average a hand against the AI', () {
+      // Given
+      finishHands('ann@example.com', 2, 3);
+      finishHands('ann@example.com', 1, -3);
+
+      // When
+      final rating = tables.rating('ann@example.com');
+
+      // Then
+      expect((rating.hands, rating.perHand), (3, 1.0));
+    });
+
+    test('runs across matches', () {
+      // Given
+      finishHands('ann@example.com', 25, 2);
+
+      // When
+      final rating = tables.rating('ann@example.com');
+
+      // Then
+      expect((rating.hands, rating.perHand), (25, 2.0));
+    });
+
+    test('counts only the last 400 hands', () {
+      // Given
+      finishHands('ann@example.com', 20, -5);
+      finishHands('ann@example.com', 400, 1);
+
+      // When
+      final rating = tables.rating('ann@example.com');
+
+      // Then
+      expect((rating.hands, rating.perHand), (400, 1.0));
+    });
+
+    test('is provisional below 100 hands', () {
+      // Given
+      finishHands('ann@example.com', 99, 1);
+
+      // When
+      final rating = tables.rating('ann@example.com');
+
+      // Then
+      expect(rating.isProvisional, isTrue);
+    });
+
+    test('is settled from 100 hands', () {
+      // Given
+      finishHands('ann@example.com', 100, 1);
+
+      // When
+      final rating = tables.rating('ann@example.com');
+
+      // Then
+      expect(rating.isProvisional, isFalse);
+    });
+
+    test('leaves out a hand still being played', () {
+      // Given
+      finishHands('ann@example.com', 1, 2);
+      tables.play('ann@example.com');
+
+      // When
+      final rating = tables.rating('ann@example.com');
+
+      // Then
+      expect(rating.hands, 1);
+    });
+  });
+
+  group('the standings', () {
+    List<(int, String, int, double, bool)> rowsOf(
+      String email,
+      StandingsPeriod period,
+    ) => [
+      for (final r in tables.standings(email, period))
+        (r.place, r.email, r.hands, r.perHand, r.isMe),
+    ];
+
+    test('this week places no one before they finish 20 hands', () {
+      // Given
+      finishHands('ann@example.com', 19, 2);
+
+      // When
+      final rows = rowsOf('ann@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(rows, isEmpty);
+    });
+
+    test('this week places a player by their average a hand this week', () {
+      // Given
+      finishHands('ann@example.com', 20, 2);
+
+      // When
+      final rows = rowsOf('ann@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(rows, [(1, 'ann@example.com', 20, 2.0, true)]);
+    });
+
+    test('this week starts on Monday', () {
+      // Given
+      clock.time = DateTime.utc(2026, 12, 13, 23);
+      finishHands('ann@example.com', 20, -4);
+      clock.time = DateTime.utc(2026, 12, 14);
+      finishHands('ann@example.com', 20, 1);
+
+      // When
+      final rows = rowsOf('ann@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(rows, [(1, 'ann@example.com', 20, 1.0, true)]);
+    });
+
+    test('all time places a player once their rating is settled, by it', () {
+      // Given
+      finishHands('ann@example.com', 99, 1);
+      finishHands('bob@example.com', 100, 2);
+
+      // When
+      final rows = rowsOf('ann@example.com', StandingsPeriod.allTime);
+
+      // Then
+      expect(rows, [(1, 'bob@example.com', 100, 2.0, false)]);
+    });
+
+    test('the best average leads, and equal averages share a place', () {
+      // Given
+      finishHands('ann@example.com', 20, 1);
+      finishHands('bob@example.com', 20, 3);
+      finishHands('cal@example.com', 20, 1);
+
+      // When
+      final rows = rowsOf('cal@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(rows, [
+        (1, 'bob@example.com', 20, 3.0, false),
+        (2, 'ann@example.com', 20, 1.0, false),
+        (2, 'cal@example.com', 20, 1.0, true),
+      ]);
+    });
+
+    test('shows the top ten, and the player with those either side', () {
+      // Given: 13 players, p00 best … p12 worst
+      for (var i = 0; i < 13; i++) {
+        finishHands('p${'$i'.padLeft(2, '0')}@example.com', 20, 20 - i);
+      }
+
+      // When
+      final rows = rowsOf('p12@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(rows.map((r) => r.$1), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13]);
+    });
   });
 }

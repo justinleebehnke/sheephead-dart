@@ -22,3 +22,37 @@ class RankedMatchDto {
   final int length;
   final List<RankedHandDto> hands;
 }
+
+/// A player's rating: points against the AI a hand, over their recent
+/// ranked hands.
+class RankedRatingDto {
+  const RankedRatingDto({
+    required this.hands,
+    required this.perHand,
+    required this.isProvisional,
+  });
+
+  /// Hands the rating is over.
+  final int hands;
+  final double perHand;
+
+  /// Too few hands yet to tell players apart.
+  final bool isProvisional;
+}
+
+/// One row of the ranked standings: a player's place, hands and average
+/// a hand against the AI over the period.
+class RankedStandingRowDto {
+  const RankedStandingRowDto({
+    required this.place,
+    required this.email,
+    required this.hands,
+    required this.perHand,
+    required this.isMe,
+  });
+  final int place;
+  final String email;
+  final int hands;
+  final double perHand;
+  final bool isMe;
+}

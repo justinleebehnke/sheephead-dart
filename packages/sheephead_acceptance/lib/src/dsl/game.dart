@@ -252,7 +252,41 @@ class Game {
           'hasLeft': final bool hasLeft,
         })
           RankedHand(points: points, ai: ai, vsAi: vsAi, hasLeft: hasLeft),
-    ]);
+    ], _ratingOf(response.body['rating']));
+  }
+
+  RankedRating _ratingOf(Object? json) => switch (json) {
+    {
+      'hands': final int hands,
+      'perHand': final num perHand,
+      'isProvisional': final bool isProvisional,
+    } =>
+      RankedRating(hands, perHand.toDouble(), isProvisional: isProvisional),
+    _ => throw StateError('No rating in $json'),
+  };
+
+  /// The ranked standings as the signed-in player sees them: this week's
+  /// or all time. Null if refused.
+  Future<List<RankedStandingRow>?> rankedStandings(
+    String session, {
+    required bool thisWeek,
+  }) async {
+    final period = thisWeek ? 'week' : 'all';
+    final response = await driver.get(
+      '/ranked/standings?session=$session&period=$period',
+    );
+    if (response.status != 200) return null;
+    return [
+      for (final row in response.body['rows']! as List)
+        if (row case {
+          'place': final int place,
+          'name': final String name,
+          'hands': final int hands,
+          'perHand': final num perHand,
+          'isMe': final bool isMe,
+        })
+          RankedStandingRow(place, name, hands, perHand.toDouble(), isMe: isMe),
+    ];
   }
 
   /// Waits (up to a few seconds) for the player's latest ranked hand to be
@@ -310,11 +344,36 @@ class DailyResults {
 
 /// A ranked match: see [Game.myRankedMatch].
 class RankedMatch {
-  RankedMatch(this.length, this.hands);
+  RankedMatch(this.length, this.hands, this.rating);
 
   /// How many hands the match has.
   final int length;
   final List<RankedHand> hands;
+  final RankedRating rating;
+}
+
+/// One row of the ranked standings: see [Game.rankedStandings].
+class RankedStandingRow {
+  RankedStandingRow(
+    this.place,
+    this.name,
+    this.hands,
+    this.perHand, {
+    required this.isMe,
+  });
+  final int place;
+  final String name;
+  final int hands;
+  final double perHand;
+  final bool isMe;
+}
+
+/// A player's rating: points against the AI a hand over recent hands.
+class RankedRating {
+  RankedRating(this.hands, this.perHand, {required this.isProvisional});
+  final int hands;
+  final double perHand;
+  final bool isProvisional;
 }
 
 /// One finished ranked hand: the player's points, the AI's from the same
