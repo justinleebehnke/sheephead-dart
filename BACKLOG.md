@@ -677,10 +677,23 @@ which the sim may now use.
 > need screening for skill, not solving. Casual play (offline, helps on)
 > counts for nothing.
 
-- [ ] **K.1** *How long is a fair match?* A seeded simulation of ranked
-      hands: the spread of points-against-the-AI a hand, for players of
-      different strengths, and so how many hands tell them apart. Sets the
-      match length and the rating window from data.
+- [x] **K.1** *How long is a fair match?* (2026-12-18,
+      `sheephead_sim/tool/ml/ranked_variance.dart`: 20,000 one-hand deals
+      a player, one seat against three of the current AI, then the AI in
+      that seat.) Per hand, points against the AI:
+
+      | Player | mean | spread (sd) | hands like the AI's |
+      |---|---|---|---|
+      | AI with 15% random cards | −0.17 | 2.6 | 91% |
+      | Novice (25% random) | −0.70 | 5.3 | 80% |
+      | Beginner (reads nothing) | −0.95 | 5.3 | 65% |
+
+      Raw points spread 6.4–7.1 a hand, so scoring against the AI needs
+      1.6× (weak players) to 6× (near the AI) fewer hands. A rating within
+      ±0.5 a hand (95%) takes ~250–430 hands; telling a beginner from the
+      AI ~120, a novice ~220, a near-AI player ~900. One 20-hand match is
+      mostly noise (±2.3): **a match of 20 hands, rated over the last 20
+      matches (400 hands)**, as first planned.
 - [ ] **K.2** *A pool of ranked hands.* Hands screened offline for skill
       (the daily match's skill-gap screen, without the oracle), uploaded in
       batches by the maintainer. Everyone draws from the same ordered pool
