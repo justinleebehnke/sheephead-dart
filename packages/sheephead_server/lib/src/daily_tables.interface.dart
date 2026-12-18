@@ -47,6 +47,10 @@ abstract interface class IDailyTables {
   /// Every match [email] has finished, newest first, against the AI.
   DailyHistoryDto history(String email);
 
+  /// Everyone who finished enough days in [period], best average against
+  /// the AI first: the top ten, and [email] with their neighbours.
+  List<StandingRowDto> standings(String email, StandingsPeriod period);
+
   /// Today's leaderboard for [email]: everyone who finished, best total
   /// first, the top ten and the player with their neighbours. Null until
   /// the player has finished the day.

@@ -25,6 +25,11 @@ import 'sign_in_desk.interface.dart';
 ///                                  bestStreak}: every day the player
 ///                                  finished, newest first; 403 if not
 ///                                  signed in
+///     GET  /daily/standings?session=&period=week|all → 200 {rows:
+///                                  [{place, name, days, avgVsAi, isMe}…]}:
+///                                  by average points against the AI, this
+///                                  week (the default) or all time; 403 if
+///                                  not signed in
 ///     GET  /daily/leaderboard?session= → 200 {rows: [{place, name, total,
 ///                                  hands, isMe}…]}: by chosen name, never
 ///                                  email; 409 until the player finishes
@@ -77,6 +82,31 @@ class DailyPlayRoutes implements IRoutes {
         'avgVsAi': history.avgVsAi,
         'streak': history.streak,
         'bestStreak': history.bestStreak,
+      });
+    }
+    if (request.url.pathSegments case [
+      'daily',
+      'standings',
+    ] when request.method == 'GET') {
+      final query = request.url.queryParameters;
+      final email = _accounts.emailFor(query['session'] ?? '');
+      if (email == null) {
+        return _json(403, {'error': 'Sign in to see the standings.'});
+      }
+      final period = query['period'] == 'all'
+          ? StandingsPeriod.allTime
+          : StandingsPeriod.week;
+      return _json(200, {
+        'rows': [
+          for (final row in _tables.standings(email, period))
+            {
+              'place': row.place,
+              'name': _names.nameFor(row.email) ?? _unnamed,
+              'days': row.days,
+              'avgVsAi': row.avgVsAi,
+              'isMe': row.isMe,
+            },
+        ],
       });
     }
     if (request.url.pathSegments case [

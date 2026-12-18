@@ -172,6 +172,30 @@ class Game {
     );
   }
 
+  /// The standings by average points against the AI: this week's, or all
+  /// time. Null if the server refuses.
+  Future<List<StandingRow>?> standings(
+    String session, {
+    required bool thisWeek,
+  }) async {
+    final period = thisWeek ? 'week' : 'all';
+    final response = await driver.get(
+      '/daily/standings?session=$session&period=$period',
+    );
+    if (response.status != 200) return null;
+    return [
+      for (final row in response.body['rows']! as List)
+        if (row case {
+          'place': final int place,
+          'name': final String name,
+          'days': final int days,
+          'avgVsAi': final num avg,
+          'isMe': final bool isMe,
+        })
+          StandingRow(place, name, days, avg.toDouble(), isMe: isMe),
+    ];
+  }
+
   /// The signed-in player's every finished daily match, newest first,
   /// with their points beside the AI's. Null if the server refuses.
   Future<DailyHistory?> myDailyHistory(String session) async {
@@ -236,6 +260,26 @@ class DailyResults {
 
   /// Days in a row the player has finished the whole match.
   final int streak;
+}
+
+/// One row of the standings: see [Game.standings].
+class StandingRow {
+  StandingRow(
+    this.place,
+    this.name,
+    this.days,
+    this.avgVsAi, {
+    this.isMe = false,
+  });
+  final int place;
+  final String name;
+  final int days;
+  final double avgVsAi;
+  final bool isMe;
+
+  @override
+  String toString() =>
+      '$place. $name $avgVsAi over $days${isMe ? ' (me)' : ''}';
 }
 
 /// A player's finished daily matches: see [Game.myDailyHistory].

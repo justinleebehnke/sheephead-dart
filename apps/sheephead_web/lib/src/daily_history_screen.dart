@@ -19,9 +19,32 @@ class DailyHistoryScreen extends StatefulWidget {
   State<DailyHistoryScreen> createState() => _DailyHistoryScreenState();
 }
 
+enum _View { me, week, allTime }
+
 class _DailyHistoryScreenState extends State<DailyHistoryScreen> {
   var _loading = true;
   DailyHistoryDto? _history;
+  var _view = _View.me;
+  List<StandingRowDto>? _rows;
+  var _rowsLoading = false;
+
+  Future<void> _show(_View view) async {
+    setState(() {
+      _view = view;
+      _rows = null;
+      _rowsLoading = view != _View.me;
+    });
+    if (view == _View.me) return;
+    final rows = await widget.daily.standings(
+      widget.session,
+      allTime: view == _View.allTime,
+    );
+    if (!mounted || _view != view) return;
+    setState(() {
+      _rowsLoading = false;
+      _rows = rows;
+    });
+  }
 
   @override
   void initState() {
@@ -40,64 +63,121 @@ class _DailyHistoryScreenState extends State<DailyHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final history = _history;
     return Scaffold(
       appBar: AppBar(title: const Text('My results')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : history == null
-          ? const Center(child: Text('Couldn\'t load your history.'))
-          : history.days.isEmpty
-          ? const Center(
-              child: Text('Finish a daily match to start your history.'),
-            )
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${_signed(history.avgVsAi, 1)} vs the AI',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  Text(
-                    'Your points a day less what our AI scored with the '
-                    'same cards.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${history.daysPlayed} '
-                    '${history.daysPlayed == 1 ? 'day' : 'days'} played',
-                  ),
-                  Text(
-                    '🔥 ${history.streak}-day streak · '
-                    'best ${history.bestStreak}',
-                  ),
-                  const SizedBox(height: 16),
-                  _Bars(history.days.reversed.toList()),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: ListView(
-                      key: const Key('history-days'),
-                      children: [
-                        for (final day in history.days)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Text(
-                              '${_dateOf(day.date)} · ${_points(day.points)} '
-                              '(AI ${_points(day.ai)}) · '
-                              '${_signed(day.vsAi, 0)}',
-                              key: const Key('history-day'),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: SegmentedButton<_View>(
+              segments: const [
+                ButtonSegment(value: _View.me, label: Text('Me')),
+                ButtonSegment(value: _View.week, label: Text('This week')),
+                ButtonSegment(value: _View.allTime, label: Text('All time')),
+              ],
+              selected: {_view},
+              showSelectedIcon: false,
+              onSelectionChanged: (picked) => _show(picked.single),
             ),
+          ),
+          Expanded(
+            child: _view == _View.me ? _mine(context) : _standings(context),
+          ),
+        ],
+      ),
     );
+  }
+
+  Widget _standings(BuildContext context) {
+    final rows = _rows;
+    if (_rowsLoading) return const Center(child: CircularProgressIndicator());
+    if (rows == null) {
+      return const Center(child: Text('Couldn\'t load the standings.'));
+    }
+    if (rows.isEmpty) {
+      return Center(
+        child: Text(
+          _view == _View.week
+              ? 'Finish 3 days this week to be placed.'
+              : 'Finish 5 days to be placed.',
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        for (final row in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Text(
+              '${row.place}. ${row.name} · ${_signed(row.avgVsAi, 1)} · '
+              '${row.days} days',
+              key: const Key('standing-row'),
+              style: row.isMe
+                  ? const TextStyle(fontWeight: FontWeight.bold)
+                  : null,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _mine(BuildContext context) {
+    final history = _history;
+    return _loading
+        ? const Center(child: CircularProgressIndicator())
+        : history == null
+        ? const Center(child: Text('Couldn\'t load your history.'))
+        : history.days.isEmpty
+        ? const Center(
+            child: Text('Finish a daily match to start your history.'),
+          )
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_signed(history.avgVsAi, 1)} vs the AI',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                Text(
+                  'Your points a day less what our AI scored with the '
+                  'same cards.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '${history.daysPlayed} '
+                  '${history.daysPlayed == 1 ? 'day' : 'days'} played',
+                ),
+                Text(
+                  '🔥 ${history.streak}-day streak · '
+                  'best ${history.bestStreak}',
+                ),
+                const SizedBox(height: 16),
+                _Bars(history.days.reversed.toList()),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ListView(
+                    key: const Key('history-days'),
+                    children: [
+                      for (final day in history.days)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Text(
+                            '${_dateOf(day.date)} · ${_points(day.points)} '
+                            '(AI ${_points(day.ai)}) · '
+                            '${_signed(day.vsAi, 0)}',
+                            key: const Key('history-day'),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
   }
 }
 

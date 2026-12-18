@@ -19,6 +19,28 @@ class _FakeTables implements IDailyTables {
   String? askedFor;
   var isRanked = true;
   String? historyFor;
+  StandingsPeriod? standingsFor;
+  @override
+  List<StandingRowDto> standings(String email, StandingsPeriod period) {
+    standingsFor = period;
+    return const [
+      StandingRowDto(
+        place: 1,
+        email: 'bo@example.com',
+        days: 3,
+        avgVsAi: 2.5,
+        isMe: false,
+      ),
+      StandingRowDto(
+        place: 2,
+        email: 'ann@example.com',
+        days: 4,
+        avgVsAi: -1,
+        isMe: true,
+      ),
+    ];
+  }
+
   @override
   DailyHistoryDto history(String email) {
     historyFor = email;
@@ -254,6 +276,55 @@ void main() {
     final response = await _send(
       _seat,
       Request('GET', Uri.parse('http://x/daily/history?session=no')),
+    );
+
+    // Then
+    expect(response!.$1, 403);
+  });
+
+  test('the standings show names, never emails, for the period asked', () async {
+    // Given
+    final tables = _FakeTables(_seat);
+
+    // When
+    final response = await _send(
+      _seat,
+      Request(
+        'GET',
+        Uri.parse('http://x/daily/standings?session=s1&period=all'),
+      ),
+      tables,
+    );
+
+    // Then
+    expect(response, (
+      200,
+      '{"rows":[{"place":1,"name":"Bo","days":3,"avgVsAi":2.5,"isMe":false},'
+          '{"place":2,"name":"A player","days":4,"avgVsAi":-1.0,"isMe":true}]}',
+    ));
+    expect(tables.standingsFor, StandingsPeriod.allTime);
+  });
+
+  test('the standings are this week\'s unless all time is asked', () async {
+    // Given
+    final tables = _FakeTables(_seat);
+
+    // When
+    await _send(
+      _seat,
+      Request('GET', Uri.parse('http://x/daily/standings?session=s1')),
+      tables,
+    );
+
+    // Then
+    expect(tables.standingsFor, StandingsPeriod.week);
+  });
+
+  test('someone not signed in gets no standings', () async {
+    // When
+    final response = await _send(
+      _seat,
+      Request('GET', Uri.parse('http://x/daily/standings?session=no')),
     );
 
     // Then

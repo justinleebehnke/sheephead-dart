@@ -513,6 +513,143 @@ void main() {
     },
   );
 
+  group('standings', () {
+    /// [email] finishes each of [dates], scoring [points] a hand (the AI
+    /// scores 9 a hand, 36 a day).
+    void finishDays(String email, List<String> dates, {int points = 9}) {
+      for (final date in dates) {
+        desk.day = _day(date);
+        finishDay(email, [points, points, points, points]);
+      }
+    }
+
+    // 2026-12-07 is a Monday.
+    const week = ['2026-12-07', '2026-12-08', '2026-12-09'];
+
+    test('are empty when no one has played', () {
+      // When
+      final rows = tables.standings('ann@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(rows, isEmpty);
+    });
+
+    test('place a player who finished three days this week, by their average '
+        'against the AI', () {
+      // Given
+      finishDays('ann@example.com', week, points: 10);
+
+      // When
+      final rows = tables.standings('ann@example.com', StandingsPeriod.week);
+
+      // Then
+      final row = rows.single;
+      expect(
+        (row.place, row.email, row.days, row.avgVsAi, row.isMe),
+        (1, 'ann@example.com', 3, 4.0, true),
+      );
+    });
+
+    test('leave out a player with fewer than three days this week', () {
+      // Given
+      finishDays('ann@example.com', week.sublist(0, 2));
+
+      // When
+      final rows = tables.standings('ann@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(rows, isEmpty);
+    });
+
+    test('rank the best average first, equal averages sharing a place', () {
+      // Given
+      finishDays('ann@example.com', week, points: 8);
+      finishDays('bo@example.com', week, points: 10);
+      finishDays('cy@example.com', week, points: 10);
+
+      // When
+      final rows = tables.standings('ann@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(
+        [for (final r in rows) (r.place, r.email)],
+        [(1, 'bo@example.com'), (1, 'cy@example.com'), (3, 'ann@example.com')],
+      );
+    });
+
+    test('this week starts on Monday: Sunday\'s day is last week\'s', () {
+      // Given
+      finishDays('ann@example.com', ['2026-12-06', ...week.sublist(0, 2)]);
+
+      // When
+      final rows = tables.standings('ann@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(rows, isEmpty);
+    });
+
+    test('all time places a player with five days, from any week', () {
+      // Given
+      finishDays('ann@example.com', [
+        '2026-11-20',
+        '2026-12-01',
+        '2026-12-06',
+        ...week.sublist(0, 2),
+      ]);
+
+      // When
+      final rows = tables.standings('ann@example.com', StandingsPeriod.allTime);
+
+      // Then
+      expect(
+        [for (final r in rows) (r.email, r.days)],
+        [('ann@example.com', 5)],
+      );
+    });
+
+    test('all time leaves out a player with four days', () {
+      // Given
+      finishDays('ann@example.com', ['2026-12-01', ...week]);
+
+      // When
+      final rows = tables.standings('ann@example.com', StandingsPeriod.allTime);
+
+      // Then
+      expect(rows, isEmpty);
+    });
+
+    test('show the top ten, and the player with their neighbours', () {
+      // Given: fifteen players, the n-th averaging n behind the AI
+      for (var n = 1; n <= 15; n++) {
+        finishDays('p$n@example.com', week, points: 9 - n);
+      }
+
+      // When
+      final rows = tables.standings('p13@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(
+        [for (final r in rows) r.place],
+        [
+          1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, //
+        ],
+      );
+      expect(rows.where((r) => r.isMe).single.email, 'p13@example.com');
+    });
+
+    test('with no match today, there is no week to show', () {
+      // Given
+      finishDays('ann@example.com', week);
+      desk.day = null;
+
+      // When
+      final rows = tables.standings('ann@example.com', StandingsPeriod.week);
+
+      // Then
+      expect(rows, isEmpty);
+    });
+  });
+
   group('my history', () {
     test('is empty before a player has played', () {
       // When

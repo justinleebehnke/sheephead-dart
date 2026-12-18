@@ -5,9 +5,20 @@ import 'package:sheephead_web/src/daily_match.dto.dart';
 import 'package:sheephead_web/src/daily_match.interface.dart';
 
 class _FakeDaily implements IDailyMatch {
-  _FakeDaily(this.answer);
+  _FakeDaily(this.answer, {this.rows = const []});
   final DailyHistoryDto? answer;
+  final List<StandingRowDto>? rows;
   String? askedWith;
+  bool? askedAllTime;
+
+  @override
+  Future<List<StandingRowDto>?> standings(
+    String session, {
+    required bool allTime,
+  }) async {
+    askedAllTime = allTime;
+    return rows;
+  }
 
   @override
   Future<DailyHistoryDto?> history(String session) async {
@@ -182,5 +193,119 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('history-day'))).data,
       'Sat, Dec 5 · 4 (AI 4) · ±0',
     );
+  });
+
+  group('standings', () {
+    const rows = [
+      StandingRowDto(place: 1, name: 'Bo', days: 3, avgVsAi: 2.5, isMe: false),
+      StandingRowDto(place: 2, name: 'Ann', days: 4, avgVsAi: -1, isMe: true),
+    ];
+
+    Future<void> open(WidgetTester tester, _FakeDaily daily, String tab) async {
+      await _show(tester, daily);
+      await tester.tap(find.text(tab));
+      await tester.pumpAndSettle();
+    }
+
+    List<String?> lines(WidgetTester tester) => [
+      for (final t in tester.widgetList<Text>(
+        find.byKey(const Key('standing-row')),
+      ))
+        t.data,
+    ];
+
+    testWidgets('this week lists everyone placed, by name, best first', (
+      tester,
+    ) async {
+      // Given
+      final daily = _FakeDaily(_history(const []), rows: rows);
+
+      // When
+      await open(tester, daily, 'This week');
+
+      // Then
+      expect(lines(tester), [
+        '1. Bo · +2.5 · 3 days',
+        '2. Ann · −1.0 · 4 days',
+      ]);
+      expect(daily.askedAllTime, isFalse);
+    });
+
+    testWidgets('the player\'s own row stands out', (tester) async {
+      // Given
+      final daily = _FakeDaily(_history(const []), rows: rows);
+
+      // When
+      await open(tester, daily, 'This week');
+
+      // Then
+      final mine = tester.widget<Text>(find.text('2. Ann · −1.0 · 4 days'));
+      expect(mine.style?.fontWeight, FontWeight.bold);
+    });
+
+    testWidgets('all time asks for all time', (tester) async {
+      // Given
+      final daily = _FakeDaily(_history(const []), rows: rows);
+
+      // When
+      await open(tester, daily, 'All time');
+
+      // Then
+      expect(daily.askedAllTime, isTrue);
+    });
+
+    testWidgets('with no one placed, says how to be', (tester) async {
+      // Given
+      final daily = _FakeDaily(_history(const []));
+
+      // When
+      await open(tester, daily, 'This week');
+
+      // Then
+      expect(
+        find.text('Finish 3 days this week to be placed.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('all time needs five days', (tester) async {
+      // Given
+      final daily = _FakeDaily(_history(const []));
+
+      // When
+      await open(tester, daily, 'All time');
+
+      // Then
+      expect(find.text('Finish 5 days to be placed.'), findsOneWidget);
+    });
+
+    testWidgets('when the server can\'t be asked, says so', (tester) async {
+      // Given
+      final daily = _FakeDaily(_history(const []), rows: null);
+
+      // When
+      await open(tester, daily, 'This week');
+
+      // Then
+      expect(find.text('Couldn\'t load the standings.'), findsOneWidget);
+    });
+
+    testWidgets('back on Me, the player\'s own days show again', (
+      tester,
+    ) async {
+      // Given
+      final daily = _FakeDaily(
+        _history([_day('2026-12-05', 7, 4)]),
+        rows: rows,
+      );
+      await open(tester, daily, 'This week');
+
+      // When
+      await tester.tap(find.text('Me'));
+      await tester.pumpAndSettle();
+
+      // Then
+      expect(find.byKey(const Key('history-day')), findsOneWidget);
+    });
   });
 }

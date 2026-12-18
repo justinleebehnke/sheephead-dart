@@ -134,3 +134,21 @@ class DailyHistoryDto {
   final int streak;
   final int bestStreak;
 }
+
+/// One player's place in the standings, by average points against the AI.
+class StandingRowDto {
+  const StandingRowDto({
+    required this.place,
+    required this.name,
+    required this.days,
+    required this.avgVsAi,
+    required this.isMe,
+  });
+  final int place;
+  final String name;
+
+  /// Days finished in the period.
+  final int days;
+  final double avgVsAi;
+  final bool isMe;
+}

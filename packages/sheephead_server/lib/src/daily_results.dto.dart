@@ -96,3 +96,27 @@ class DailyHistoryDto {
   final int streak;
   final int bestStreak;
 }
+
+/// Which days the standings count.
+enum StandingsPeriod { week, allTime }
+
+/// One player's place in the standings. [email] stays on the server: the
+/// route shows the player's chosen name instead.
+class StandingRowDto {
+  const StandingRowDto({
+    required this.place,
+    required this.email,
+    required this.days,
+    required this.avgVsAi,
+    required this.isMe,
+  });
+  final int place;
+  final String email;
+
+  /// Days finished in the period.
+  final int days;
+
+  /// Points less the AI's, on average a day.
+  final double avgVsAi;
+  final bool isMe;
+}

@@ -71,6 +71,12 @@ class _FakeDaily implements IDailyMatch {
   Future<DailyHistoryDto?> history(String session) async => null;
 
   @override
+  Future<List<StandingRowDto>?> standings(
+    String session, {
+    required bool allTime,
+  }) async => null;
+
+  @override
   Future<DailyResultsDto?> results(String session) async => DailyResultsDto(
     hands: [for (final points in played) _hand(points)],
     place: place,

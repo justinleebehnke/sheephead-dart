@@ -95,22 +95,11 @@ class DailyTables implements IDailyTables {
 
   @override
   DailyHistoryDto history(String email) {
-    final days = [
-      for (final date in _datesOf(
-        email,
-      ).toList()..sort((a, b) => b.compareTo(a)))
-        if ((_days.dayFor(date), _scores(email, date)) case (
-          final day?,
-          final scores,
-        ) when scores.length == day.hands.length)
-          _dayResult(date, scores, day),
-    ];
+    final days = _finishedDays(email);
     return DailyHistoryDto(
       days: days,
       daysPlayed: days.length,
-      avgVsAi: days.isEmpty
-          ? 0
-          : days.fold(0, (a, d) => a + d.vsAi) / days.length,
+      avgVsAi: days.isEmpty ? 0 : _average(days),
       streak: switch (_days.today()) {
         final today? => _streak(email, today.date),
         null => 0,
@@ -133,6 +122,16 @@ class DailyTables implements IDailyTables {
     }
     return best;
   }
+
+  /// Every day [email] finished, newest first, against the AI.
+  List<DailyHistoryDayDto> _finishedDays(String email) => [
+    for (final date in _datesOf(email).toList()..sort((a, b) => b.compareTo(a)))
+      if ((_days.dayFor(date), _scores(email, date)) case (
+        final day?,
+        final scores,
+      ) when scores.length == day.hands.length)
+        _dayResult(date, scores, day),
+  ];
 
   DailyHistoryDayDto _dayResult(
     String date,
@@ -158,6 +157,70 @@ class DailyTables implements IDailyTables {
         'date': final String d,
       } when e == email)
         d,
+  };
+
+  @override
+  List<StandingRowDto> standings(String email, StandingsPeriod period) {
+    final from = switch ((period, _days.today())) {
+      (StandingsPeriod.allTime, _) => '',
+      (StandingsPeriod.week, final today?) => _mondayOf(today.date),
+      (StandingsPeriod.week, null) => null,
+    };
+    if (from == null) return const [];
+    final placed = [
+      for (final player in _everyone())
+        if (_finishedSince(player, from) case final days
+            when days.length >= _fewestDays[period]!)
+          (player, days.length, _average(days)),
+    ]..sort(_byAverage);
+    final me = placed.indexWhere((p) => p.$1 == email);
+    return [
+      for (final (i, (player, days, avg)) in placed.indexed)
+        if (i < _top || (me >= 0 && (i - me).abs() <= 1))
+          StandingRowDto(
+            place: 1 + placed.where((p) => p.$3 > avg).length,
+            email: player,
+            days: days,
+            avgVsAi: avg,
+            isMe: player == email,
+          ),
+    ];
+  }
+
+  /// The fewest days finished in a period to be placed in it.
+  static const _fewestDays = {
+    StandingsPeriod.week: 3,
+    StandingsPeriod.allTime: 5,
+  };
+
+  /// The days [email] finished on or after [from] (YYYY-MM-DD).
+  List<DailyHistoryDayDto> _finishedSince(String email, String from) => [
+    for (final day in _finishedDays(email))
+      if (day.date.compareTo(from) >= 0) day,
+  ];
+
+  double _average(List<DailyHistoryDayDto> days) =>
+      days.fold(0, (a, d) => a + d.vsAi) / days.length;
+
+  /// Best average first; equal averages by email, so the order is fixed.
+  int _byAverage((String, int, double) a, (String, int, double) b) {
+    final byAvg = b.$3.compareTo(a.$3);
+    return byAvg != 0 ? byAvg : a.$1.compareTo(b.$1);
+  }
+
+  /// The Monday on or before [date], as YYYY-MM-DD.
+  String _mondayOf(String date) {
+    final day = DateTime.parse('${date}T00:00:00Z');
+    return day
+        .subtract(Duration(days: day.weekday - DateTime.monday))
+        .toIso8601String()
+        .substring(0, 10);
+  }
+
+  /// Everyone who has sat down to any day's match.
+  Set<String> _everyone() => {
+    for (final r in _store.all())
+      if (r case {'kind': 'seat', 'email': final String e}) e,
   };
 
   static const _top = 10;

@@ -659,11 +659,49 @@ which the sim may now use.
       streak. "My results ›" on the daily card opens a screen: the average
       ("+1.4 vs the AI"), a bar a day (green ahead, red behind), and the
       days. Specs set the server's day through `startServer(clock:)`.
-- [ ] **M.12** *Weekly and all-time leaderboards*, by average points against
-      the AI over finished days: this week (Monday to Sunday, US Central)
-      and all time, with a minimum of days played to be placed. Names,
-      never emails; the top ten and the player with their neighbours.
+- [x] **M.12** *Weekly and all-time leaderboards* (2026-12-18), by average
+      points against the AI over finished days: this week (Monday to
+      Sunday, US Central; 3 days to be placed) and all time (5 days).
+      `GET /daily/standings?period=week|all`; names, never emails; the top
+      ten and the player with their neighbours, ties sharing a place. "My
+      results" switches between Me, This week and All time.
 
+
+## Epic K — Ranked play (decided 2026-12-18)
+
+> Ranked games beyond the daily four, against the bots, on the server. A
+> player is rated by **points against the AI**: their points on a hand less
+> what the AI scores from the same seat with the same cards and the same
+> opponents, so card luck mostly cancels. The daily match's hands need the
+> expensive oracle; scoring against the AI does not, so ranked hands only
+> need screening for skill, not solving. Casual play (offline, helps on)
+> counts for nothing.
+
+- [ ] **K.1** *How long is a fair match?* A seeded simulation of ranked
+      hands: the spread of points-against-the-AI a hand, for players of
+      different strengths, and so how many hands tell them apart. Sets the
+      match length and the rating window from data.
+- [ ] **K.2** *A pool of ranked hands.* Hands screened offline for skill
+      (the daily match's skill-gap screen, without the oracle), uploaded in
+      batches by the maintainer. Everyone draws from the same ordered pool
+      and never meets a hand twice, so same-deal comparisons (bridge-style
+      matchpoints) are possible later.
+- [ ] **K.3** *A ranked match.* A private server table, bots in the other
+      seats, helps, odds and face-up off, no undo; the match length from
+      K.1, in rounds (a round is every seat dealing once). Each hand is
+      scored against the AI by replaying it with the AI in the player's
+      seat.
+- [ ] **K.4** *Leaving a ranked match.* Autopilot plays it out and the score
+      counts, plus a fixed penalty a round left; a short grace for a
+      dropped connection (reconnect already exists).
+- [ ] **K.5** *A rating.* Average points against the AI a hand over a
+      window of recent ranked hands (from K.1), shown as a number with
+      "provisional" until enough hands; its own weekly and all-time boards.
+      Tier names (Lamb → … → Grand Shepherd) only later, cut from the real
+      spread of ratings.
+- [ ] **K.6** *Tournament mode,* modelled on the Gaylord, MN tournament
+      (20 rounds): save and resume until a deadline, the same deals for
+      everyone, its own board.
 
 ## Epic H — Players help train the AI
 

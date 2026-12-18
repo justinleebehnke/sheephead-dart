@@ -17,6 +17,13 @@ abstract interface class IDailyMatch {
   /// the server refuses or can't be asked.
   Future<DailyHistoryDto?> history(String session);
 
+  /// The standings by average points against the AI, this week's or
+  /// [allTime]; null if the server refuses or can't be asked.
+  Future<List<StandingRowDto>?> standings(
+    String session, {
+    required bool allTime,
+  });
+
   /// Today's leaderboard, or null until the player has finished the day
   /// (or if the server can't be asked).
   Future<List<LeaderboardRowDto>?> leaderboard(String session);

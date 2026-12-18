@@ -39,6 +39,12 @@ String _behind(int hours) => DateTime.now()
 final _today = _behind(6);
 final _ambiguous = _behind(5) != _behind(6);
 
+class _Clock implements IClock {
+  DateTime time = DateTime.parse('2026-12-07T18:00:00Z');
+  @override
+  DateTime now() => time;
+}
+
 void main() {
   late IRunningServer server;
   late _Mailbox mailbox;
@@ -284,6 +290,20 @@ void main() {
       );
     });
 
+    test('with no one placed, the standings are empty', () async {
+      // Given
+      await upload();
+      final session = await signIn();
+
+      // When
+      final week = await daily.standings(session, allTime: false);
+      final allTime = await daily.standings(session, allTime: true);
+
+      // Then
+      expect(week, isEmpty);
+      expect(allTime, isEmpty);
+    });
+
     test('the server\'s refusals come back as nothing', () async {
       // Given
       await upload();
@@ -292,6 +312,7 @@ void main() {
       expect(await daily.play('made-up'), isNull);
       expect(await daily.results('made-up'), isNull);
       expect(await daily.history('made-up'), isNull);
+      expect(await daily.standings('made-up', allTime: false), isNull);
     });
   });
 
@@ -305,4 +326,59 @@ void main() {
     expect(await away.results('s'), isNull);
     expect(await away.leaderboard('s'), isNull);
   });
+
+  test(
+    'a player who finished three days this week is placed, by name',
+    () async {
+      // Given: a server whose day the test sets, and three one-hand days
+      final clock = _Clock();
+      final mail = _Mailbox();
+      final own = await startServer(
+        adminToken: 'admin',
+        mailer: mail,
+        clock: clock,
+      );
+      addTearDown(own.close);
+      final account = HttpAccount(own.baseUri);
+      await account.requestLink('ann@example.com');
+      final session = (await account.verify(mail.code!))!;
+      final ownDaily = HttpDailyMatch(own.baseUri);
+      for (final date in ['2026-12-07', '2026-12-08', '2026-12-09']) {
+        clock.time = DateTime.parse('${date}T18:00:00Z');
+        await http.post(
+          own.baseUri.resolve('/daily?token=admin'),
+          body: jsonEncode({
+            'date': date,
+            'aiVersion': 'v16',
+            'hands': [
+              {'seed': 100, 'seat': 0, 'best': 9, 'ai': 0, 'novice': 0},
+            ],
+          }),
+        );
+        final ticket = (await ownDaily.play(session))!;
+        final seats = _Seats()..remember(ticket.code, ticket.token);
+        final client = await GameFactory(
+          own.baseUri,
+          seats,
+        ).lobby().sitDown(ticket.code, 'You');
+        await client.setAutopilot(on: true);
+        var results = await ownDaily.results(session);
+        for (var i = 0; i < 100 && results!.hands.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          results = await ownDaily.results(session);
+        }
+        client.close();
+      }
+
+      // When
+      final rows = (await ownDaily.standings(session, allTime: false))!;
+
+      // Then
+      final row = rows.single;
+      expect(
+        (row.place, row.name, row.days, row.isMe),
+        (1, 'A player', 3, true),
+      );
+    },
+  );
 }
