@@ -29,6 +29,10 @@ import 'record_store.interface.dart';
 import 'no_table_store.dart';
 import 'random_token_source.dart';
 import 'clock.interface.dart';
+import 'random_seed_source.dart';
+import 'ranked_routes.dart';
+import 'ranked_tables.dart';
+import 'replay_ai_scorer.dart';
 import 'system_clock.dart';
 import 'table_factory.dart';
 import 'table_registry.dart';
@@ -134,6 +138,17 @@ Future<IRunningServer> startServer({
       SignInRoutes(accounts, names),
       TrainingRoutes(accounts, training),
       ScenarioRoutes(accounts, scenarios, codec),
+      RankedRoutes(
+        accounts,
+        RankedTables(
+          registry,
+          records('ranked', 'code'),
+          const ReplayAiScorer(
+            EngineHandReplayer(EngineFactory(), AiFactory()),
+          ),
+          RandomSeedSource(Random.secure()),
+        ),
+      ),
       DailyPlayRoutes(
         accounts,
         DailyTables(

@@ -220,6 +220,40 @@ class Game {
     );
   }
 
+  /// Starts, or comes back to, the signed-in player's ranked match: seated
+  /// at the table for their next hand. Null if the server refuses.
+  Future<DailyHand?> playRanked(String session) async {
+    final response = await driver.post('/ranked/play', {'session': session});
+    if (response.status != 200) return null;
+    final code = response.body['code']! as String;
+    final token = response.body['token']! as String;
+    final player = Player(
+      'me',
+      response.body['seat']! as int,
+      await driver.connect(code, token),
+      codec,
+      () => driver.connect(code, token),
+    );
+    await player.sees((_) => true, what: 'any view');
+    return DailyHand(code, response.body['hand']! as int, player);
+  }
+
+  /// The signed-in player's current ranked match: how many hands it has,
+  /// and each they have finished against the AI. Null if refused.
+  Future<RankedMatch?> myRankedMatch(String session) async {
+    final response = await driver.get('/ranked/match?session=$session');
+    if (response.status != 200) return null;
+    return RankedMatch(response.body['length']! as int, [
+      for (final hand in response.body['hands']! as List)
+        if (hand case {
+          'points': final int points,
+          'ai': final int ai,
+          'vsAi': final int vsAi,
+        })
+          RankedHand(points: points, ai: ai, vsAi: vsAi),
+    ]);
+  }
+
   /// Starts, or comes back to, the signed-in player's daily match: seated
   /// at the table for their next hand. Null if the server refuses.
   Future<DailyHand?> playToday(String session) async {
@@ -260,6 +294,24 @@ class DailyResults {
 
   /// Days in a row the player has finished the whole match.
   final int streak;
+}
+
+/// A ranked match: see [Game.myRankedMatch].
+class RankedMatch {
+  RankedMatch(this.length, this.hands);
+
+  /// How many hands the match has.
+  final int length;
+  final List<RankedHand> hands;
+}
+
+/// One finished ranked hand: the player's points, the AI's from the same
+/// seat with the same cards, and the difference.
+class RankedHand {
+  RankedHand({required this.points, required this.ai, required this.vsAi});
+  final int points;
+  final int ai;
+  final int vsAi;
 }
 
 /// One row of the standings: see [Game.standings].
