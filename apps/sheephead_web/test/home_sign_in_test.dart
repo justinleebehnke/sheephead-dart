@@ -116,4 +116,20 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     },
   );
+
+  testWidgets('a signed-in player may play a ranked match', (tester) async {
+    // When
+    await _home(tester, _FakeKeeper('ann@example.com'), null);
+
+    // Then
+    expect(find.text('Ranked match'), findsOneWidget);
+  });
+
+  testWidgets('signed out, no ranked match is offered', (tester) async {
+    // When
+    await _home(tester, _FakeKeeper(null), null);
+
+    // Then
+    expect(find.text('Ranked match'), findsNothing);
+  });
 }

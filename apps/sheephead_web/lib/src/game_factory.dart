@@ -10,6 +10,8 @@ import 'clipboard.interface.dart';
 import 'daily_match.dto.dart';
 import 'daily_match.interface.dart';
 import 'http_daily_match.dart';
+import 'http_ranked_match.dart';
+import 'ranked_match.interface.dart';
 import 'learner_book.dart';
 import 'http_feedback_sender.dart';
 import 'http_lobby.dart';
@@ -227,6 +229,8 @@ class GameFactory {
   }
 
   IDailyMatch dailyMatch() => HttpDailyMatch(server);
+
+  IRankedMatch rankedMatch() => HttpRankedMatch(server);
 
   /// The multiple-choice lessons: which drill, the tip shown above it, the
   /// seconds for 3 stars, and whether the answer is the AI's judgement.

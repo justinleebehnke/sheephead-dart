@@ -699,11 +699,11 @@ which the sim may now use.
       batches by the maintainer. Everyone draws from the same ordered pool
       and never meets a hand twice, so same-deal comparisons (bridge-style
       matchpoints) are possible later.
-- [ ] **K.3** *A ranked match.* A private server table, bots in the other
-      seats, helps, odds and face-up off, no undo; the match length from
-      K.1, in rounds (a round is every seat dealing once). Each hand is
-      scored against the AI by replaying it with the AI in the player's
-      seat.
+- [x] **K.3** *A ranked match.* (2026-12-18) A private server table, bots
+      in the other seats, helps, odds and face-up off, no undo; 20 hands
+      (from K.1), the seat moving each hand. Each hand is scored against
+      the AI by replaying it with the AI in the player's seat. Signed-in
+      players open it from "Ranked match" on the home screen.
 - [ ] **K.4** *Leaving a ranked match.* Autopilot plays it out and the score
       counts, plus a fixed penalty a round left; a short grace for a
       dropped connection (reconnect already exists).

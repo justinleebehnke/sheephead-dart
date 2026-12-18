@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'daily_match.dto.dart';
 import 'daily_match.interface.dart';
+import 'score_text.dart';
 
 /// Every daily match the player finished, against the AI: how far ahead
 /// or behind it they are on average, and each day.
@@ -110,7 +111,7 @@ class _DailyHistoryScreenState extends State<DailyHistoryScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Text(
-              '${row.place}. ${row.name} · ${_signed(row.avgVsAi, 1)} · '
+              '${row.place}. ${row.name} · ${signedScore(row.avgVsAi, 1)} · '
               '${row.days} days',
               key: const Key('standing-row'),
               style: row.isMe
@@ -138,7 +139,7 @@ class _DailyHistoryScreenState extends State<DailyHistoryScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${_signed(history.avgVsAi, 1)} vs the AI',
+                  '${signedScore(history.avgVsAi, 1)} vs the AI',
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 Text(
@@ -166,9 +167,9 @@ class _DailyHistoryScreenState extends State<DailyHistoryScreen> {
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Text(
-                            '${_dateOf(day.date)} · ${_points(day.points)} '
-                            '(AI ${_points(day.ai)}) · '
-                            '${_signed(day.vsAi, 0)}',
+                            '${_dateOf(day.date)} · ${plainScore(day.points)} '
+                            '(AI ${plainScore(day.ai)}) · '
+                            '${signedScore(day.vsAi, 0)}',
                             key: const Key('history-day'),
                           ),
                         ),
@@ -180,16 +181,6 @@ class _DailyHistoryScreenState extends State<DailyHistoryScreen> {
           );
   }
 }
-
-/// [n] with its sign (+, a true minus, or ± for none) to [digits] places.
-String _signed(num n, int digits) {
-  final size = n.abs().toStringAsFixed(digits);
-  if (n == 0) return '±$size';
-  return n < 0 ? '−$size' : '+$size';
-}
-
-/// [n] as a plain score, with a true minus.
-String _points(int n) => n < 0 ? '−${-n}' : '$n';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
@@ -223,7 +214,7 @@ class _Bars extends StatelessWidget {
           for (final day in days)
             Expanded(
               child: Tooltip(
-                message: '${_dateOf(day.date)}: ${_signed(day.vsAi, 0)}',
+                message: '${_dateOf(day.date)}: ${signedScore(day.vsAi, 0)}',
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 1),
                   child: Column(
