@@ -5,7 +5,10 @@ import '../support/harness.dart';
 
 void main() {
   final mailbox = Mailbox();
-  final game = useServer(mailer: mailbox);
+  final game = useServer(
+    mailer: mailbox,
+    rankedGrace: const Duration(milliseconds: 300),
+  );
 
   Future<String> signIn(String email) async {
     await game().requestSignIn(email);
@@ -33,8 +36,8 @@ void main() {
       expect((await game().myRankedMatch(session))!.length, 20);
     });
 
-    test('a hand the computer plays for the player scores exactly what the '
-        'AI does: nothing against the AI', () async {
+    test('a hand handed to the computer is finished by it, as the AI would '
+        'play it, and counts less 3 for leaving', () async {
       // Given
       final session = await signIn('ann@example.com');
       final hand = (await game().playRanked(session))!;
@@ -45,7 +48,21 @@ void main() {
       // Then
       final scored = (await game().myRankedMatch(session))!.hands.single;
       expect(scored.points, scored.ai);
-      expect(scored.vsAi, 0);
+      expect((scored.vsAi, scored.hasLeft), (-3, true));
+    });
+
+    test('a player who drops off and stays away has the computer finish '
+        'the hand for them, and it counts as left', () async {
+      // Given
+      final session = await signIn('ann@example.com');
+      final hand = (await game().playRanked(session))!;
+
+      // When
+      await hand.player.dropsConnection();
+
+      // Then
+      final scored = await game().rankedHandScored(session);
+      expect((scored.points - scored.ai, scored.hasLeft), (0, true));
     });
 
     test('a finished hand leads on to the next, one seat round', () async {

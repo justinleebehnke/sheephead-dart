@@ -6,10 +6,13 @@ import 'package:sheephead_web/src/ranked_match.interface.dart';
 import 'package:sheephead_web/src/ranked_match_screen.dart';
 
 class _FakeRanked implements IRankedMatch {
-  _FakeRanked(this.hands, {this.isDown = false});
+  _FakeRanked(this.hands, {this.isDown = false, this.left = const {}});
 
   /// Each finished hand's (points, ai).
   final List<(int, int)> hands;
+
+  /// Which hands (from 0) the player left.
+  final Set<int> left;
   final bool isDown;
   var plays = 0;
 
@@ -30,8 +33,13 @@ class _FakeRanked implements IRankedMatch {
       : RankedMatchDto(
           length: 20,
           hands: [
-            for (final (points, ai) in hands)
-              RankedHandDto(points: points, ai: ai, vsAi: points - ai),
+            for (final (i, (points, ai)) in hands.indexed)
+              RankedHandDto(
+                points: points,
+                ai: ai,
+                vsAi: points - ai - (left.contains(i) ? 3 : 0),
+                hasLeft: left.contains(i),
+              ),
           ],
         );
 }
@@ -124,6 +132,14 @@ void main() {
     // Then
     expect(find.text('Match over: +20 vs the AI'), findsOneWidget);
     expect(find.text('Start a new match'), findsOneWidget);
+  });
+
+  testWidgets('a hand the player left says so', (tester) async {
+    // When
+    await _show(tester, _FakeRanked([(2, 1), (4, 4)], left: {1}));
+
+    // Then
+    expect(find.text('Hand 2 · 4 (AI 4) · −3 · left'), findsOneWidget);
   });
 
   testWidgets('when the server can\'t be asked, says so', (tester) async {

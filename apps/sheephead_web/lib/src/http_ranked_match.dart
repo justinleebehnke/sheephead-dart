@@ -59,8 +59,14 @@ class HttpRankedMatch implements IRankedMatch {
                   'points': final int points,
                   'ai': final int ai,
                   'vsAi': final int vsAi,
+                  'hasLeft': final bool hasLeft,
                 })
-                  RankedHandDto(points: points, ai: ai, vsAi: vsAi),
+                  RankedHandDto(
+                    points: points,
+                    ai: ai,
+                    vsAi: vsAi,
+                    hasLeft: hasLeft,
+                  ),
             ],
           ),
         _ => null,

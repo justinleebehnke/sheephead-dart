@@ -82,8 +82,8 @@ void main() {
     expect(await away.match('s'), isNull);
   });
 
-  test('a hand the computer plays for the player comes back level with '
-      'the AI', () async {
+  test('a hand handed to the computer comes back as left: as the AI would '
+      'play it, less 3', () async {
     // Given
     final session = await signIn();
     final ticket = (await ranked.play(session))!;
@@ -103,6 +103,6 @@ void main() {
 
     // Then
     final hand = match!.hands.single;
-    expect((hand.points, hand.vsAi), (hand.ai, 0));
+    expect((hand.points, hand.vsAi, hand.hasLeft), (hand.ai, -3, true));
   });
 }

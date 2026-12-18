@@ -69,16 +69,32 @@ class _FakeSeeds implements ISeedSource {
   int next() => ++_last;
 }
 
+/// Remembers what it watches; [leave] says the player at a table left.
+class _FakeLeaveWatch implements ILeaveWatch {
+  final watched = <(String, int)>[];
+  final _onLeft = <String, void Function()>{};
+
+  @override
+  void watch(IGameTable table, int seat, void Function() onLeft) {
+    watched.add((table.code, seat));
+    _onLeft[table.code] = onLeft;
+  }
+
+  void leave(String code) => _onLeft[code]!();
+}
+
 void main() {
   late _FakeRegistry registry;
   late MemoryRecordStore store;
+  late _FakeLeaveWatch leaving;
   late RankedTables tables;
 
   RankedTables build() =>
-      RankedTables(registry, store, _FakeScorer(), _FakeSeeds());
+      RankedTables(registry, store, _FakeScorer(), _FakeSeeds(), leaving);
 
   setUp(() {
     registry = _FakeRegistry();
+    leaving = _FakeLeaveWatch();
     store = MemoryRecordStore();
     tables = build();
   });
@@ -262,5 +278,46 @@ void main() {
 
     // Then
     expect(restarted.match('ann@example.com').hands.single.points, 6);
+  });
+
+  test('each hand is watched for the player leaving it', () {
+    // When
+    final seat = tables.play('ann@example.com') as RankedSeat;
+
+    // Then
+    expect(leaving.watched, [(seat.code, seat.seat)]);
+  });
+
+  test('a hand the player left counts, less a penalty against the AI', () {
+    // Given
+    final table = tableOf(tables.play('ann@example.com'));
+    leaving.leave(table.code);
+
+    // When
+    table.score = 4;
+
+    // Then
+    final hand = tables.match('ann@example.com').hands.single;
+    expect((hand.points, hand.ai, hand.vsAi, hand.hasLeft), (4, 1, 0, true));
+  });
+
+  test('a hand played to the end was not left', () {
+    // When
+    finishHand('ann@example.com', 4);
+
+    // Then
+    expect(tables.match('ann@example.com').hands.single.hasLeft, isFalse);
+  });
+
+  test('a hand unfinished before a restart is watched for leaving too', () {
+    // Given
+    final seat = tables.play('ann@example.com') as RankedSeat;
+    leaving.watched.clear();
+
+    // When
+    build();
+
+    // Then
+    expect(leaving.watched, [(seat.code, seat.seat)]);
   });
 }

@@ -34,6 +34,8 @@ import 'ranked_routes.dart';
 import 'ranked_tables.dart';
 import 'replay_ai_scorer.dart';
 import 'system_clock.dart';
+import 'grace_leave_watch.dart';
+import 'dart_turn_timers.dart';
 import 'table_factory.dart';
 import 'table_registry.dart';
 
@@ -58,6 +60,8 @@ class _RunningServer implements IRunningServer {
 /// Builds the server's object graph and starts listening. [port] 0 lets the
 /// OS choose. [testMode] allows the seed and stacked-deal test hooks.
 /// [clock] says what time it is: the system's, except in specs.
+/// [rankedGrace] is how long a ranked player may be away before the
+/// computer finishes their hand.
 Future<IRunningServer> startServer({
   int port = 0,
   bool testMode = false,
@@ -67,6 +71,7 @@ Future<IRunningServer> startServer({
   String? adminToken,
   ISignInMailer mailer = const NoSignInMailer(),
   IClock clock = const SystemClock(),
+  Duration rankedGrace = const Duration(minutes: 2),
 }) async {
   const codec = ProtocolCodec();
   final tokens = RandomTokenSource(Random.secure());
@@ -147,6 +152,7 @@ Future<IRunningServer> startServer({
             EngineHandReplayer(EngineFactory(), AiFactory()),
           ),
           RandomSeedSource(Random.secure()),
+          GraceLeaveWatch(const DartTurnTimers(), rankedGrace),
         ),
       ),
       DailyPlayRoutes(

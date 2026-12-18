@@ -704,9 +704,10 @@ which the sim may now use.
       (from K.1), the seat moving each hand. Each hand is scored against
       the AI by replaying it with the AI in the player's seat. Signed-in
       players open it from "Ranked match" on the home screen.
-- [ ] **K.4** *Leaving a ranked match.* Autopilot plays it out and the score
-      counts, plus a fixed penalty a round left; a short grace for a
-      dropped connection (reconnect already exists).
+- [x] **K.4** *Leaving a ranked match.* (2026-12-18) A player away for 2
+      minutes, or who hands their seat to the computer, has left: the AI
+      finishes the hand and it counts, less 3 against the AI, marked
+      "left". Coming back within the grace keeps the seat.
 - [ ] **K.5** *A rating.* Average points against the AI a hand over a
       window of recent ranked hands (from K.1), shown as a number with
       "provisional" until enough hands; its own weekly and all-time boards.

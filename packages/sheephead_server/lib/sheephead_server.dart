@@ -14,6 +14,8 @@ export 'src/daily_tables.dart';
 export 'src/daily_tables.interface.dart';
 export 'src/create_table_request.dto.dart';
 export 'src/dart_turn_timers.dart';
+export 'src/grace_leave_watch.dart';
+export 'src/leave_watch.interface.dart';
 export 'src/game_archive.interface.dart';
 export 'src/game_archive_desk.dart';
 export 'src/game_table.dart';

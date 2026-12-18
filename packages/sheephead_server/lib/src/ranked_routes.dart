@@ -13,8 +13,8 @@ import 'sign_in_desk.interface.dart';
 ///                                  403 if not signed in, 503 if the
 ///                                  server is full
 ///     GET  /ranked/match?session=  → 200 {length, hands: [{points, ai,
-///                                  vsAi}…]}: the player's current match;
-///                                  403 if not signed in
+///                                  vsAi, hasLeft}…]}: the player's
+///                                  current match; 403 if not signed in
 class RankedRoutes implements IRoutes {
   const RankedRoutes(this._accounts, this._tables);
 
@@ -56,7 +56,12 @@ class RankedRoutes implements IRoutes {
         'length': match.length,
         'hands': [
           for (final hand in match.hands)
-            {'points': hand.points, 'ai': hand.ai, 'vsAi': hand.vsAi},
+            {
+              'points': hand.points,
+              'ai': hand.ai,
+              'vsAi': hand.vsAi,
+              'hasLeft': hand.hasLeft,
+            },
         ],
       });
     }

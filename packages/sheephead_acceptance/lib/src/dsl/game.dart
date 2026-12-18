@@ -249,9 +249,21 @@ class Game {
           'points': final int points,
           'ai': final int ai,
           'vsAi': final int vsAi,
+          'hasLeft': final bool hasLeft,
         })
-          RankedHand(points: points, ai: ai, vsAi: vsAi),
+          RankedHand(points: points, ai: ai, vsAi: vsAi, hasLeft: hasLeft),
     ]);
+  }
+
+  /// Waits (up to a few seconds) for the player's latest ranked hand to be
+  /// scored, with nobody at the table to watch it end.
+  Future<RankedHand> rankedHandScored(String session) async {
+    for (var i = 0; i < 100; i++) {
+      final hands = (await myRankedMatch(session))?.hands ?? const [];
+      if (hands.isNotEmpty) return hands.last;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    throw StateError('No ranked hand was scored.');
   }
 
   /// Starts, or comes back to, the signed-in player's daily match: seated
@@ -308,10 +320,18 @@ class RankedMatch {
 /// One finished ranked hand: the player's points, the AI's from the same
 /// seat with the same cards, and the difference.
 class RankedHand {
-  RankedHand({required this.points, required this.ai, required this.vsAi});
+  RankedHand({
+    required this.points,
+    required this.ai,
+    required this.vsAi,
+    required this.hasLeft,
+  });
   final int points;
   final int ai;
   final int vsAi;
+
+  /// The player left and the computer finished the hand.
+  final bool hasLeft;
 }
 
 /// One row of the standings: see [Game.standings].

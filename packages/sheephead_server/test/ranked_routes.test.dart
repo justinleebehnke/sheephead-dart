@@ -29,7 +29,7 @@ class _FakeTables implements IRankedTables {
     askedFor = email;
     return const RankedMatchDto(
       length: 20,
-      hands: [RankedHandDto(points: 3, ai: 1, vsAi: 2)],
+      hands: [RankedHandDto(points: 3, ai: 1, vsAi: 2, hasLeft: true)],
     );
   }
 }
@@ -83,7 +83,10 @@ void main() {
       await _send(
         Request('GET', Uri.parse('http://x/ranked/match?session=s1')),
       ),
-      (200, '{"length":20,"hands":[{"points":3,"ai":1,"vsAi":2}]}'),
+      (
+        200,
+        '{"length":20,"hands":[{"points":3,"ai":1,"vsAi":2,"hasLeft":true}]}',
+      ),
     );
     expect(
       (await _send(

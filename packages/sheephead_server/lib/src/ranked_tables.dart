@@ -1,6 +1,7 @@
 import 'ai_scorer.interface.dart';
 import 'create_table_request.dto.dart';
 import 'game_table.interface.dart';
+import 'leave_watch.interface.dart';
 import 'ranked_match.dto.dart';
 import 'ranked_tables.interface.dart';
 import 'record_store.interface.dart';
@@ -11,7 +12,13 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 /// Opens a private table for each hand of a player's ranked match in turn,
 /// dealt from a fresh seed with the computer in the other seats.
 class RankedTables implements IRankedTables {
-  RankedTables(this._tables, this._store, this._scorer, this._seeds) {
+  RankedTables(
+    this._tables,
+    this._store,
+    this._scorer,
+    this._seeds,
+    this._leaving,
+  ) {
     // Hands left unfinished before a restart: keep their scores when they
     // end, like any other.
     final players = {
@@ -29,9 +36,14 @@ class RankedTables implements IRankedTables {
   final IRecordStore _store;
   final IAiScorer _scorer;
   final ISeedSource _seeds;
+  final ILeaveWatch _leaving;
 
   /// Hands in a match: 5 rounds of 4 (Epic K.1).
   static const _length = 20;
+
+  /// Points against the AI lost by leaving a hand for the computer to
+  /// finish (Epic K.4).
+  static const _leavingPenalty = 3;
 
   @override
   RankedPlayResult play(String email) {
@@ -98,7 +110,17 @@ class RankedTables implements IRankedTables {
   /// Keeps the score the moment [sat]'s hand ends, so it is never lost
   /// with a table dropped later.
   void _watch(_Sat sat) {
-    _tables.find(sat.seat.code)?.finished.then((_) => _scoreOf(sat));
+    final table = _tables.find(sat.seat.code);
+    if (table == null) return;
+    table.finished.then((_) => _scoreOf(sat));
+    _leaving.watch(
+      table,
+      sat.seat.seat,
+      () => _store.add('ranked-${sat.seat.code}-left', {
+        'kind': 'rankedLeft',
+        'code': sat.seat.code,
+      }),
+    );
   }
 
   /// [seat]'s score against the AI: as kept, or read from its table once
@@ -111,7 +133,7 @@ class RankedTables implements IRankedTables {
         'points': final int points,
         'ai': final int ai,
       } when code == sat.seat.code) {
-        return RankedHandDto(points: points, ai: ai, vsAi: points - ai);
+        return _hand(sat, points, ai);
       }
     }
     final points = _tables.find(sat.seat.code)?.finalScore(sat.seat.seat);
@@ -124,7 +146,20 @@ class RankedTables implements IRankedTables {
       'points': points,
       'ai': ai,
     });
-    return RankedHandDto(points: points, ai: ai, vsAi: points - ai);
+    return _hand(sat, points, ai);
+  }
+
+  /// [sat]'s hand scored against the AI, less the penalty if they left it.
+  RankedHandDto _hand(_Sat sat, int points, int ai) {
+    final hasLeft = _store.all().any(
+      (r) => r['kind'] == 'rankedLeft' && r['code'] == sat.seat.code,
+    );
+    return RankedHandDto(
+      points: points,
+      ai: ai,
+      vsAi: points - ai - (hasLeft ? _leavingPenalty : 0),
+      hasLeft: hasLeft,
+    );
   }
 
   /// Where [email] has sat for ranked hands, in order.

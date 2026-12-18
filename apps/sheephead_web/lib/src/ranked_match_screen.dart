@@ -77,7 +77,8 @@ class _RankedMatchScreenState extends State<RankedMatchScreen> {
                   ),
                   Text(
                     'Your points less what our AI scored with the same '
-                    'cards, from the same seat.',
+                    'cards, from the same seat. Leave a hand and our AI '
+                    'finishes it, less 3.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
@@ -103,7 +104,8 @@ class _RankedMatchScreenState extends State<RankedMatchScreen> {
                             child: Text(
                               'Hand ${i + 1} · ${plainScore(hand.points)} '
                               '(AI ${plainScore(hand.ai)}) · '
-                              '${signedScore(hand.vsAi)}',
+                              '${signedScore(hand.vsAi)}'
+                              '${hand.hasLeft ? ' · left' : ''}',
                               key: const Key('ranked-hand'),
                             ),
                           ),

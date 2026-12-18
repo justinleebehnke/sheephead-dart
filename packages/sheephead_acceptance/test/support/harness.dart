@@ -10,6 +10,7 @@ Game Function() useServer({
   String? adminToken,
   ISignInMailer? mailer,
   IClock? clock,
+  Duration rankedGrace = const Duration(minutes: 2),
 }) {
   late IRunningServer server;
   late Game game;
@@ -20,6 +21,7 @@ Game Function() useServer({
       adminToken: adminToken,
       mailer: mailer ?? const NoSignInMailer(),
       clock: clock ?? const SystemClock(),
+      rankedGrace: rankedGrace,
     );
     game = Game(server.baseUri);
   });
