@@ -14,6 +14,9 @@ class _FakeDesk implements IDailyDesk {
     _today = next;
   }
 
+  /// The day for [date] is no longer kept.
+  void forget(String date) => _past.remove(date);
+
   @override
   DailyDayDto? today() => _today;
   @override
@@ -509,6 +512,117 @@ void main() {
       ]);
     },
   );
+
+  group('my history', () {
+    test('is empty before a player has played', () {
+      // When
+      final history = tables.history('ann@example.com');
+
+      // Then
+      expect(history.days, isEmpty);
+    });
+
+    test('lists a finished day with its points beside the AI\'s', () {
+      // Given
+      finishDay('ann@example.com', [3, -2, 0, 6]);
+
+      // When
+      final day = tables.history('ann@example.com').days.single;
+
+      // Then
+      expect(
+        (day.date, day.points, day.ai, day.vsAi),
+        ('2026-12-04', 7, 36, -29),
+      );
+    });
+
+    test('lists several days, newest first', () {
+      // Given
+      finishDay('ann@example.com', [1, 1, 1, 1]);
+      desk.day = _day('2026-12-06');
+      finishDay('ann@example.com', [2, 2, 2, 2]);
+
+      // When
+      final days = tables.history('ann@example.com').days;
+
+      // Then
+      expect(days.map((d) => d.date), ['2026-12-06', '2026-12-04']);
+    });
+
+    test('leaves out a day the player did not finish', () {
+      // Given
+      finishDay('ann@example.com', [1, 1, 1, 1]);
+      desk.day = _day('2026-12-05');
+      finishDay('ann@example.com', [1, 1]);
+
+      // When
+      final days = tables.history('ann@example.com').days;
+
+      // Then
+      expect(days.map((d) => d.date), ['2026-12-04']);
+    });
+
+    test('leaves out a day whose match is no longer kept', () {
+      // Given
+      finishDay('ann@example.com', [1, 1, 1, 1]);
+      desk.forget('2026-12-04');
+      desk.day = _day('2026-12-05');
+
+      // When
+      final history = tables.history('ann@example.com');
+
+      // Then
+      expect(history.days, isEmpty);
+    });
+
+    test('counts the days played and the average against the AI', () {
+      // Given
+      finishDay('ann@example.com', [9, 9, 9, 9]);
+      desk.day = _day('2026-12-05');
+      finishDay('ann@example.com', [9, 9, 9, 10]);
+
+      // When
+      final history = tables.history('ann@example.com');
+
+      // Then
+      expect((history.daysPlayed, history.avgVsAi), (2, 0.5));
+    });
+
+    test('has no average before a day is finished', () {
+      // When
+      final history = tables.history('ann@example.com');
+
+      // Then
+      expect((history.daysPlayed, history.avgVsAi), (0, 0.0));
+    });
+
+    test('tells the current streak and the best one', () {
+      // Given
+      for (final date in ['2026-12-01', '2026-12-02', '2026-12-03']) {
+        desk.day = _day(date);
+        finishDay('ann@example.com', [1, 1, 1, 1]);
+      }
+      desk.day = _day('2026-12-05');
+      finishDay('ann@example.com', [1, 1, 1, 1]);
+
+      // When
+      final history = tables.history('ann@example.com');
+
+      // Then
+      expect((history.streak, history.bestStreak), (1, 3));
+    });
+
+    test('shows only the player\'s own days', () {
+      // Given
+      finishDay('bo@example.com', [1, 1, 1, 1]);
+
+      // When
+      final history = tables.history('ann@example.com');
+
+      // Then
+      expect(history.days, isEmpty);
+    });
+  });
 
   group('a streak', () {
     test('has not begun before the day is finished', () {

@@ -28,6 +28,7 @@ import 'coached_hand_review.dart';
 import 'record_store.interface.dart';
 import 'no_table_store.dart';
 import 'random_token_source.dart';
+import 'clock.interface.dart';
 import 'system_clock.dart';
 import 'table_factory.dart';
 import 'table_registry.dart';
@@ -52,6 +53,7 @@ class _RunningServer implements IRunningServer {
 
 /// Builds the server's object graph and starts listening. [port] 0 lets the
 /// OS choose. [testMode] allows the seed and stacked-deal test hooks.
+/// [clock] says what time it is: the system's, except in specs.
 Future<IRunningServer> startServer({
   int port = 0,
   bool testMode = false,
@@ -60,6 +62,7 @@ Future<IRunningServer> startServer({
   String build = 'dev',
   String? adminToken,
   ISignInMailer mailer = const NoSignInMailer(),
+  IClock clock = const SystemClock(),
 }) async {
   const codec = ProtocolCodec();
   final tokens = RandomTokenSource(Random.secure());
@@ -71,7 +74,7 @@ Future<IRunningServer> startServer({
         ? MemoryRecordStore()
         : FileRecordStore('$dataDir/games', timeKey: 'archivedAt'),
     tokens,
-    const SystemClock(),
+    clock,
     adminToken: adminToken,
   );
   final tables = TableFactory(
@@ -85,7 +88,7 @@ Future<IRunningServer> startServer({
   final registry = TableRegistry(
     tables,
     tokens,
-    const SystemClock(),
+    clock,
     idleLimit: const Duration(hours: 6),
     maxTables: 1000,
   );
@@ -98,7 +101,7 @@ Future<IRunningServer> startServer({
         ? MemoryRecordStore()
         : FileRecordStore('$dataDir/feedback'),
     tokens,
-    const SystemClock(),
+    clock,
     adminToken: adminToken,
   );
   IRecordStore records(String name, String timeKey) => dataDir == null
@@ -106,22 +109,17 @@ Future<IRunningServer> startServer({
       : FileRecordStore('$dataDir/$name', timeKey: timeKey);
   final days = DailyDesk(
     records('daily', 'uploadedAt'),
-    const SystemClock(),
+    clock,
     const DailyDayCodec(),
     adminToken: adminToken,
   );
-  final accounts = SignInDesk(
-    records('sign_in', 'at'),
-    tokens,
-    const SystemClock(),
-    mailer,
-  );
-  final names = NameDesk(records('names', 'at'), const SystemClock());
-  final training = TrainingDesk(records('training', 'at'), const SystemClock());
+  final accounts = SignInDesk(records('sign_in', 'at'), tokens, clock, mailer);
+  final names = NameDesk(records('names', 'at'), clock);
+  final training = TrainingDesk(records('training', 'at'), clock);
   final scenarios = ScenarioDesk(
     records('scenarios', 'uploadedAt'),
     records('scenario_answers', 'at'),
-    const SystemClock(),
+    clock,
     const ScenarioCodec(codec),
     adminToken: adminToken,
   );

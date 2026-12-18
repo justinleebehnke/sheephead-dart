@@ -93,6 +93,73 @@ class DailyTables implements IDailyTables {
     );
   }
 
+  @override
+  DailyHistoryDto history(String email) {
+    final days = [
+      for (final date in _datesOf(
+        email,
+      ).toList()..sort((a, b) => b.compareTo(a)))
+        if ((_days.dayFor(date), _scores(email, date)) case (
+          final day?,
+          final scores,
+        ) when scores.length == day.hands.length)
+          _dayResult(date, scores, day),
+    ];
+    return DailyHistoryDto(
+      days: days,
+      daysPlayed: days.length,
+      avgVsAi: days.isEmpty
+          ? 0
+          : days.fold(0, (a, d) => a + d.vsAi) / days.length,
+      streak: switch (_days.today()) {
+        final today? => _streak(email, today.date),
+        null => 0,
+      },
+      bestStreak: _longestRun([for (final d in days) d.date]),
+    );
+  }
+
+  /// The most days in a row among [dates], newest first.
+  int _longestRun(List<String> dates) {
+    var best = 0;
+    var run = 0;
+    DateTime? previous;
+    for (final date in dates) {
+      final day = DateTime.parse('${date}T00:00:00Z');
+      final follows = previous != null && previous.difference(day).inDays == 1;
+      run = follows ? run + 1 : 1;
+      if (run > best) best = run;
+      previous = day;
+    }
+    return best;
+  }
+
+  DailyHistoryDayDto _dayResult(
+    String date,
+    List<int> scores,
+    DailyDayDto day,
+  ) {
+    final points = scores.fold(0, (a, b) => a + b);
+    final ai = day.hands.fold(0, (a, h) => a + h.ai);
+    return DailyHistoryDayDto(
+      date: date,
+      points: points,
+      ai: ai,
+      vsAi: points - ai,
+    );
+  }
+
+  /// Every date [email] has sat down to the match.
+  Set<String> _datesOf(String email) => {
+    for (final r in _store.all())
+      if (r case {
+        'kind': 'seat',
+        'email': final e,
+        'date': final String d,
+      } when e == email)
+        d,
+  };
+
   static const _top = 10;
 
   @override

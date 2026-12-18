@@ -20,6 +20,11 @@ import 'sign_in_desk.interface.dart';
 ///                                  hand finished today, and once the day
 ///                                  is, its place; streak: days in a row
 ///                                  finished; 403 if not signed in
+///     GET  /daily/history?session= → 200 {days: [{date, points, ai,
+///                                  vsAi}…], daysPlayed, avgVsAi, streak,
+///                                  bestStreak}: every day the player
+///                                  finished, newest first; 403 if not
+///                                  signed in
 ///     GET  /daily/leaderboard?session= → 200 {rows: [{place, name, total,
 ///                                  hands, isMe}…]}: by chosen name, never
 ///                                  email; 409 until the player finishes
@@ -46,6 +51,33 @@ class DailyPlayRoutes implements IRoutes {
       return email == null
           ? _json(403, {'error': 'Sign in to see your scores.'})
           : _json(200, _encode(_tables.results(email)));
+    }
+    if (request.url.pathSegments case [
+      'daily',
+      'history',
+    ] when request.method == 'GET') {
+      final email = _accounts.emailFor(
+        request.url.queryParameters['session'] ?? '',
+      );
+      if (email == null) {
+        return _json(403, {'error': 'Sign in to see your history.'});
+      }
+      final history = _tables.history(email);
+      return _json(200, {
+        'days': [
+          for (final day in history.days)
+            {
+              'date': day.date,
+              'points': day.points,
+              'ai': day.ai,
+              'vsAi': day.vsAi,
+            },
+        ],
+        'daysPlayed': history.daysPlayed,
+        'avgVsAi': history.avgVsAi,
+        'streak': history.streak,
+        'bestStreak': history.bestStreak,
+      });
     }
     if (request.url.pathSegments case [
       'daily',

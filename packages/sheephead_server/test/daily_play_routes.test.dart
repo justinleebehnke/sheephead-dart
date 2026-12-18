@@ -18,6 +18,19 @@ class _FakeTables implements IDailyTables {
   final DailyPlayResult result;
   String? askedFor;
   var isRanked = true;
+  String? historyFor;
+  @override
+  DailyHistoryDto history(String email) {
+    historyFor = email;
+    return const DailyHistoryDto(
+      days: [DailyHistoryDayDto(date: '2026-12-05', points: 7, ai: 4, vsAi: 3)],
+      daysPlayed: 1,
+      avgVsAi: 3,
+      streak: 1,
+      bestStreak: 2,
+    );
+  }
+
   @override
   DailyResultsDto results(String email) => DailyResultsDto(
     hands: const [
@@ -214,5 +227,36 @@ void main() {
     );
     expect((await _send(_seat, get('s1'), tables))!.$1, 409);
     expect((await _send(_seat, get('nope')))!.$1, 403);
+  });
+
+  test('a signed-in player gets their history, as JSON', () async {
+    // Given
+    final tables = _FakeTables(_seat);
+
+    // When
+    final response = await _send(
+      _seat,
+      Request('GET', Uri.parse('http://x/daily/history?session=s1')),
+      tables,
+    );
+
+    // Then
+    expect(response, (
+      200,
+      '{"days":[{"date":"2026-12-05","points":7,"ai":4,"vsAi":3}],'
+          '"daysPlayed":1,"avgVsAi":3.0,"streak":1,"bestStreak":2}',
+    ));
+    expect(tables.historyFor, isNotNull);
+  });
+
+  test('someone not signed in gets no history', () async {
+    // When
+    final response = await _send(
+      _seat,
+      Request('GET', Uri.parse('http://x/daily/history?session=no')),
+    );
+
+    // Then
+    expect(response!.$1, 403);
   });
 }

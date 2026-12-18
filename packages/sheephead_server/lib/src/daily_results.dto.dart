@@ -63,3 +63,36 @@ class LeaderboardRowDto {
   /// Whether this row is the player who asked.
   final bool isMe;
 }
+
+/// One daily match the player finished: their total, the AI's on the same
+/// hands from the same seats, and the difference.
+class DailyHistoryDayDto {
+  const DailyHistoryDayDto({
+    required this.date,
+    required this.points,
+    required this.ai,
+    required this.vsAi,
+  });
+  final String date;
+  final int points;
+  final int ai;
+  final int vsAi;
+}
+
+/// Every daily match the player finished, newest first.
+class DailyHistoryDto {
+  const DailyHistoryDto({
+    required this.days,
+    this.daysPlayed = 0,
+    this.avgVsAi = 0,
+    this.streak = 0,
+    this.bestStreak = 0,
+  });
+  final List<DailyHistoryDayDto> days;
+  final int daysPlayed;
+
+  /// The player's points less the AI's, on average a day; 0 with no days.
+  final double avgVsAi;
+  final int streak;
+  final int bestStreak;
+}

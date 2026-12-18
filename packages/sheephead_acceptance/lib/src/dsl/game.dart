@@ -172,6 +172,30 @@ class Game {
     );
   }
 
+  /// The signed-in player's every finished daily match, newest first,
+  /// with their points beside the AI's. Null if the server refuses.
+  Future<DailyHistory?> myDailyHistory(String session) async {
+    final response = await driver.get('/daily/history?session=$session');
+    if (response.status != 200) return null;
+    final body = response.body;
+    return DailyHistory(
+      [
+        for (final day in body['days']! as List)
+          if (day case {
+            'date': final String date,
+            'points': final int points,
+            'ai': final int ai,
+            'vsAi': final int vsAi,
+          })
+            DailyHistoryDay(date, points: points, ai: ai, vsAi: vsAi),
+      ],
+      daysPlayed: body['daysPlayed']! as int,
+      avgVsAi: (body['avgVsAi']! as num).toDouble(),
+      streak: body['streak']! as int,
+      bestStreak: body['bestStreak']! as int,
+    );
+  }
+
   /// Starts, or comes back to, the signed-in player's daily match: seated
   /// at the table for their next hand. Null if the server refuses.
   Future<DailyHand?> playToday(String session) async {
@@ -212,6 +236,42 @@ class DailyResults {
 
   /// Days in a row the player has finished the whole match.
   final int streak;
+}
+
+/// A player's finished daily matches: see [Game.myDailyHistory].
+class DailyHistory {
+  DailyHistory(
+    this.days, {
+    required this.daysPlayed,
+    required this.avgVsAi,
+    required this.streak,
+    required this.bestStreak,
+  });
+  final List<DailyHistoryDay> days;
+  final int daysPlayed;
+
+  /// The player's points less the AI's, on average over [days].
+  final double avgVsAi;
+  final int streak;
+  final int bestStreak;
+}
+
+/// One finished daily match: the player's total, the AI's on the same
+/// hands, and the difference.
+class DailyHistoryDay {
+  DailyHistoryDay(
+    this.date, {
+    required this.points,
+    required this.ai,
+    required this.vsAi,
+  });
+  final String date;
+  final int points;
+  final int ai;
+  final int vsAi;
+
+  @override
+  String toString() => '$date $points (AI $ai, $vsAi)';
 }
 
 /// One hand of a daily match: its table, which hand of the day it is

@@ -13,6 +13,10 @@ abstract interface class IDailyMatch {
   /// be asked.
   Future<DailyResultsDto?> results(String session);
 
+  /// Every day the player finished, newest first, against the AI; null if
+  /// the server refuses or can't be asked.
+  Future<DailyHistoryDto?> history(String session);
+
   /// Today's leaderboard, or null until the player has finished the day
   /// (or if the server can't be asked).
   Future<List<LeaderboardRowDto>?> leaderboard(String session);

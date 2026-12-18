@@ -8,6 +8,7 @@ import 'account_button.dart';
 import 'name_dialog.dart';
 import 'account_keeper.interface.dart';
 import 'badge_strip.dart';
+import 'daily_history_screen.dart';
 import 'daily_match_card.dart';
 import 'game_factory.dart';
 import 'lobby.interface.dart';
@@ -214,6 +215,20 @@ class _HomeScreenState extends State<HomeScreen> {
           review: games.scenarioReview(),
           session: session,
           open: games.review,
+        ),
+      ),
+    );
+  }
+
+  /// A signed-in player's results over every day they finished.
+  Future<void> _history(IAccountKeeper account) async {
+    final session = account.session;
+    if (session == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DailyHistoryScreen(
+          daily: widget.games.dailyMatch(),
+          session: session,
         ),
       ),
     );
@@ -781,6 +796,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _open(() async => games.practice(seed: hand.seed, seat: hand.seat)),
         onReview: () => _review(account),
         onRevisit: () => _revisit(account),
+        onHistory: () => _history(account),
         share: games.shareText(),
         clipboard: games.clipboard(),
       ),

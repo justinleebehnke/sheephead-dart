@@ -44,6 +44,9 @@ abstract interface class IDailyTables {
   /// place once they have finished the day.
   DailyResultsDto results(String email);
 
+  /// Every match [email] has finished, newest first, against the AI.
+  DailyHistoryDto history(String email);
+
   /// Today's leaderboard for [email]: everyone who finished, best total
   /// first, the top ten and the player with their neighbours. Null until
   /// the player has finished the day.

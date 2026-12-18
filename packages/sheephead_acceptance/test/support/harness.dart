@@ -9,6 +9,7 @@ Game Function() useServer({
   bool testMode = true,
   String? adminToken,
   ISignInMailer? mailer,
+  IClock? clock,
 }) {
   late IRunningServer server;
   late Game game;
@@ -18,6 +19,7 @@ Game Function() useServer({
       testMode: testMode,
       adminToken: adminToken,
       mailer: mailer ?? const NoSignInMailer(),
+      clock: clock ?? const SystemClock(),
     );
     game = Game(server.baseUri);
   });
@@ -26,6 +28,17 @@ Game Function() useServer({
     await server.close();
   });
   return () => game;
+}
+
+/// The server's clock, set by the spec: the edge hook for which day it is.
+class TestClock implements IClock {
+  TestClock(this.time);
+
+  /// What the server reads as now.
+  DateTime time;
+
+  @override
+  DateTime now() => time;
 }
 
 /// Alice (seat 0) deals. Bob, first to pick, holds the top trump; Carol

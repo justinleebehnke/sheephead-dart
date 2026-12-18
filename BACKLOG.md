@@ -650,8 +650,20 @@ which the sim may now use.
       is kept with what the AI would have done. Players who beat the AI
       repeatedly, and where they left its line and gained, are reported to
       the maintainer; repeated patterns become duel candidates (feeds L.8).
+- [x] **M.11** *My results over the days* (2026-12-17). Decided: a player is
+      ranked by **points against the AI** (their points less what the AI
+      scored with the same cards from the same seat), not raw points, so
+      card luck mostly cancels. `GET /daily/history` lists every day the
+      player finished, newest first (an unfinished day is left out), with
+      days played, the average against the AI, the streak and the best
+      streak. "My results ›" on the daily card opens a screen: the average
+      ("+1.4 vs the AI"), a bar a day (green ahead, red behind), and the
+      days. Specs set the server's day through `startServer(clock:)`.
+- [ ] **M.12** *Weekly and all-time leaderboards*, by average points against
+      the AI over finished days: this week (Monday to Sunday, US Central)
+      and all time, with a minimum of days played to be placed. Names,
+      never emails; the top ten and the player with their neighbours.
 
-Decided: players log in by email magic link (M.3).
 
 ## Epic H — Players help train the AI
 

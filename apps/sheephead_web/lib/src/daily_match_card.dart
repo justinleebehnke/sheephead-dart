@@ -20,6 +20,7 @@ class DailyMatchCard extends StatefulWidget {
     required this.onPractise,
     required this.onReview,
     required this.onRevisit,
+    required this.onHistory,
     required this.share,
     required this.clipboard,
   });
@@ -38,6 +39,9 @@ class DailyMatchCard extends StatefulWidget {
 
   /// Opens the hands the player has reviewed, to think again.
   final Future<void> Function() onRevisit;
+
+  /// Opens the player's results over every day they finished.
+  final Future<void> Function() onHistory;
 
   /// What a finished day says when shared, and where it is copied.
   final IShareText share;
@@ -215,11 +219,17 @@ class _DailyMatchCardState extends State<DailyMatchCard> {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (results.streak > 0)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text('🔥 ${results.streak}-day streak'),
-            ),
+          Row(
+            children: [
+              if (results.streak > 0) Text('🔥 ${results.streak}-day streak'),
+              const Spacer(),
+              TextButton(
+                key: const Key('daily-history'),
+                onPressed: widget.onHistory,
+                child: const Text('My results ›'),
+              ),
+            ],
+          ),
           for (final (i, hand) in hands.indexed)
             _labelled(
               'Hand ${i + 1} · ${_verdict(hand)}',

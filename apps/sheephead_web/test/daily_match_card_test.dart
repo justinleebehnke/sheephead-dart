@@ -68,6 +68,9 @@ class _FakeDaily implements IDailyMatch {
   Future<List<LeaderboardRowDto>?> leaderboard(String session) async => board;
 
   @override
+  Future<DailyHistoryDto?> history(String session) async => null;
+
+  @override
   Future<DailyResultsDto?> results(String session) async => DailyResultsDto(
     hands: [for (final points in played) _hand(points)],
     place: place,
@@ -119,6 +122,7 @@ Future<void> _card(
   Future<void> Function(DailyHandResultDto hand)? onPractise,
   Future<void> Function()? onReview,
   Future<void> Function()? onRevisit,
+  Future<void> Function()? onHistory,
   IClipboard? clipboard,
 }) async {
   await tester.pumpWidget(
@@ -134,6 +138,7 @@ Future<void> _card(
               onPractise: onPractise ?? (_) async {},
               onReview: onReview ?? () async {},
               onRevisit: onRevisit ?? () async {},
+              onHistory: onHistory ?? () async {},
               share: _FakeShare(),
               clipboard: clipboard ?? _FakeClipboard(),
             ),
@@ -527,5 +532,33 @@ void main() {
 
     // Then
     expect(find.textContaining('streak'), findsNothing);
+  });
+
+  testWidgets('a signed-in player may open their results over the days', (
+    tester,
+  ) async {
+    // Given
+    var opened = 0;
+    await _card(
+      tester,
+      _FakeDaily()..played = [2],
+      _FakeKeeper('a@b.co'),
+      onHistory: () async => opened++,
+    );
+
+    // When
+    await tester.tap(find.byKey(const Key('daily-history')));
+    await tester.pump();
+
+    // Then
+    expect(opened, 1);
+  });
+
+  testWidgets('signed out, there are no results to open', (tester) async {
+    // When
+    await _card(tester, _FakeDaily(), _FakeKeeper(null));
+
+    // Then
+    expect(find.byKey(const Key('daily-history')), findsNothing);
   });
 }

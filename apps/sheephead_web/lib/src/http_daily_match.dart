@@ -113,6 +113,41 @@ class HttpDailyMatch implements IDailyMatch {
             ),
   ];
 
+  @override
+  Future<DailyHistoryDto?> history(String session) async {
+    final json = await _get('/daily/history', {'session': session});
+    if (json case {
+      'days': final List<Object?> days,
+      'daysPlayed': final int daysPlayed,
+      'avgVsAi': final num avgVsAi,
+      'streak': final int streak,
+      'bestStreak': final int bestStreak,
+    }) {
+      return DailyHistoryDto(
+        days: [
+          for (final day in days)
+            if (day case {
+              'date': final String date,
+              'points': final int points,
+              'ai': final int ai,
+              'vsAi': final int vsAi,
+            })
+              DailyHistoryDayDto(
+                date: date,
+                points: points,
+                ai: ai,
+                vsAi: vsAi,
+              ),
+        ],
+        daysPlayed: daysPlayed,
+        avgVsAi: avgVsAi.toDouble(),
+        streak: streak,
+        bestStreak: bestStreak,
+      );
+    }
+    return null;
+  }
+
   /// The JSON a 200 answer carries, or null.
   @override
   Future<List<LeaderboardRowDto>?> leaderboard(String session) async {

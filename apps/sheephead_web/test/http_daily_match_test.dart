@@ -232,6 +232,58 @@ void main() {
       expect(await daily.leaderboard(session), isNull);
     });
 
+    test('a player who has finished no day has an empty history', () async {
+      // Given
+      await upload();
+      final session = await signIn();
+
+      // When
+      final history = (await daily.history(session))!;
+
+      // Then
+      expect(history.days, isEmpty);
+      expect(history.daysPlayed, 0);
+    });
+
+    test('a finished day comes back in the history against the AI', () async {
+      // Given: a one-hand day the AI scores 0 on
+      await upload(hands: 1);
+      final session = await signIn();
+      final ticket = (await daily.play(session))!;
+      final seats = _Seats()..remember(ticket.code, ticket.token);
+      final client = await GameFactory(
+        server.baseUri,
+        seats,
+      ).lobby().sitDown(ticket.code, 'You');
+      addTearDown(client.close);
+      await client.setAutopilot(on: true);
+      var results = await daily.results(session);
+      for (var i = 0; i < 100 && results!.hands.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        results = await daily.results(session);
+      }
+      final points = results!.hands.single.points;
+
+      // When
+      final history = (await daily.history(session))!;
+
+      // Then
+      final day = history.days.single;
+      expect(
+        (day.date, day.points, day.ai, day.vsAi),
+        (_today, points, 0, points),
+      );
+      expect(
+        (
+          history.daysPlayed,
+          history.avgVsAi,
+          history.streak,
+          history.bestStreak,
+        ),
+        (1, points.toDouble(), 1, 1),
+      );
+    });
+
     test('the server\'s refusals come back as nothing', () async {
       // Given
       await upload();
@@ -239,6 +291,7 @@ void main() {
       // Then
       expect(await daily.play('made-up'), isNull);
       expect(await daily.results('made-up'), isNull);
+      expect(await daily.history('made-up'), isNull);
     });
   });
 
