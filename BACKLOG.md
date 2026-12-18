@@ -715,9 +715,15 @@ which the sim may now use.
       settled); top ten plus me with neighbours, ties share a place.
       Tier names (Lamb → … → Grand Shepherd) only later, cut from the real
       spread of ratings.
-- [ ] **K.6** *Tournament mode,* modelled on the Gaylord, MN tournament
-      (20 rounds): save and resume until a deadline, the same deals for
-      everyone, its own board.
+- [x] **K.6** *Tournament mode,* modelled on the Gaylord, MN tournament
+      (2026-12-18): 20 rounds (80 hands), the same deals in the same seats
+      for everyone, ranked by raw points; those who played every hand
+      first. Save and resume until the deadline. The maintainer creates
+      one (the server deals it):
+      `curl -X POST "$SERVER/tournaments?token=$ADMIN" -d
+      '{"id":"2027-01","name":"January tournament",
+      "startsAt":"2027-01-09T00:00:00Z","endsAt":"2027-02-01T00:00:00Z"}'`.
+      Players open "Tournament" on the home screen (signed in).
 
 ## Epic H — Players help train the AI
 

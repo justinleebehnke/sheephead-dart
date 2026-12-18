@@ -33,6 +33,76 @@ class Game {
   Future<bool> uploadDay(String adminToken, Map<String, Object?> day) async =>
       (await driver.post('/daily?token=$adminToken', day)).status == 200;
 
+  /// The maintainer creates a tournament; whether it was taken.
+  Future<bool> createTournament(
+    String adminToken, {
+    required String id,
+    required String name,
+    required DateTime startsAt,
+    required DateTime endsAt,
+  }) async =>
+      (await driver.post('/tournaments?token=$adminToken', {
+        'id': id,
+        'name': name,
+        'startsAt': startsAt.toUtc().toIso8601String(),
+        'endsAt': endsAt.toUtc().toIso8601String(),
+      })).status ==
+      200;
+
+  /// The signed-in player's place in the current tournament; null if
+  /// there is none or they are refused.
+  Future<TournamentProgress?> myTournament(String session) async {
+    final response = await driver.get('/tournament?session=$session');
+    if (response.status != 200) return null;
+    final b = response.body;
+    return TournamentProgress(
+      b['name']! as String,
+      isOpen: b['isOpen']! as bool,
+      length: b['length']! as int,
+      played: b['played']! as int,
+      points: b['points']! as int,
+    );
+  }
+
+  /// Starts, or comes back to, the player's next tournament hand. Null if
+  /// the server refuses.
+  Future<DailyHand?> playTournament(String session) async {
+    final response = await driver.post('/tournament/play', {
+      'session': session,
+    });
+    if (response.status != 200) return null;
+    final code = response.body['code']! as String;
+    final token = response.body['token']! as String;
+    final player = Player(
+      'me',
+      response.body['seat']! as int,
+      await driver.connect(code, token),
+      codec,
+      () => driver.connect(code, token),
+    );
+    await player.sees((_) => true, what: 'any view');
+    return DailyHand(code, response.body['hand']! as int, player);
+  }
+
+  /// The current tournament's standings; null if refused.
+  Future<List<(int, String, int, int, bool)>?> tournamentStandings(
+    String session,
+  ) async {
+    final response = await driver.get('/tournament/standings?session=$session');
+    if (response.status != 200) return null;
+    return [
+      for (final row in response.body['rows']! as List)
+        if (row case {
+          'place': final int place,
+          'name': final String name,
+          'played': final int played,
+          'points': final int points,
+          'isMe': final bool isMe,
+        })
+          (place, name, played, points, isMe),
+    ];
+  }
+
   /// Today's daily match as a player sees it before playing; null if none.
   Future<Map<String, Object?>?> todaysMatch() async {
     final response = await driver.get('/daily');
@@ -366,6 +436,22 @@ class RankedStandingRow {
   final int hands;
   final double perHand;
   final bool isMe;
+}
+
+/// A player's place in a tournament: see [Game.myTournament].
+class TournamentProgress {
+  TournamentProgress(
+    this.name, {
+    required this.isOpen,
+    required this.length,
+    required this.played,
+    required this.points,
+  });
+  final String name;
+  final bool isOpen;
+  final int length;
+  final int played;
+  final int points;
 }
 
 /// A player's rating: points against the AI a hand over recent hands.

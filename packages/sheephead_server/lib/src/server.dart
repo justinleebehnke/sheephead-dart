@@ -34,6 +34,9 @@ import 'ranked_routes.dart';
 import 'ranked_tables.dart';
 import 'replay_ai_scorer.dart';
 import 'system_clock.dart';
+import 'tournament_tables.dart';
+import 'tournament_routes.dart';
+import 'tournament_desk.dart';
 import 'grace_leave_watch.dart';
 import 'dart_turn_timers.dart';
 import 'table_factory.dart';
@@ -132,6 +135,12 @@ Future<IRunningServer> startServer({
     const ScenarioCodec(codec),
     adminToken: adminToken,
   );
+  final tournaments = TournamentDesk(
+    records('tournaments', 'createdAt'),
+    clock,
+    RandomSeedSource(Random.secure()),
+    adminToken: adminToken,
+  );
   final api = Api(
     registry,
     const CreateTableParser(codec),
@@ -153,6 +162,17 @@ Future<IRunningServer> startServer({
           ),
           RandomSeedSource(Random.secure()),
           GraceLeaveWatch(const DartTurnTimers(), rankedGrace),
+          clock,
+        ),
+        names,
+      ),
+      TournamentRoutes(
+        accounts,
+        tournaments,
+        TournamentTables(
+          registry,
+          records('tournament_tables', 'code'),
+          tournaments,
           clock,
         ),
         names,

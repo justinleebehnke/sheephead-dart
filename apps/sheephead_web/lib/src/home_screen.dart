@@ -10,6 +10,7 @@ import 'account_keeper.interface.dart';
 import 'badge_strip.dart';
 import 'daily_history_screen.dart';
 import 'ranked_match_screen.dart';
+import 'tournament_screen.dart';
 import 'daily_match_card.dart';
 import 'game_factory.dart';
 import 'lobby.interface.dart';
@@ -230,6 +231,22 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute<void>(
         builder: (_) => RankedMatchScreen(
           ranked: games.rankedMatch(),
+          session: session,
+          onPlay: (ticket) => _open(() => games.daily(ticket)),
+        ),
+      ),
+    );
+  }
+
+  /// The current tournament: each hand opens at its table.
+  Future<void> _tournament(IAccountKeeper account) async {
+    final session = account.session;
+    if (session == null) return;
+    final games = widget.games;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TournamentScreen(
+          tournament: games.tournament(),
           session: session,
           onPlay: (ticket) => _open(() => games.daily(ticket)),
         ),
@@ -685,9 +702,18 @@ class _HomeScreenState extends State<HomeScreen> {
               valueListenable: account.email,
               builder: (_, email, _) => email == null
                   ? const SizedBox.shrink()
-                  : TextButton(
-                      onPressed: () => _ranked(account),
-                      child: const Text('Ranked match'),
+                  : Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: () => _ranked(account),
+                          child: const Text('Ranked match'),
+                        ),
+                        TextButton(
+                          onPressed: () => _tournament(account),
+                          child: const Text('Tournament'),
+                        ),
+                      ],
                     ),
             ),
           ],

@@ -132,4 +132,20 @@ void main() {
     // Then
     expect(find.text('Ranked match'), findsNothing);
   });
+
+  testWidgets('a signed-in player may enter the tournament', (tester) async {
+    // When
+    await _home(tester, _FakeKeeper('ann@example.com'), null);
+
+    // Then
+    expect(find.text('Tournament'), findsOneWidget);
+  });
+
+  testWidgets('signed out, no tournament is offered', (tester) async {
+    // When
+    await _home(tester, _FakeKeeper(null), null);
+
+    // Then
+    expect(find.text('Tournament'), findsNothing);
+  });
 }
