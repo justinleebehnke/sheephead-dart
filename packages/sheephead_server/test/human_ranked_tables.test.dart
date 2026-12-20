@@ -31,6 +31,13 @@ class _FakeTable implements IGameTable {
   @override
   bool isHandUnderway = true;
 
+  final _stalled = StreamController<int>.broadcast(sync: true);
+  @override
+  Stream<int> get stalled => _stalled.stream;
+
+  /// [seat] lets their decision's time run out.
+  void stall(int seat) => _stalled.add(seat);
+
   final _finished = Completer<void>();
   @override
   Future<void> get finished => _finished.future;
@@ -104,7 +111,13 @@ void main() {
     registry = _FakeRegistry();
     store = MemoryRecordStore();
     away = _FakeAwayWatch();
-    tables = HumanRankedTables(registry, store, away, const EloRater());
+    tables = HumanRankedTables(
+      registry,
+      store,
+      away,
+      const EloRater(),
+      turnSeconds: 90,
+    );
   });
 
   test('opening one asks for a table of 80 hands for people only, with no '
@@ -124,8 +137,9 @@ void main() {
         request.isPartnerOddsShown,
         request.isFaceUp,
         request.isKeptUntilOver,
+        request.turnSeconds,
       ),
-      (80, 5, true, true, false, false, false, true),
+      (80, 5, true, true, false, false, false, true, 90),
     );
   });
 
@@ -368,5 +382,21 @@ void main() {
       ),
       (1, 'ann@example.com', 1516, 1, true, true),
     );
+  });
+
+  test('a player who lets their time run out ends the match, placed '
+      'last', () {
+    // Given
+    fillT1();
+    registry.tables['T1']!
+      ..isHandUnderway = false
+      ..runningTotals = [-6, 12, 3, -9];
+
+    // When: Ben, in the lead, stalls
+    registry.tables['T1']!.stall(1);
+
+    // Then
+    expect(registry.tables['T1']!.isEndedEarly, isTrue);
+    expect(namesInOrder('ann@example.com'), ['cat', 'ann', 'dan', 'ben']);
   });
 }

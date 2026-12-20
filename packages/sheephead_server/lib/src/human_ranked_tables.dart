@@ -12,7 +12,13 @@ import 'table_registry.interface.dart';
 /// sits where so a player can come back to their seat. Once every seat is
 /// taken each player is watched: one gone too long ends the match.
 class HumanRankedTables implements IHumanRankedTables {
-  HumanRankedTables(this._tables, this._store, this._away, this._rater) {
+  HumanRankedTables(
+    this._tables,
+    this._store,
+    this._away,
+    this._rater, {
+    this.turnSeconds = 90,
+  }) {
     // Matches from before a restart: ended ones stay ended, and full ones
     // still being played are watched again.
     final codes = {
@@ -34,6 +40,10 @@ class HumanRankedTables implements IHumanRankedTables {
   final IRecordStore _store;
   final IAwayWatch _away;
   final IEloRater _rater;
+
+  /// Seconds each decision gets; a player who lets them run out ends the
+  /// match (Epic K.7c).
+  final int turnSeconds;
 
   /// Where every player's rating starts.
   static const _start = 1500.0;
@@ -57,6 +67,7 @@ class HumanRankedTables implements IHumanRankedTables {
         isHumanOnly: true,
         isCountingAidAllowed: false,
         isKeptUntilOver: true,
+        turnSeconds: turnSeconds,
       ),
     );
     return switch (opened) {
@@ -151,13 +162,21 @@ class HumanRankedTables implements IHumanRankedTables {
     for (var seat = 0; seat < seats.length; seat++) {
       _away.watch(table, seat, () => _left(table, seat));
     }
+    table.stalled.listen((seat) => _end(table, seat));
     table.finished.then((_) => _keepResult(table, leaver: null));
   }
 
   /// [seat] has been away too long: mid-hand that ends the match; between
   /// hands the match just waits for them.
   void _left(IGameTable table, int seat) {
-    if (table.isEndedEarly || !table.isHandUnderway) return;
+    if (!table.isHandUnderway) return;
+    _end(table, seat);
+  }
+
+  /// Ends the match where it stands, [seat] placed last: they left it
+  /// mid-hand, or let their time run out.
+  void _end(IGameTable table, int seat) {
+    if (table.isEndedEarly) return;
     _store.add('human-${table.code}-left', {
       'kind': 'humanRankedLeft',
       'code': table.code,

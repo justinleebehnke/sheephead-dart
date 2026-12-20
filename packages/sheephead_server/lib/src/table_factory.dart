@@ -11,6 +11,8 @@ import 'clock.interface.dart';
 import 'dart_turn_timers.dart';
 import 'no_turn_clock.dart';
 import 'system_clock.dart';
+import 'autopilot_turn_expiry.dart';
+import 'stall_report.dart';
 import 'turn_clock.dart';
 import 'turn_timers.interface.dart';
 import 'session_ai_seater.dart';
@@ -193,6 +195,9 @@ class TableFactory implements ITableFactory {
       seatByToken.removeWhere((_, s) => s == seat);
     }
 
+    // Nobody moves for a player out of time at a table for people only:
+    // they are reported as stalling instead.
+    final stalls = request.isHumanOnly ? StallReport() : null;
     final table = GameTable(
       code,
       session,
@@ -201,13 +206,19 @@ class TableFactory implements ITableFactory {
       aiSeater,
       autopilots,
       request.turnSeconds > 0
-          ? TurnClock(_timers, _clock, autopilots, seconds: request.turnSeconds)
+          ? TurnClock(
+              _timers,
+              _clock,
+              stalls ?? AutopilotTurnExpiry(autopilots),
+              seconds: request.turnSeconds,
+            )
           : const NoTurnClock(),
       seats,
       seatByToken: seatByToken,
       isObservingAllowed: request.isObservingAllowed,
       isKeptUntilOver: request.isKeptUntilOver,
       isHumanOnly: request.isHumanOnly,
+      stalls: stalls,
       moves: session,
     );
     for (final MapEntry(key: seat, value: isOn) in autopilotSeats.entries) {

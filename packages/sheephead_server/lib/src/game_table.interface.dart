@@ -116,6 +116,10 @@ abstract interface class IGameTable {
   /// Each seat's points so far, in seat order: 0 before any hand is scored.
   List<int> get runningTotals;
 
+  /// Seats that let their decision's time run out where nobody may move
+  /// for them (a human ranked match); empty at any other table.
+  Stream<int> get stalled;
+
   /// Whether [endEarly] has ended the game.
   bool get isEndedEarly;
 

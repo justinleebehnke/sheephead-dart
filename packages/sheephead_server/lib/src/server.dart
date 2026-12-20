@@ -68,7 +68,9 @@ class _RunningServer implements IRunningServer {
 /// OS choose. [testMode] allows the seed and stacked-deal test hooks.
 /// [clock] says what time it is: the system's, except in specs.
 /// [rankedGrace] is how long a ranked player may be away before the
-/// computer finishes their hand.
+/// computer finishes their hand (or, mid-hand in a human ranked match,
+/// before the match ends). [humanTurnSeconds] is how long each decision in
+/// a human ranked match gets.
 Future<IRunningServer> startServer({
   int port = 0,
   bool testMode = false,
@@ -79,6 +81,7 @@ Future<IRunningServer> startServer({
   ISignInMailer mailer = const NoSignInMailer(),
   IClock clock = const SystemClock(),
   Duration rankedGrace = const Duration(minutes: 2),
+  int humanTurnSeconds = 90,
 }) async {
   const codec = ProtocolCodec();
   final tokens = RandomTokenSource(Random.secure());
@@ -177,6 +180,7 @@ Future<IRunningServer> startServer({
           records('human_ranked', 'code'),
           GraceAwayWatch(const DartTurnTimers(), rankedGrace),
           const EloRater(),
+          turnSeconds: humanTurnSeconds,
         ),
         names,
       ),

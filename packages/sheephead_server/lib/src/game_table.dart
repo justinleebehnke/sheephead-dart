@@ -8,6 +8,7 @@ import 'autopilots.interface.dart';
 import 'game_table.interface.dart';
 import 'move_log.interface.dart';
 import 'seat.dto.dart';
+import 'stall_report.interface.dart';
 import 'table_journal.interface.dart';
 import 'token_source.interface.dart';
 import 'turn_clock.interface.dart';
@@ -28,9 +29,11 @@ class GameTable implements IGameTable, IGameObserver {
     bool isObservingAllowed = false,
     bool isKeptUntilOver = false,
     bool isHumanOnly = false,
+    IStallReport? stalls,
     IMoveLog? moves,
   }) : _isKeptUntilOver = isKeptUntilOver,
        _isHumanOnly = isHumanOnly,
+       _stalls = stalls,
        _moves = moves,
        _seats = List.of(seats),
        _seatByToken = Map.of(seatByToken),
@@ -53,6 +56,10 @@ class GameTable implements IGameTable, IGameObserver {
   final bool _isObservingAllowed;
   final bool _isKeptUntilOver;
   final bool _isHumanOnly;
+  final IStallReport? _stalls;
+
+  @override
+  Stream<int> get stalled => _stalls?.stalled ?? const Stream.empty();
 
   @override
   bool get isHumanOnly => _isHumanOnly;
@@ -155,6 +162,7 @@ class GameTable implements IGameTable, IGameObserver {
   void connect(int seat, void Function() close) {
     _closeBySeat[seat]?.call();
     _closeBySeat[seat] = close;
+    _seatsChanged();
     _changes.add(null);
   }
 
@@ -162,6 +170,7 @@ class GameTable implements IGameTable, IGameObserver {
   void disconnect(int seat, void Function() close) {
     if (_closeBySeat[seat] != close) return;
     _closeBySeat.remove(seat);
+    _seatsChanged();
     _changes.add(null);
   }
 
@@ -223,6 +232,7 @@ class GameTable implements IGameTable, IGameObserver {
   /// The seated person the game is waiting on, unless the computer is
   /// already playing for them.
   int? _timedSeat() {
+    if (_isHumanOnly && !_isPlayOn) return null;
     final seat = session.spectatorView().revealed?.actingId?.value;
     if (seat == null || _seats[seat].kind != SeatKind.human) return null;
     return _autopilots.isEngaged(seat) ? null : seat;
@@ -291,6 +301,13 @@ class GameTable implements IGameTable, IGameObserver {
       if (!_closeBySeat.containsKey(seat)) seat,
   ].isNotEmpty;
 
+  /// At a table for people only, play is on: every seat taken, the match
+  /// not ended, and not paused between hands for someone away.
+  bool get _isPlayOn =>
+      !_seats.any((s) => s.kind == SeatKind.open) &&
+      !_isEndedEarly &&
+      (isHandUnderway || !_isAnyoneAway);
+
   var _isEndedEarly = false;
 
   @override
@@ -299,6 +316,7 @@ class GameTable implements IGameTable, IGameObserver {
   @override
   void endEarly() {
     _isEndedEarly = true;
+    _seatsChanged();
     _changes.add(null);
   }
 

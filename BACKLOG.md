@@ -749,10 +749,12 @@ which the sim may now use.
         disconnected for the grace (2 minutes, as in K.4) ends the match
         where it stands: no more moves, it is nobody's current match, and
         it stays ended after a restart. Everyone at the table is told (an
-        `ended` message; the banner reads "A player left, so this match
-        has ended."). A player still waiting for friends to join may close
-        the page. Not yet: a player who stays connected but never moves
-        can hold the table up.
+        `ended` message; the banner reads "A player left or ran out of
+        time, so this match has ended."). A player still waiting for
+        friends to join may close the page. Each decision gets 90 seconds
+        ("More time" adds 60 once); a player who lets it run out ends the
+        match, placed last, the same as leaving. The clock stops while the
+        match is paused.
   - [x] **K.7d** *A human rating* (2026-12-19). Each finished or ended
         match moves every player's rating Elo-style (K 32, shared over the
         pairs at the table, from 1500) by their place: by points, ties

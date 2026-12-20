@@ -374,6 +374,71 @@ void main() {
     expect(table.session.viewFor(const PlayerId(0)).isISittingOut, isTrue);
   });
 
+  group('turn timer at a table for people only', () {
+    final closes = [for (var seat = 0; seat < 4; seat++) () {}];
+
+    IGameTable timed(_ManualTimers timers) {
+      final table = _factory(_MemoryStore(), timers: timers).create(
+        'ABCD',
+        const CreateTableRequestDto(
+          rounds: 1,
+          seed: 1,
+          turnSeconds: 90,
+          isHumanOnly: true,
+        ),
+      );
+      for (var seat = 0; seat < 4; seat++) {
+        table.join('P$seat');
+        table.connect(seat, closes[seat]);
+      }
+      return table;
+    }
+
+    test('when time runs out nobody moves for the player: they are '
+        'reported as stalling', () {
+      // Given
+      final timers = _ManualTimers();
+      final table = timed(timers);
+      final stalled = <int>[];
+      table.stalled.listen(stalled.add);
+
+      // When
+      timers.fireAll();
+
+      // Then
+      expect(stalled, [1]);
+      expect(table.session.viewFor(const PlayerId(1)).isMyTurnToAct, isTrue);
+    });
+
+    test('while the match is paused, nobody is timed', () {
+      // Given
+      final table = timed(_ManualTimers());
+
+      // When: a player is away before the hand has begun
+      table.disconnect(2, closes[2]);
+
+      // Then
+      expect(table.turnClock, isNull);
+    });
+
+    test('once everyone is back, the decision is timed again', () {
+      // Given
+      final table = timed(_ManualTimers());
+      table.disconnect(2, closes[2]);
+
+      // When
+      table.connect(2, closes[2]);
+
+      // Then
+      expect(table.turnClock!.seat, 1);
+    });
+
+    test('an ordinary table reports no stalls', () {
+      // Then
+      expect(_table().stalled, emitsDone);
+    });
+  });
+
   group('turn timer', () {
     IGameTable timed(_ManualTimers timers, {int joined = 4}) {
       final table = _factory(_MemoryStore(), timers: timers).create(

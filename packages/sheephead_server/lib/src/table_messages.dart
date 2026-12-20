@@ -41,6 +41,6 @@ class TableMessages {
   /// Sent once a human ranked match has ended because a player left.
   Map<String, Object?> ended() => {
     'type': 'ended',
-    'reason': 'A player left, so this match has ended.',
+    'reason': 'A player left or ran out of time, so this match has ended.',
   };
 }

@@ -30,6 +30,8 @@ class _FakeTable implements IGameTable {
   List<int> get runningTotals => const [];
   @override
   bool get isHandUnderway => false;
+  @override
+  Stream<int> get stalled => const Stream.empty();
 
   @override
   int? finalScore(int seat) => null;

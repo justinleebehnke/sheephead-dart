@@ -1,24 +1,24 @@
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
-import 'autopilots.interface.dart';
 import 'clock.interface.dart';
 import 'turn_clock.interface.dart';
+import 'turn_expiry.interface.dart';
 import 'turn_timers.interface.dart';
 
-/// Gives each decision [seconds]; when they run out, the computer makes that
-/// one move. A player may ask once per decision for [extraSeconds] instead.
+/// Gives each decision [seconds]; when they run out, the expiry decides
+/// what happens (at an ordinary table, the computer makes that one move). A player may ask once per decision for [extraSeconds] instead.
 class TurnClock implements ITurnClock {
   TurnClock(
     this._timers,
     this._clock,
-    this._autopilots, {
+    this._expiry, {
     required this.seconds,
     this.extraSeconds = 60,
   });
 
   final ITurnTimers _timers;
   final IClock _clock;
-  final IAutopilots _autopilots;
+  final ITurnExpiry _expiry;
   final int seconds;
   final int extraSeconds;
 
@@ -61,7 +61,7 @@ class TurnClock implements ITurnClock {
     _deadline = _clock.now().add(Duration(seconds: duration));
     _cancel = _timers.after(Duration(seconds: duration), () {
       _cancel = null;
-      _autopilots.playOnce(seat);
+      _expiry.expire(seat);
     });
   }
 }

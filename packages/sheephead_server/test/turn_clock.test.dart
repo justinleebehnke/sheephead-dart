@@ -60,7 +60,12 @@ void main() {
     timers = _FakeTimers();
     clock = _FakeClock();
     autopilots = _FakeAutopilots();
-    turnClock = TurnClock(timers, clock, autopilots, seconds: 15);
+    turnClock = TurnClock(
+      timers,
+      clock,
+      AutopilotTurnExpiry(autopilots),
+      seconds: 15,
+    );
   });
 
   test('a timed decision gets the table\'s seconds', () {
