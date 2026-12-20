@@ -20,10 +20,7 @@ class GraceAwayWatch implements IAwayWatch {
         cancel = null;
         return;
       }
-      cancel ??= _timers.after(_grace, () {
-        isOver = true;
-        onAway();
-      });
+      cancel ??= _timers.after(_grace, onAway);
     }
 
     check();

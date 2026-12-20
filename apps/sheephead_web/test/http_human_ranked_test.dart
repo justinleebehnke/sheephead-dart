@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_server/sheephead_server.dart';
 import 'package:sheephead_web/src/game_client.interface.dart';
 import 'package:sheephead_web/src/game_factory.dart';
@@ -107,7 +108,7 @@ void main() {
   });
 
   test(
-    'when a player leaves, the others are told the match has ended',
+    'when a player leaves mid-hand, the others are told the match has ended',
     () async {
       // Given: four players at the table
       final first = (await ranked.open(
@@ -130,10 +131,13 @@ void main() {
           ).lobby().sitDown(ticket.code, 'You'),
         );
       }
-      final told = clients[0].status.firstWhere((s) => s != null);
+      final mover = clients.firstWhere((c) => c.view.isMyTurnToAct);
+      await mover.submit(PassCommandDto(mover.view.id));
+      final stayed = clients.firstWhere((c) => c != mover);
+      final told = stayed.status.firstWhere((s) => s != null);
 
-      // When
-      clients[1].close();
+      // When: the player who just moved leaves mid-hand
+      mover.close();
 
       // Then
       expect(await told, contains('match has ended'));

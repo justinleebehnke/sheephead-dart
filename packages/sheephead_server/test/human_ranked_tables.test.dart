@@ -28,6 +28,9 @@ class _FakeTable implements IGameTable {
   @override
   List<int> runningTotals = const [];
 
+  @override
+  bool isHandUnderway = true;
+
   final _finished = Completer<void>();
   @override
   Future<void> get finished => _finished.future;
@@ -271,6 +274,19 @@ void main() {
     // Then
     expect(registry.tables['T1']!.isEndedEarly, isTrue);
     expect(tables.current('ann@example.com'), isNull);
+  });
+
+  test('a player gone between hands pauses the match, not ends it', () {
+    // Given
+    fillT1();
+    registry.tables['T1']!.isHandUnderway = false;
+
+    // When
+    away.away('T1', 2);
+
+    // Then
+    expect(registry.tables['T1']!.isEndedEarly, isFalse);
+    expect(tables.current('ann@example.com'), 'T1');
   });
 
   test('a match ended by a player leaving stays ended after a restart', () {

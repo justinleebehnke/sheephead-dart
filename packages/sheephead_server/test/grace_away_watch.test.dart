@@ -113,4 +113,18 @@ void main() {
     // Then
     expect(aways, 0);
   });
+
+  test('a player gone, back, then gone again is gone again', () {
+    // Given
+    table.drop();
+    timers.elapse();
+    table.reconnect();
+
+    // When
+    table.drop();
+    timers.elapse();
+
+    // Then
+    expect(aways, 2);
+  });
 }

@@ -154,8 +154,10 @@ class HumanRankedTables implements IHumanRankedTables {
     table.finished.then((_) => _keepResult(table, leaver: null));
   }
 
+  /// [seat] has been away too long: mid-hand that ends the match; between
+  /// hands the match just waits for them.
   void _left(IGameTable table, int seat) {
-    if (table.isEndedEarly) return;
+    if (table.isEndedEarly || !table.isHandUnderway) return;
     _store.add('human-${table.code}-left', {
       'kind': 'humanRankedLeft',
       'code': table.code,

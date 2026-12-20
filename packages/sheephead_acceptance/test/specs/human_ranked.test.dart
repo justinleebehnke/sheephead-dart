@@ -237,14 +237,23 @@ void main() {
     });
   });
 
+  /// A full table with the first hand underway: the first player to act
+  /// has passed. Returns that player, then everyone.
+  Future<(Player, List<Player>)> handUnderway() async {
+    final (_, players) = await fullTable();
+    final first = players.firstWhere((p) => p.isToAct);
+    await first.passes();
+    return (first, players);
+  }
+
   group('leaving a human ranked match', () {
-    test('a player who drops off and stays away ends the match for '
+    test('a player who leaves mid-hand and stays away ends the match for '
         'everyone', () async {
       // Given
-      final (_, players) = await fullTable();
+      final (leaver, _) = await handUnderway();
 
       // When
-      await players[1].dropsConnection();
+      await leaver.dropsConnection();
       await Future<void>.delayed(const Duration(milliseconds: 600));
 
       // Then
@@ -253,45 +262,46 @@ void main() {
     });
 
     test('once it has ended, nobody can play on', () async {
-      // Given: someone other than the player to act leaves
-      final (_, players) = await fullTable();
-      final actor = players.firstWhere((p) => p.isToAct);
-      await players.firstWhere((p) => p != actor).dropsConnection();
+      // Given
+      final (leaver, players) = await handUnderway();
+      await leaver.dropsConnection();
       await Future<void>.delayed(const Duration(milliseconds: 600));
 
       // When
-      final result = await actor.passes();
+      final results = [
+        for (final p in players.where((p) => p != leaver)) await p.passes(),
+      ];
 
       // Then
-      expect(result, isA<Rejected>());
+      expect(results, everyElement(isA<Rejected>()));
     });
 
     test(
       'the players still at the table are told the match has ended',
       () async {
         // Given
-        final (_, players) = await fullTable();
+        final (leaver, players) = await handUnderway();
 
         // When
-        await players[1].dropsConnection();
+        await leaver.dropsConnection();
 
         // Then
-        await players[0].isToldTheMatchEnded();
+        await players.firstWhere((p) => p != leaver).isToldTheMatchEnded();
       },
     );
 
     test('a player back within the grace plays on', () async {
       // Given
-      final (code, players) = await fullTable();
-      await players[1].dropsConnection();
+      final (leaver, _) = await handUnderway();
+      await leaver.dropsConnection();
 
       // When
-      await players[1].reconnects();
+      await leaver.reconnects();
       await Future<void>.delayed(const Duration(milliseconds: 600));
 
       // Then
       final ann = await signIn('ann@example.com');
-      expect(await game().myCurrentHumanRanked(ann), code);
+      expect(await game().myCurrentHumanRanked(ann), isNotNull);
     });
 
     test('a player waiting for friends to join may close the page', () async {
@@ -305,6 +315,50 @@ void main() {
 
       // Then
       expect(await game().myCurrentHumanRanked(ann), table.code);
+    });
+  });
+
+  group('pausing between hands', () {
+    test('a player who leaves before a hand begins pauses the match, '
+        'however long they are away', () async {
+      // Given
+      final (code, players) = await fullTable();
+
+      // When
+      await players.firstWhere((p) => !p.isToAct).dropsConnection();
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+
+      // Then
+      final ann = await signIn('ann@example.com');
+      expect(await game().myCurrentHumanRanked(ann), code);
+    });
+
+    test('while paused, nobody can play', () async {
+      // Given
+      final (_, players) = await fullTable();
+      final actor = players.firstWhere((p) => p.isToAct);
+      await players.firstWhere((p) => p != actor).dropsConnection();
+
+      // When
+      final result = await actor.passes();
+
+      // Then
+      expect(result, isA<Rejected>());
+    });
+
+    test('once everyone is back, play resumes', () async {
+      // Given
+      final (_, players) = await fullTable();
+      final actor = players.firstWhere((p) => p.isToAct);
+      final away = players.firstWhere((p) => p != actor);
+      await away.dropsConnection();
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+
+      // When
+      await away.reconnects();
+
+      // Then
+      expect(await actor.passes(), isA<Accepted>());
     });
   });
 
@@ -335,8 +389,9 @@ void main() {
         await named(email, name);
       }
       final (_, players) = await fullTable();
+      await players.firstWhere((p) => p.isToAct).passes();
 
-      // When: Ben leaves
+      // When: Ben leaves mid-hand
       await players[1].dropsConnection();
       await Future<void>.delayed(const Duration(milliseconds: 600));
 

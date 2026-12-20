@@ -253,8 +253,14 @@ class GameTable implements IGameTable, IGameObserver {
     if (_isHumanOnly && _seats.any((s) => s.kind == SeatKind.open)) {
       return const Rejected('Play begins once every seat is taken.');
     }
+    if (_isHumanOnly && !isHandUnderway && _isAnyoneAway) {
+      return const Rejected('Waiting for everyone to be back at the table.');
+    }
     final result = session.submit(command);
-    if (result is Accepted) _journal.recordCommand(seat, command);
+    if (result is Accepted) {
+      _journal.recordCommand(seat, command);
+      _handOfLastMove = _handsRemaining;
+    }
     return result;
   }
 
@@ -270,6 +276,20 @@ class GameTable implements IGameTable, IGameObserver {
             0,
     ];
   }
+
+  /// The hands remaining when the last move was made: while it still
+  /// matches, that move's hand is the one being played.
+  int? _handOfLastMove;
+
+  int get _handsRemaining => session.spectatorView().handsRemaining;
+
+  @override
+  bool get isHandUnderway => _handOfLastMove == _handsRemaining;
+
+  bool get _isAnyoneAway => [
+    for (var seat = 0; seat < _seats.length; seat++)
+      if (!_closeBySeat.containsKey(seat)) seat,
+  ].isNotEmpty;
 
   var _isEndedEarly = false;
 

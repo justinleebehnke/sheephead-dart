@@ -110,11 +110,12 @@ void main() {
       expect(result, isA<Rejected>());
     });
 
-    test('once every seat is taken, play begins', () {
+    test('once every seat is taken and everyone is here, play begins', () {
       // Given
       final table = _table(isHumanOnly: true);
-      for (final name in ['Ann', 'Ben', 'Cat', 'Dan']) {
+      for (final (seat, name) in ['Ann', 'Ben', 'Cat', 'Dan'].indexed) {
         table.join(name);
+        table.connect(seat, () {});
       }
       final acting = table.session.spectatorView().revealed!.actingId!;
 
@@ -147,6 +148,68 @@ void main() {
     test('before any hand is scored, everyone stands at 0', () {
       // Then
       expect(_table(isHumanOnly: true).runningTotals, [0, 0, 0, 0]);
+    });
+
+    /// Each seat's connection, by which it is closed or dropped.
+    final closes = [for (var seat = 0; seat < 4; seat++) () {}];
+
+    /// Four seated and connected at a table for people only.
+    IGameTable fullAndHere() {
+      final table = _table(isHumanOnly: true);
+      for (var seat = 0; seat < 4; seat++) {
+        table.join('P$seat');
+        table.connect(seat, closes[seat]);
+      }
+      return table;
+    }
+
+    PlayerId actingIn(IGameTable table) =>
+        table.session.spectatorView().revealed!.actingId!;
+
+    test('no hand is underway before anyone has moved in it', () {
+      // Then
+      expect(fullAndHere().isHandUnderway, isFalse);
+    });
+
+    test('a hand is underway once a move has been made in it', () {
+      // Given
+      final table = fullAndHere();
+      final acting = actingIn(table);
+
+      // When
+      table.submit(acting.value, PassCommandDto(acting));
+
+      // Then
+      expect(table.isHandUnderway, isTrue);
+    });
+
+    test('between hands, nobody moves while a player is away', () {
+      // Given
+      final table = fullAndHere();
+      final acting = actingIn(table);
+      final away = (acting.value + 1) % 4;
+      table.disconnect(away, closes[away]);
+
+      // When
+      final result = table.submit(acting.value, PassCommandDto(acting));
+
+      // Then
+      expect(result, isA<Rejected>());
+    });
+
+    test('mid-hand, the others play on while a player is away', () {
+      // Given
+      final table = fullAndHere();
+      final first = actingIn(table);
+      table.submit(first.value, PassCommandDto(first));
+      table.disconnect(first.value, closes[first.value]);
+      final next = actingIn(table);
+
+      // When
+      final result = table.submit(next.value, PassCommandDto(next));
+
+      // Then
+      expect(result, isA<Accepted>());
     });
 
     test('says it is for people only', () {

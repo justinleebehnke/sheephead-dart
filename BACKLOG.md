@@ -741,13 +741,18 @@ which the sim may now use.
         game's own final standings. A player stops and comes back:
         `GET /human-ranked/current?session=` names their unfinished match,
         and "Ranked vs people" offers "Continue my match".
-  - [x] **K.7c** *Leaving* (2026-12-19). Once every seat is taken, a
-        player disconnected for the grace (2 minutes, as in K.4) ends the
-        match where it stands: no more moves, it is nobody's current
-        match, and it stays ended after a restart. A player still waiting
-        for friends to join may close the page. Everyone at the table is
-        told (an `ended` message; the table's banner reads "A player
-        left, so this match has ended.").
+  - [x] **K.7c** *Leaving and pausing* (2026-12-19; decided: pause
+        between hands, end only if someone leaves mid-hand). Between
+        hands (before any move in the hand) a player who is away pauses
+        the match: nobody can move until everyone is back, however long
+        that takes, so a group can stop for the day. Mid-hand, a player
+        disconnected for the grace (2 minutes, as in K.4) ends the match
+        where it stands: no more moves, it is nobody's current match, and
+        it stays ended after a restart. Everyone at the table is told (an
+        `ended` message; the banner reads "A player left, so this match
+        has ended."). A player still waiting for friends to join may close
+        the page. Not yet: a player who stays connected but never moves
+        can hold the table up.
   - [x] **K.7d** *A human rating* (2026-12-19). Each finished or ended
         match moves every player's rating Elo-style (K 32, shared over the
         pairs at the table, from 1500) by their place: by points, ties

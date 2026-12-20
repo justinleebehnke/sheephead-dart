@@ -108,6 +108,11 @@ abstract interface class IGameTable {
   /// ranked match a player has left).
   void endEarly();
 
+  /// A move has been made in the hand now being played. Between hands a
+  /// human ranked match waits for everyone; mid-hand, a player gone too
+  /// long ends it.
+  bool get isHandUnderway;
+
   /// Each seat's points so far, in seat order: 0 before any hand is scored.
   List<int> get runningTotals;
 

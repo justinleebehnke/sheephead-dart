@@ -28,6 +28,8 @@ class _FakeTable implements IGameTable {
   void endEarly() {}
   @override
   List<int> get runningTotals => const [];
+  @override
+  bool get isHandUnderway => false;
 
   @override
   int? finalScore(int seat) => null;
