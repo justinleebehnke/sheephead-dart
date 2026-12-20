@@ -1,5 +1,6 @@
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:test/test.dart';
+import '../support/cards.dart';
 
 void main() {
   const replayer = EngineHandReplayer(EngineFactory(), AiFactory());
@@ -57,6 +58,67 @@ void main() {
 
     // Then
     expect(switched.points, aiLine.points);
+  });
+
+  PlayCardCommandDto play(String c) =>
+      PlayCardCommandDto(playerId: const PlayerId(seat), card: card(c));
+  Card? playedAt(HandReplayDto replay, int i) =>
+      switch (replay.decisions[i].played) {
+        PlayCardCommandDto(:final card) => card,
+        _ => null,
+      };
+
+  test('trying the AI\'s choice at one decision keeps the player\'s own '
+      'later moves', () {
+    // Given: the AI's line is pick, bury, J♠ A♦ J♣ 10♦ Q♦ Q♠; the player
+    // left it at the first card and again at the third
+    final moves = [
+      aiLine.decisions[0].played,
+      aiLine.decisions[1].played,
+      play('QS'),
+      play('AD'),
+      play('QD'),
+      play('JC'),
+      play('10D'),
+      play('JS'),
+    ];
+
+    // When
+    final tried = replayer.replay(config, seed, seat, moves, onlyAt: 2);
+
+    // Then
+    expect(playedAt(tried, 2), card('JS'));
+    expect(playedAt(tried, 4), card('QD'));
+  });
+
+  test('a later card already played by the AI\'s choice is replaced by the '
+      'card the player had played there', () {
+    // Given: the player played the Q♠ first and the J♠ fifth
+    final moves = [
+      aiLine.decisions[0].played,
+      aiLine.decisions[1].played,
+      play('QS'),
+      play('AD'),
+      play('JC'),
+      play('10D'),
+      play('JS'),
+      play('QD'),
+    ];
+
+    // When
+    final tried = replayer.replay(config, seed, seat, moves, onlyAt: 2);
+
+    // Then: the J♠ went first, so the Q♠ comes fifth
+    expect(playedAt(tried, 6), card('QS'));
+  });
+
+  test('a card decision notes its trick and the cards already on the table; '
+      'other decisions note trick 0', () {
+    // Then: seat 1 picked and buried, then played to tricks 1 and 2
+    expect(aiLine.decisions[0].trick, 0);
+    expect(aiLine.decisions[2].trick, 1);
+    expect(aiLine.decisions[3].trick, 2);
+    expect(aiLine.decisions[2].table, hasLength(lessThan(4)));
   });
 
   test('the same moves always replay the same way', () {

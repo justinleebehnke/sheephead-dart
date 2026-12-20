@@ -5,7 +5,9 @@ import 'hand_replayer.interface.dart';
 import 'hindsight_coach.interface.dart';
 
 /// Each decision where the player left the AI's line is replayed with the
-/// AI's choice instead, the AI playing on from there. Those that would
+/// AI's choice there and the player's own later moves (where still
+/// legal), so a moment is that one choice's cost, not the cost of every
+/// later choice too. Those that would
 /// have scored at least [_costly] more are costly moments: the costliest
 /// [_most], biggest first.
 class HindsightCoach implements IHindsightCoach {
@@ -27,7 +29,7 @@ class HindsightCoach implements IHindsightCoach {
     final moments = [
       for (final (i, decision) in played.decisions.indexed)
         if (!decision.isAsAi)
-          if (_replayer.replay(config, seed, seat, moves, switchAt: i).points
+          if (_replayer.replay(config, seed, seat, moves, onlyAt: i).points
               case final inHindsight
               when inHindsight - played.points >= _costly)
             CostlyMomentDto(
@@ -38,6 +40,8 @@ class HindsightCoach implements IHindsightCoach {
               inHindsight: inHindsight,
               summary: decision.summary,
               reasons: decision.reasons,
+              trick: decision.trick,
+              table: decision.table,
             ),
     ];
     moments.sort((a, b) => b.inHindsight.compareTo(a.inHindsight));

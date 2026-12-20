@@ -177,6 +177,57 @@ void main() {
       );
     });
 
+    test('a queen schmeared while a lower card is legal is explained with '
+        'its cost: a trump that could still win a trick', () {
+      // Given
+      final read = _read(
+        hand: 'QC JC 8D',
+        legal: 'QC JC 8D',
+        trick: [_p(_left, '9D'), _p(_across, 'AC'), _p(_right, '7D')],
+        friends: [_across, _right],
+        playersAfter: const [],
+        isGoingAlone: true,
+        isPartnerRevealed: true,
+      );
+
+      // When
+      final advice = const SafeSchmear(
+        _values,
+        CardNames(_values),
+      ).advise(read);
+
+      // Then
+      expect(
+        advice!.reasons.join(' '),
+        contains('could still win a trick later'),
+      );
+    });
+
+    test('a jack schmeared is not warned about', () {
+      // Given
+      final read = _read(
+        hand: 'JC 8D',
+        legal: 'JC 8D',
+        trick: [_p(_left, '9D'), _p(_across, 'AC'), _p(_right, '7D')],
+        friends: [_across, _right],
+        playersAfter: const [],
+        isGoingAlone: true,
+        isPartnerRevealed: true,
+      );
+
+      // When
+      final advice = const SafeSchmear(
+        _values,
+        CardNames(_values),
+      ).advise(read);
+
+      // Then
+      expect(
+        advice!.reasons.join(' '),
+        isNot(contains('could still win a trick later')),
+      );
+    });
+
     test('friend principles say nothing when an enemy is winning', () {
       // Given
       final read = _read(hand: 'QS 10H', trick: [_p(_right, '10S')]);

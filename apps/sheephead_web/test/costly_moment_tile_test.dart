@@ -6,13 +6,29 @@ import 'package:sheephead_web/src/daily_match.dto.dart';
 
 const _me = PlayerId(1);
 
-DailyMomentDto _moment(CommandDto played, CommandDto ai) => DailyMomentDto(
+DailyMomentDto _moment(
+  CommandDto played,
+  CommandDto ai, {
+  int trick = 0,
+  List<Card> table = const [],
+}) => DailyMomentDto(
   played: played,
   aiChoice: ai,
   points: -14,
   inHindsight: -1,
   summary: 'Pass',
   reasons: const ['Only two trump.', 'No fail ace.'],
+  trick: trick,
+  table: table,
+);
+
+const _nine = PlayCardCommandDto(
+  playerId: _me,
+  card: Card(Suit.diamonds, Rank.nine),
+);
+const _jack = PlayCardCommandDto(
+  playerId: _me,
+  card: Card(Suit.diamonds, Rank.jack),
 );
 
 Future<void> _tile(WidgetTester tester, DailyMomentDto moment) => tester
@@ -44,7 +60,7 @@ void main() {
 
     // Then
     expect(
-      find.text('That would have scored −1 instead of −14.'),
+      find.text('That one change would have scored −1 instead of −14.'),
       findsOneWidget,
     );
   });
@@ -141,9 +157,43 @@ void main() {
 
     // Then
     expect(
-      find.text('That would have scored 0 instead of −3.'),
+      find.text('That one change would have scored 0 instead of −3.'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a card the player led names its trick', (tester) async {
+    // When
+    await _tile(tester, _moment(_nine, _jack, trick: 4));
+
+    // Then
+    expect(
+      find.text('Trick 4, your lead: you played 9♦, the AI played J♦.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a card played to a trick names the trick and the cards '
+      'already on it', (tester) async {
+    // When
+    await _tile(
+      tester,
+      _moment(
+        _nine,
+        _jack,
+        trick: 2,
+        table: const [
+          Card(Suit.hearts, Rank.jack),
+          Card(Suit.diamonds, Rank.queen),
+        ],
+      ),
+    );
+
+    // Then
+    expect(
+      find.text('Trick 2, after J♥ Q♦: you played 9♦, the AI played J♦.'),
+      findsOneWidget,
+    );
   });
 }

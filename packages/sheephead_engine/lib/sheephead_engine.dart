@@ -22,6 +22,8 @@ export 'src/ai/principles/equal_cards.dart';
 export 'src/ai/principles/equal_cards.interface.dart';
 export 'src/ai/principles/name_equal_cards.dart';
 export 'src/ai/principles/picker_second_queen.dart';
+export 'src/ai/principles/keep_top_trump.dart';
+export 'src/ai/principles/trump_in_sure.dart';
 export 'src/ai/principles/second_hand_low.dart';
 export 'src/ai/principles/card_names.dart';
 export 'src/ai/principles/card_names.interface.dart';

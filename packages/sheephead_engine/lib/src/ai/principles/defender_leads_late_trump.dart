@@ -28,12 +28,15 @@ class DefenderLeadsLateTrump implements IPlayPrinciple {
       command: PlayCardCommandDto(playerId: read.playerId, card: card),
       summary: 'Lead the ${card.label}',
       reasons: [
-        'Only $out trump ${out == 1 ? 'is' : 'are'} still out: lead trump to '
-            'pull them before they trump your good cards.',
+        'Only $out trump ${out == 1 ? 'is' : 'are'} still out, and the '
+            'picker may hold them: a good fail card led now could just be '
+            'trumped.',
         if (boss != null)
           'Your ${boss.label} is the highest trump left: it wins for certain.'
         else
-          'Lead your lowest, the ${card.label}, and keep your better trump.',
+          'Lead your lowest, the ${card.label}: if the picker takes it, it '
+              'gives away no points, it makes the picker spend a trump, and '
+              'you keep your better trump.',
       ],
     );
   }

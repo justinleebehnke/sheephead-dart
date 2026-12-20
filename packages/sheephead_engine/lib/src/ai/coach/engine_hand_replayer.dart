@@ -28,6 +28,7 @@ class EngineHandReplayer implements IHandReplayer {
     int seat,
     List<CommandDto> moves, {
     int? switchAt,
+    int? onlyAt,
   }) {
     final session = _engines.createSession(
       config,
@@ -41,6 +42,7 @@ class EngineHandReplayer implements IHandReplayer {
       _ais.createEqualCards(config),
       moves,
       switchAt,
+      onlyAt,
     );
     final players = [
       for (var i = 0; i < config.seatCount; i++)
@@ -62,13 +64,21 @@ class EngineHandReplayer implements IHandReplayer {
 /// Plays the player's moves (until [_switchAt], if set), the AI's after;
 /// notes at each decision what the AI would have done.
 class _Watched implements ISheepheadAi {
-  _Watched(this._ai, this._advisor, this._equal, this._moves, this._switchAt);
+  _Watched(
+    this._ai,
+    this._advisor,
+    this._equal,
+    this._moves,
+    this._switchAt,
+    this._onlyAt,
+  );
 
   final ISheepheadAi _ai;
   final IAdvisor _advisor;
   final IEqualCards _equal;
   final List<CommandDto> _moves;
   final int? _switchAt;
+  final int? _onlyAt;
   final decisions = <ReplayedDecisionDto>[];
 
   CommandDto _decide(
@@ -79,7 +89,16 @@ class _Watched implements ISheepheadAi {
     final i = decisions.length;
     final switchAt = _switchAt;
     final isOwn = i < _moves.length && (switchAt == null || i < switchAt);
-    final played = isOwn ? _moves[i] : aiChoice;
+    final played = switch (_onlyAt) {
+      final only? when i == only => aiChoice,
+      final only? when i > only && i < _moves.length => _kept(
+        _moves[i],
+        _moves[only],
+        aiChoice,
+        options,
+      ),
+      _ => isOwn ? _moves[i] : aiChoice,
+    };
     final advice = _advisor.advise(view);
     final explains = advice != null && _same(advice.command, aiChoice);
     decisions.add(
@@ -90,9 +109,38 @@ class _Watched implements ISheepheadAi {
         summary: explains ? advice.summary : '',
         reasons: explains ? advice.reasons : const [],
         options: options,
+        trick: switch (view.phase) {
+          TrickPlayPhaseViewDto(:final history) => history.length + 1,
+          _ => 0,
+        },
+        table: switch (view.phase) {
+          TrickPlayPhaseViewDto(:final trick) => [
+            for (final p in trick) p.card,
+          ],
+          _ => const [],
+        },
       ),
     );
     return played;
+  }
+
+  /// After the tried decision: the player's own [move] if still legal; a
+  /// card already gone is replaced by the card [swapped] out at the tried
+  /// decision, if legal; otherwise the AI's choice.
+  CommandDto _kept(
+    CommandDto move,
+    CommandDto swapped,
+    CommandDto aiChoice,
+    List<CommandDto> options,
+  ) {
+    bool isLegal(CommandDto c) => options.any((o) => _same(o, c));
+    if (isLegal(move)) return move;
+    if (move is PlayCardCommandDto &&
+        swapped is PlayCardCommandDto &&
+        isLegal(swapped)) {
+      return PlayCardCommandDto(playerId: move.playerId, card: swapped.card);
+    }
+    return aiChoice;
   }
 
   /// A card equal to the AI's (see [IEqualCards]) does what the AI's does.

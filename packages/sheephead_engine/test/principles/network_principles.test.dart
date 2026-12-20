@@ -316,6 +316,41 @@ void main() {
       expect(advice!.summary, contains('Trump in'));
     });
 
+    test('when a higher trump is still out, it does not promise to keep the '
+        'trick', () {
+      // Given
+      final read = _read(
+        hand: 'JC 8D AH',
+        trick: [_p(_right, 'AS')],
+        friends: [_right],
+        outstanding: 'QS QD KD',
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      final reasons = advice!.reasons.join(' ');
+      expect(reasons, isNot(contains('keeps the trick')));
+      expect(reasons, contains('2 trump that beat it are still out'));
+    });
+
+    test('when no trump still out beats it, it says the trick is kept', () {
+      // Given
+      final read = _read(
+        hand: 'JC 8D AH',
+        trick: [_p(_right, 'AS')],
+        friends: [_right],
+        outstanding: 'KD 9D',
+      );
+
+      // When
+      final advice = principle.advise(read);
+
+      // Then
+      expect(advice!.reasons.join(' '), contains('keeps the trick'));
+    });
+
     test('with no jack, trumps in with its lowest trump', () {
       expect(
         _played(
@@ -413,6 +448,21 @@ void main() {
       );
       expect(_played(advice), card('7S'));
       expect(advice!.reasons.join(' '), contains('Only 3 trump'));
+    });
+
+    test('a defender\'s low trump lead is explained as a cheap way to make '
+        'the picker spend a trump, not as pulling every trump', () {
+      // Given
+      final read = _read(hand: 'AH JC 8D', outstanding: 'QS QD KD');
+
+      // When
+      final advice = const DefenderLeadsLateTrump(_values).advise(read);
+
+      // Then
+      final reasons = advice!.reasons.join(' ');
+      expect(reasons, isNot(contains('pull them')));
+      expect(reasons, contains('gives away no points'));
+      expect(reasons, contains('the picker'));
     });
 
     test('picker keeps drawing trump while many are out', () {

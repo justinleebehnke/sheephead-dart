@@ -365,12 +365,14 @@ bool _winsNow(Card card, TrickPlayPhaseViewDto p) {
 String _cls2(Card c) => _values.isTrump(c) ? 'trump' : 'fail';
 
 /// Disagreement study: every seat plays v6; at seat 0's card decisions, ask
-/// the network too. Where they differ, value both cards by look-ahead and
+/// the network too (or, with WEIGHTS `la`, look-ahead itself: the card it
+/// values highest). Where they differ, value both cards by look-ahead and
 /// write the situation as one TSV row.
 void main(List<String> a) {
   final games = int.parse(a[0]), seed = int.parse(a[1]);
   final samples = int.parse(a[3]);
-  final net = policy('net:${a[4]}', seed);
+  final isLa = a[4] == 'la';
+  final net = isLa ? null : policy('net:${a[4]}', seed);
   final out = File('${a[2]}.tsv').openSync(mode: FileMode.write);
   final reader = tableReader();
   final advisor = const AiFactory().createAdvisor(config);
@@ -421,16 +423,29 @@ void main(List<String> a) {
     final ps = [
       for (var i = 0; i < 4; i++)
         af.createPlayer(s, PlayerId(i), () {
-          final base = makeAi('v6', (seed + g) * 4 + i);
+          final base = makeAi(a.length > 5 ? a[5] : 'v6', (seed + g) * 4 + i);
           if (i != 0) return base;
           return _SeatZero(base, (v, buried, chosen) {
             final p = v.phase as TrickPlayPhaseViewDto;
             if (p.legalCards.length < 2 || v.isLeaster) return;
             decisions++;
-            final mine = net(v);
-            if (mine == chosen) return;
-            final q = lookahead(v, buried, rnd, samples, v6, v6);
-            if (q == null) return;
+            final Card mine;
+            final List<double>? q;
+            if (net != null) {
+              mine = net(v);
+              if (mine == chosen) return;
+              q = lookahead(v, buried, rnd, samples, v6, v6);
+              if (q == null) return;
+            } else {
+              q = lookahead(v, buried, rnd, samples, v6, v6);
+              if (q == null) return;
+              var best = 0;
+              for (var k = 1; k < q.length; k++) {
+                if (q[k] > q[best]) best = k;
+              }
+              mine = p.legalCards[best];
+              if (mine == chosen) return;
+            }
             differ++;
             final r = reader.read(v, p);
             final qi = p.legalCards.indexOf(chosen),

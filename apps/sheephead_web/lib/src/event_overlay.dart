@@ -125,9 +125,10 @@ class _EventOverlayState extends State<EventOverlay>
                 ((t - 0.7) / 0.3).clamp(0, 1),
               );
               // The table darkens behind the moment, and lightens again as
-              // the token goes to its player.
+              // the token goes to its player. A big trick barely darkens it,
+              // so the trick's cards can still be read.
               final dim =
-                  0.6 *
+                  (event.kind == TableEventKind.bigTrick ? 0.15 : 0.6) *
                   (t / 0.15).clamp(0.0, 1.0) *
                   (1 - ((t - 0.75) / 0.25).clamp(0.0, 1.0));
               return Stack(
@@ -160,7 +161,11 @@ class _EventOverlayState extends State<EventOverlay>
       key: const Key('table-event'),
       alignment: Alignment.lerp(Alignment.center, seat, leave)!,
       child: Opacity(
-        opacity: (1 - leave * 0.6).clamp(0, 1),
+        key: const Key('table-event-opacity'),
+        // A big trick's coin is see-through: the cards under it show.
+        opacity:
+            (1 - leave * 0.6).clamp(0, 1) *
+            (event.kind == TableEventKind.bigTrick ? 0.5 : 1),
         // A going-alone moment is acted out first, then its token flies.
         child: switch (t < 0.7 ? event.kind : null) {
           TableEventKind.chopped => ChopScene(

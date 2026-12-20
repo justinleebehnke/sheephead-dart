@@ -13,6 +13,7 @@ class _FakeReplayer implements IHandReplayer {
     int seat,
     List<CommandDto> moves, {
     int? switchAt,
+    int? onlyAt,
   }) {
     this.config = config;
     asked = (seed, seat, moves, switchAt);

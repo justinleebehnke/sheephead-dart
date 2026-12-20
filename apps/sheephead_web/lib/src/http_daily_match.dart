@@ -110,6 +110,16 @@ class HttpDailyMatch implements IDailyMatch {
               inHindsight: inHindsight,
               summary: summary,
               reasons: [for (final r in reasons) '$r'],
+              trick: switch (moment['trick']) {
+                final int trick => trick,
+                _ => 0,
+              },
+              table: switch (moment['table']) {
+                final List<Object?> cards => [
+                  for (final c in cards) ?_codec.decodeCard(c),
+                ],
+                _ => const [],
+              },
             ),
   ];
 

@@ -92,7 +92,7 @@ void main() {
       await hand.letTheComputerPlayItOut();
 
       // Then
-      expect(await game().myDailyScores(session), [2]);
+      expect(await game().myDailyScores(session), [1]);
     });
 
     test('a finished hand leads on to the next hand, in its seat', () async {
@@ -121,8 +121,8 @@ void main() {
       }
 
       // Then: the scores the computer gets on these seeds (the rules AI as
-      // of 2026-12-10; a change to its play may change them)
-      expect(await game().myDailyScores(session), [2, -6, -3, -1]);
+      // of 2026-12-19, v18; a change to its play may change them)
+      expect(await game().myDailyScores(session), [1, -6, -3, 2]);
       expect(await game().playToday(session), isNull);
     });
 

@@ -27,6 +27,8 @@ class _FakeCoach implements IHindsightCoach {
         inHindsight: -1,
         summary: 'Pass',
         reasons: const ['Too weak.'],
+        trick: 4,
+        table: const [Card(Suit.spades, Rank.ace)],
       ),
     ];
   }
@@ -69,6 +71,8 @@ void main() {
         'inHindsight': -1,
         'summary': 'Pass',
         'reasons': ['Too weak.'],
+        'trick': 4,
+        'table': ['AS'],
       },
     ]);
   });

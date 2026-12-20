@@ -36,6 +36,7 @@ class _FakeReplayer implements IHandReplayer {
     int seat,
     List<CommandDto> moves, {
     int? switchAt,
+    int? onlyAt,
   }) {
     calls.add((moves, switchAt));
     final changed = moves.isEmpty ? null : moves.last;

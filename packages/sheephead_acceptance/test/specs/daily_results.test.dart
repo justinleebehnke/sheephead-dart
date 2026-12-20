@@ -59,7 +59,7 @@ void main() {
       final results = (await game().myDailyResults(session))!;
       expect(results.hands, [
         {
-          'points': 2,
+          'points': 1,
           'best': 10,
           'ai': 0,
           'novice': -1.5,

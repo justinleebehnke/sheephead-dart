@@ -35,6 +35,8 @@ class CoachedHandReview implements IHandReview {
           'inHindsight': moment.inHindsight,
           'summary': moment.summary,
           'reasons': moment.reasons,
+          'trick': moment.trick,
+          'table': [for (final c in moment.table) _codec.encodeCard(c)],
         },
     ];
   }

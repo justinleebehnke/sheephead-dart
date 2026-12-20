@@ -24,6 +24,14 @@ class CostlyMomentTile extends StatelessWidget {
       'buried ${cards.map<String>(_card).join(' ')}${chop ? ' and went alone' : ''}',
   };
 
+  /// Where the choice was made: its trick, and the cards already on it.
+  String _where() => switch ((moment.trick, moment.table)) {
+    (0, _) => 'Something to try',
+    (final trick, []) => 'Trick $trick, your lead',
+    (final trick, final table) =>
+      'Trick $trick, after ${table.map<String>(_card).join(' ')}',
+  };
+
   static String _signed(int n) => n < 0 ? '−${-n}' : '$n';
 
   @override
@@ -45,11 +53,11 @@ class CostlyMomentTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Something to try: you ${_did(moment.played)}, '
+                  '${_where()}: you ${_did(moment.played)}, '
                   'the AI ${_did(moment.aiChoice)}.',
                 ),
                 Text(
-                  'That would have scored ${_signed(moment.inHindsight)} '
+                  'That one change would have scored ${_signed(moment.inHindsight)} '
                   'instead of ${_signed(moment.points)}.',
                   style: theme.textTheme.bodySmall,
                 ),

@@ -10,7 +10,7 @@ near-tie, the maintainer's rules decide.
 Burying and stealing are still `guide`'s throughout. Picking is `guide`'s
 plus the one J♦ filter below (principle 0).
 
-## The current standard: v16 (`AiKind.rules`, 2026-12-10)
+## The current standard: v18 (`AiKind.rules`, 2026-12-19)
 
 Each version is the last plus changes that won a 12,000-game duel. **From
 2026-12-08 the duel is a duplicate-deal duel with a 95% confidence
@@ -32,6 +32,8 @@ one-seat method:
 | v14 | **Bank sure points** (`BankSurePoints`): playing last to a trick it wins, win with the richest winning card, never a queen, jack or the 7♦; see "The points target" below | +0.69, +0.53 (two seed sets) |
 | v15 | v14 with **Keep the J♦ hidden** narrowed to equal cards (see "Keep the J♦ hidden", *Narrowed*) | +0.39 ±0.09 vs `cur`; loses to no panel opponent |
 | v16 | **Second hand low** (`SecondHandLow`) and **the picker takes a rich trick second with a queen** (`PickerSecondQueen`), both from counterfactual mining; see "Counterfactual mining" | +0.53 ±0.05 and +0.33 ±0.10 vs `cur`; neither loses to any panel opponent |
+| v17 | **Keep your top trump** (`KeepTopTrump`): a defender or partner doesn't schmear a queen, the Q♣ or the 7♦ onto a trick its side already has for sure; gives the richest card below the queens instead; see "Keep your top trump" below | +0.27 ±0.05 vs `cur`; +0.31 to +0.54 against the rest of the panel; loses to none |
+| v18 | **Trump in for sure** (`TrumpInSure`): trumping a friend's fail card with an enemy still to play, a defender or partner uses its lowest trump that no trump still out can beat, when it holds one; see "Trump in for sure" below | +0.36 ±0.05 vs `cur` (v17); +0.24 to +0.37 against the rest of the panel; loses to none |
 
 v8 and v9 came from the **daily-match oracle**
 (`packages/sheephead_sim/tool/daily_oracle.dart`): brute-force every line
@@ -797,3 +799,61 @@ it keeps the diamond. Two players still to play could overtrump, and the
 diamond's own 10 or 11 points would go with the trick. Duels +0.26 to
 +0.33 against the AI opponents and no effect against beginners (see
 "Counterfactual mining").
+
+## Keep your top trump (v17, 2026-12-19)
+
+`KeepTopTrump` wraps the card play: a defender or the picker's partner,
+on a trick a friend is winning that nobody still to play can take, about
+to schmear a queen or better (the Q♣, the 7♦, any queen), gives the
+richest card below the queens instead; with none, it plays the queen.
+`SafeSchmear` counts a trump queen as 3 points and a jack as 2, so it
+gave up a trick-winner for one point.
+
+Found from a player's report (table C3N4, 2026-12-19): seat 0 schmeared
+the Q♣ onto a teammate's sure 7♦ against a chopping picker. Keeping it
+(the J♣ instead) would have won trick 4 with the Q♣ and set the picker:
++6 for each defender instead of −3. In the archived games, after a human
+won a trump trick against a lone picker, an AI teammate topped it with a
+queen it didn't have to play 4 times in 40; in AI-only play it happens
+in about 3% of such spots, so AI self-play under-represents it.
+
+Duel (duplicate deals, 3,000 a opponent, 95% intervals):
+
+| cur | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|
+| +0.27 ±0.05 | +0.33 ±0.05 | +0.54 ±0.06 | +0.28 ±0.05 | +0.31 ±0.05 |
+
+Tested beside it and **not** kept (same panel):
+
+| Candidate | cur | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|---|
+| Never take a trick from a friend no one after can beat, unless last (`nofriend`) | +0.02 ±0.01 | +0.02 ±0.01 | +0.07 ±0.03 | +0.02 ±0.01 | +0.03 ±0.01 |
+| Never take a trick a friend is winning (`nofriendall`) | −0.70 ±0.13 | −0.82 ±0.12 | +0.24 ±0.10 | −0.69 ±0.13 | −0.56 ±0.13 |
+| Picker leads the 7♦ instead of a jack or low trump (`lead7`) | +0.14 ±0.18 | +0.18 ±0.16 | −0.64 ±0.08 | +0.13 ±0.18 | −0.18 ±0.17 |
+| Picker always leads the highest trump (`hilead`) | −0.55 ±0.28 | −0.30 ±0.27 | −2.95 ±0.17 | −0.56 ±0.28 | −1.19 ±0.28 |
+
+`nofriend` gains but too little to matter beside `KeepTopTrump`, which
+covers the same complaint where it costs points; taking a friend's trick
+is otherwise usually right (`nofriendall`). `PickerLeadsJack` stands.
+
+## Trump in for sure (v18, 2026-12-19)
+
+`TrumpInSure` wraps the card play: a defender or the picker's partner
+who is about to trump a friend's winning fail card, with an enemy still
+to play, plays instead its lowest trump that is above every trump still
+out, when it holds one. `TrumpInForFriend` trumps in with a jack or its
+lowest trump, which the enemy behind can over-trump.
+
+Found by the look-ahead disagreement study (56,843 spots against v16).
+Duel against v17 (duplicate deals, 3,000 an opponent, 95% intervals):
+
+| cur | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|
+| +0.36 ±0.05 | +0.30 ±0.05 | +0.24 ±0.04 | +0.36 ±0.05 | +0.37 ±0.05 |
+
+Tested from the same study and **not** kept (against v17):
+
+| Candidate | cur | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|---|
+| Lone picker takes a fail ace second with a queen, not a low diamond (`pickq3`) | −0.27 ±0.18 | −0.29 ±0.16 | −0.27 ±0.08 | −0.27 ±0.18 | −0.18 ±0.18 |
+| Lone picker keeps its boss trump back (`alonekeepboss`) | −0.65 ±0.18 | −0.56 ±0.17 | −0.85 ±0.09 | −0.65 ±0.18 | −1.00 ±0.18 |

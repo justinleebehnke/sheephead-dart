@@ -49,6 +49,8 @@ import 'principles/keep_partner_card_hidden.dart';
 import 'principles/make_them_pay.dart';
 import 'principles/only_card.dart';
 import 'principles/partner_reader.dart';
+import 'principles/keep_top_trump.dart';
+import 'principles/trump_in_sure.dart';
 import 'principles/leaster_play.dart';
 import 'principles/partner_leads_trump.dart';
 import 'principles/picker_cashes_aces_when_enemies_out.dart';
@@ -171,17 +173,29 @@ class AiFactory implements IAiFactory {
     // Playing last to a trick it wins, it banks the richest winning card.
     // Second to a trick: the picker takes 10+ points with a queen, not the
     // A♦ or 10♦; a defender plays second hand low on a cheap one.
+    // A defender or partner keeps a queen or better off a trick its side
+    // already has for sure (v17).
+    // Trumping in for a friend, it uses a trump nothing out can beat when it
+    // holds one (v18).
     // Finally the hint names every card equal to the one chosen.
     final reader = TableReader(config, values, PartnerReader(config, values));
     return NameEqualCards(
-      SecondHandLow(
-        PickerSecondQueen(
-          BankSurePoints(
-            KeepPartnerCardHidden(
-              MakeThemPay(_principled(config, values, names), trump),
+      TrumpInSure(
+        KeepTopTrump(
+          SecondHandLow(
+            PickerSecondQueen(
+              BankSurePoints(
+                KeepPartnerCardHidden(
+                  MakeThemPay(_principled(config, values, names), trump),
+                  values,
+                  config.partnerCard,
+                ),
+                values,
+              ),
+              reader,
               values,
-              config.partnerCard,
             ),
+            reader,
             values,
           ),
           reader,

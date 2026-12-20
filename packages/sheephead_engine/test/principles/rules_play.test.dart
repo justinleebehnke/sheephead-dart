@@ -251,4 +251,42 @@ void main() {
     // Then
     expect((advice!.command as PlayCardCommandDto).card, card('QH'));
   });
+
+  test('the rules AI, a defender playing last to a trick a friend has for '
+      'sure, keeps its Q♣ and gives the J♣', () {
+    // Given: the picker (right) chopped and led the 9♦; the across player
+    // threw the A♣ and the left player's 7♦ is winning.
+    final view = PlayerViewDto(
+      id: _me,
+      hand: cards('QC JC 8D AH'),
+      isMyTurnToAct: true,
+      opponents: [
+        for (final (id, seat) in [
+          (_left, RelativeSeat.left),
+          (_across, RelativeSeat.across),
+          (_right, RelativeSeat.right),
+        ])
+          SeatedPlayer(
+            id: id,
+            seat: seat,
+            isPassed: false,
+            isDealer: false,
+            isPicker: id == _right,
+            isGoingAlone: id == _right,
+          ),
+      ],
+      phase: TrickPlayPhaseViewDto(
+        trick: [_p(_right, '9D'), _p(_across, 'AC'), _p(_left, '7D')],
+        legalCards: cards('QC JC 8D'),
+      ),
+    );
+
+    // When
+    final advice = const AiFactory()
+        .createAdvisor(GameConfig.spitzer4())
+        .advise(view);
+
+    // Then
+    expect((advice!.command as PlayCardCommandDto).card, card('JC'));
+  });
 }

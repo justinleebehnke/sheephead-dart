@@ -95,6 +95,9 @@ class SafeSchmear implements IPlayPrinciple {
               '${_values.points(card)} points to your side.'
         else
           'You have no points to add, so play your least useful card.',
+        if (_isCostlyTrump(card, read.legalCards))
+          'But the ${card.label} is a trump that could still win a trick '
+              'later; you give that up for ${_values.points(card)} points.',
         if (isAceKept)
           'Schmear the ten before the ace: they are almost the same points, '
               'and the ${richest.label} might still take a trick later.',
@@ -104,5 +107,19 @@ class SafeSchmear implements IPlayPrinciple {
               'the picker is your friend.',
       ],
     );
+  }
+
+  /// [card] is a queen or better (the Q♣, the 7♦ in Spitzer, any queen)
+  /// and a card below the queens could be played instead.
+  bool _isCostlyTrump(Card card, List<Card> legal) {
+    final lowestQueen = _values.trumpRank(
+      const Card(Suit.diamonds, Rank.queen),
+    );
+    bool isHigh(Card c) {
+      final r = _values.trumpRank(c);
+      return r != null && lowestQueen != null && r >= lowestQueen;
+    }
+
+    return isHigh(card) && legal.any((c) => !isHigh(c));
   }
 }

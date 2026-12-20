@@ -189,7 +189,9 @@ CardChoice policy(String spec, int seed) {
             : base(v);
       };
   }
-  throw ArgumentError('unknown player $spec');
+  // Any whole-AI spec (e.g. `cur`): its card play.
+  final ai = makeAi(spec, seed);
+  return (v) => (ai.decidePlay(v) as PlayCardCommandDto).card;
 }
 
 /// A whole AI: v6 for picking, burying and stealing, [spec] for card play.
@@ -209,7 +211,7 @@ ISheepheadAi makeAi(String spec, int seed) {
     });
   }
   final cur = RegExp(
-    r'^cur(@\d+)?((?:-take|-keep|-bank|-second|-pickq)*)$',
+    r'^cur(@\d+)?((?:-take|-keep|-bank|-second|-pickq|-keepq|-trumpsure)*)$',
   ).firstMatch(spec);
   if (cur != null) {
     final off = cur.group(2)!;
@@ -221,6 +223,8 @@ ISheepheadAi makeAi(String spec, int seed) {
       isBankOn: !off.contains('-bank'),
       isSecondOn: !off.contains('-second'),
       isPickqOn: !off.contains('-pickq'),
+      isKeepqOn: !off.contains('-keepq'),
+      isTrumpsureOn: !off.contains('-trumpsure'),
     );
   }
   if (spec == 'beginner') {
@@ -254,6 +258,14 @@ ISheepheadAi makeAi(String spec, int seed) {
     ('+second', (ai) => _Mined(ai, _Mined.secondHandLow)),
     ('+pickq2', (ai) => _Mined(ai, _Mined.pickerSecondQueen)),
     ('+noace', (ai) => _Mined(ai, _Mined.noAceIntoPicker)),
+    ('+pickq3', (ai) => _Mined(ai, _Mined.pickerSecondQueenLow)),
+    ('+alonekeepboss', (ai) => _Mined(ai, _Mined.aloneKeepsBoss)),
+    ('+trumpsure', (ai) => _Mined(ai, _Mined.trumpInSure)),
+    ('+keepq', (ai) => _Mined(ai, _Mined.keepTopTrump)),
+    ('+nofriendall', (ai) => _Mined(ai, _Mined.noOverFriendAll)),
+    ('+nofriend', (ai) => _Mined(ai, _Mined.noOverFriendSafe)),
+    ('+hilead', (ai) => _Mined(ai, _Mined.pickerLeadsHighest)),
+    ('+lead7', (ai) => _Mined(ai, _Mined.pickerLeadsSeven)),
   ]) {
     if (spec.endsWith(suffix)) {
       return wrap(makeAi(spec.substring(0, spec.length - suffix.length), seed));
@@ -642,7 +654,7 @@ class _WinAcrossLine implements ISheepheadAi {
   CommandDto declareSteal(PlayerViewDto v) => _inner.declareSteal(v);
 }
 
-/// The shipped rules AI (v14), rebuilt from AiFactory's principle list so
+/// The shipped rules AI (v17), rebuilt from AiFactory's principle list so
 /// each recent change can be switched off (`cur-take`, `cur-keep`,
 /// `cur-bank`) and the partner read trusted from another percent
 /// (`cur@70`: an over-reader). Plain `cur` must play exactly like `v6`
@@ -655,6 +667,8 @@ ISheepheadAi _current(
   bool isBankOn = true,
   bool isSecondOn = true,
   bool isPickqOn = true,
+  bool isKeepqOn = true,
+  bool isTrumpsureOn = true,
 }) {
   final base = const AiFactory().createAi(AiKind.rules, config, seed: seed);
   final trump = TrumpEvaluator(config.trumpOrder);
@@ -700,6 +714,8 @@ ISheepheadAi _current(
   if (isBankOn) play = BankSurePoints(play, values);
   if (isPickqOn) play = PickerSecondQueen(play, tableReader(), values);
   if (isSecondOn) play = SecondHandLow(play, tableReader(), values);
+  if (isKeepqOn) play = KeepTopTrump(play, tableReader(), values);
+  if (isTrumpsureOn) play = TrumpInSure(play, tableReader(), values);
   return PlayOverrideAi(base, (v) => play.advise(v)!.command);
 }
 
@@ -830,6 +846,109 @@ class _Mined implements ISheepheadAi {
           c,
     ];
     return low.isEmpty ? null : _values.cheapest(low);
+  }
+
+  /// A friend is winning and the chosen card would take the trick from
+  /// them: give them points instead (richest fail card that doesn't win,
+  /// else the weakest card that doesn't win). [safeOnly]: only when no one
+  /// still to play can take it from the friend, and not when last.
+  static Card? _noOverFriend(TableReadDto r, Card chosen, bool safeOnly) {
+    final w = r.winning;
+    if (w == null || !r.friends.contains(w.playerId)) return null;
+    if (!r.winningCards.contains(chosen)) return null;
+    if (safeOnly && (r.playersAfter.isEmpty || !r.isWinnerSafe)) return null;
+    final rest = [
+      for (final c in r.legalCards)
+        if (!r.winningCards.contains(c)) c,
+    ];
+    if (rest.isEmpty) return null;
+    final fail = rest.where((c) => !_values.isTrump(c)).toList();
+    return fail.isNotEmpty ? _values.richest(fail) : _values.weakest(rest);
+  }
+
+  /// The picker second to a trick an enemy is winning with 10+ points on
+  /// it, about to take it with a low diamond (below the jacks, not A♦/10♦),
+  /// takes it with the lowest queen or better instead: two players still to
+  /// play could overtrump (from the look-ahead study, 2026-12-19).
+  static Card? pickerSecondQueenLow(TableReadDto r, Card chosen) {
+    if (r.role != PlayRole.picker || r.trick.length != 1) return null;
+    final w = r.winning;
+    if (w == null || r.friends.contains(w.playerId) || r.trickPoints < 10) {
+      return null;
+    }
+    if (!_isLowDiamond(chosen) || !r.winningCards.contains(chosen)) {
+      return null;
+    }
+    return _lowest(r.winningCards.where((c) => _isQueen(c) || _isTop(c)));
+  }
+
+  /// A picker going alone, on lead, about to cash the boss (Q♣ or 7♦),
+  /// leads their lowest queen instead and keeps the boss (from the
+  /// look-ahead study, 2026-12-19).
+  static Card? aloneKeepsBoss(TableReadDto r, Card chosen) {
+    if (r.role != PlayRole.picker || !r.isGoingAlone || r.trick.isNotEmpty) {
+      return null;
+    }
+    if (!_isTop(chosen) || r.bossTrump != chosen) return null;
+    return _lowest(r.legalCards.where(_isQueen));
+  }
+
+  /// A defender trumping in to save a friend's trick, an enemy still to
+  /// play, uses a trump no unseen trump can beat (the cheapest such), not a
+  /// cheaper one the enemy can overtrump.
+  static Card? trumpInSure(TableReadDto r, Card chosen) {
+    final w = r.winning;
+    if (r.role == PlayRole.picker || w == null) return null;
+    if (!r.friends.contains(w.playerId)) return null;
+    if (r.playersAfter.every(r.friends.contains)) return null;
+    if (!_values.isTrump(chosen) || _values.isTrump(w.card)) return null;
+    final out = r.outstandingTrump;
+    if (out.isEmpty) return null;
+    final top = _values.trumpRank(out.first)!;
+    if (_values.trumpRank(chosen)! > top) return null;
+    final sure = [
+      for (final c in r.legalCards)
+        if (_values.isTrump(c) && _values.trumpRank(c)! > top) c,
+    ];
+    return sure.isEmpty ? null : _values.weakest(sure);
+  }
+
+  /// A friend's trick is safe: don't schmear the Q♣, 7♦ or a queen onto it
+  /// while a lower card is legal; give the richest lower card instead.
+  static Card? keepTopTrump(TableReadDto r, Card chosen) {
+    final w = r.winning;
+    if (r.role == PlayRole.picker || w == null) return null;
+    if (!r.friends.contains(w.playerId) || !r.isWinnerSafe) return null;
+    if (!(_isQueen(chosen) || _isTop(chosen))) return null;
+    final lower = [
+      for (final c in r.legalCards)
+        if (!_isQueen(c) && !_isTop(c)) c,
+    ];
+    return lower.isEmpty ? null : _values.richest(lower);
+  }
+
+  /// Don't take a trick from a friend, ever.
+  static Card? noOverFriendAll(TableReadDto r, Card chosen) =>
+      _noOverFriend(r, chosen, false);
+
+  /// Don't take a trick from a friend no one after can beat.
+  static Card? noOverFriendSafe(TableReadDto r, Card chosen) =>
+      _noOverFriend(r, chosen, true);
+
+  /// The picker on lead, leading a lower trump while holding more, leads
+  /// their highest trump instead (undoes PickerLeadsJack).
+  static Card? pickerLeadsHighest(TableReadDto r, Card chosen) {
+    if (r.role != PlayRole.picker || r.trick.isNotEmpty) return null;
+    final trump = r.legalCards.where(_values.isTrump).toList();
+    if (trump.length < 2 || !_values.isTrump(chosen)) return null;
+    final best = _values.strongest(trump);
+    return best == chosen ? null : best;
+  }
+
+  /// As [pickerLeadsHighest], only when that highest trump is the 7♦.
+  static Card? pickerLeadsSeven(TableReadDto r, Card chosen) {
+    final best = pickerLeadsHighest(r, chosen);
+    return best == const Card(Suit.diamonds, Rank.seven) ? best : null;
   }
 
   @override

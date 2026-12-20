@@ -186,4 +186,64 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
     });
   }
+
+  testWidgets('a big trick\'s coin is see-through and the table barely '
+      'darkens, so the trick\'s cards can still be read', (tester) async {
+    // Given
+    final client = _Client();
+    final controller = TableController(client, _NoAdvice());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListenableBuilder(
+            listenable: controller,
+            builder: (_, _) => EventOverlay(controller: controller),
+          ),
+        ),
+      ),
+    );
+
+    // When
+    client.views_.add(
+      client.view = PlayerViewDto(
+        id: const PlayerId(0),
+        hand: const [],
+        opponents: const [
+          SeatedPlayer(
+            id: PlayerId(1),
+            seat: RelativeSeat.left,
+            isPassed: false,
+            isDealer: false,
+            isPicker: false,
+            isGoingAlone: false,
+            cardPlayed: Card(Suit.hearts, Rank.ace),
+          ),
+          SeatedPlayer(
+            id: PlayerId(2),
+            seat: RelativeSeat.across,
+            isPassed: false,
+            isDealer: false,
+            isPicker: false,
+            isGoingAlone: false,
+            cardPlayed: Card(Suit.hearts, Rank.ten),
+          ),
+        ],
+        isMyTurnToAct: false,
+        phase: const TrickResultPhaseViewDto(
+          cardPlayed: Card(Suit.clubs, Rank.ace),
+          trickWinnerId: PlayerId(1),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // Then
+    final coin = tester.widget<Opacity>(
+      find.byKey(const Key('table-event-opacity')),
+    );
+    expect(coin.opacity, lessThanOrEqualTo(0.5));
+    final dim = tester.widget<ColoredBox>(find.byKey(const Key('event-dim')));
+    expect(dim.color.a, lessThan(0.2));
+  });
 }

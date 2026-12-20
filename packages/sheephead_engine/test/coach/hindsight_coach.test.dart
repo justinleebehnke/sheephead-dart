@@ -11,10 +11,13 @@ ReplayedDecisionDto _decision({required bool isAsAi}) => ReplayedDecisionDto(
   isAsAi: isAsAi,
   summary: 'Pick',
   reasons: const ['Strong trump.'],
+  trick: 4,
+  table: const [Card(Suit.spades, Rank.ace)],
 );
 
-/// The player's hand scores [points]; switching to the AI's line at a
-/// decision scores what [ifSwitched] says.
+/// The player's hand scores [points]; trying the AI's choice at one
+/// decision (the player's own moves kept after it) scores what
+/// [ifSwitched] says.
 class _FakeReplayer implements IHandReplayer {
   _FakeReplayer(this.decisions, this.points, this.ifSwitched);
   final List<ReplayedDecisionDto> decisions;
@@ -29,12 +32,13 @@ class _FakeReplayer implements IHandReplayer {
     int seat,
     List<CommandDto> moves, {
     int? switchAt,
+    int? onlyAt,
   }) {
-    if (switchAt == null) {
+    if (onlyAt == null) {
       return HandReplayDto(points: points, decisions: decisions);
     }
-    switchedAt.add(switchAt);
-    return HandReplayDto(points: ifSwitched[switchAt]!, decisions: const []);
+    switchedAt.add(onlyAt);
+    return HandReplayDto(points: ifSwitched[onlyAt]!, decisions: const []);
   }
 }
 
@@ -74,6 +78,8 @@ void main() {
       expect(moment.played, same(_pass));
       expect(moment.aiChoice, same(_pick));
       expect([moment.points, moment.inHindsight], [-4, 2]);
+      expect(moment.trick, 4);
+      expect(moment.table, const [Card(Suit.spades, Rank.ace)]);
       expect(
         [moment.summary, moment.reasons],
         [

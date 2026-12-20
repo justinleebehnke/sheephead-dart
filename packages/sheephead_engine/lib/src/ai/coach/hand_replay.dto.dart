@@ -1,3 +1,4 @@
+import '../../card.dart';
 import '../../command.dto.dart';
 
 /// One of the player's decisions in a replayed hand: what they did, what
@@ -11,6 +12,8 @@ class ReplayedDecisionDto {
     required this.summary,
     required this.reasons,
     this.options = const [],
+    this.trick = 0,
+    this.table = const [],
   });
   final CommandDto played;
   final CommandDto aiChoice;
@@ -20,6 +23,13 @@ class ReplayedDecisionDto {
 
   /// Every choice the player had at this decision.
   final List<CommandDto> options;
+
+  /// The trick this card was played to, from 1; 0 for a decision that
+  /// is not a card (pick, bury, steal).
+  final int trick;
+
+  /// The cards already on the table when this card was played, in order.
+  final List<Card> table;
 }
 
 /// A replayed hand: the player's score and each of their decisions.
@@ -30,7 +40,7 @@ class HandReplayDto {
 }
 
 /// A decision that cost the player: in hindsight, doing what the AI did
-/// there (and playing on as the AI) would have scored [inHindsight]
+/// there, and nothing else differently, would have scored [inHindsight]
 /// instead of [points].
 class CostlyMomentDto {
   const CostlyMomentDto({
@@ -41,6 +51,8 @@ class CostlyMomentDto {
     required this.inHindsight,
     required this.summary,
     required this.reasons,
+    this.trick = 0,
+    this.table = const [],
   });
 
   /// Which of the player's decisions, from 0.
@@ -51,4 +63,10 @@ class CostlyMomentDto {
   final int inHindsight;
   final String summary;
   final List<String> reasons;
+
+  /// The trick of this choice, from 1; 0 when it is not a card.
+  final int trick;
+
+  /// The cards already on the table when it was made.
+  final List<Card> table;
 }

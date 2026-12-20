@@ -50,8 +50,8 @@ class DailyHandResultDto {
 }
 
 /// A choice that cost the player: in hindsight, doing what the AI did
-/// (and playing on as it would) would have scored [inHindsight] instead of
-/// [points]. [summary] and [reasons] are why the AI chose as it did.
+/// there, and nothing else differently, would have scored [inHindsight]
+/// instead of [points]. [summary] and [reasons] are why the AI chose as it did.
 class DailyMomentDto {
   const DailyMomentDto({
     required this.played,
@@ -60,6 +60,8 @@ class DailyMomentDto {
     required this.inHindsight,
     required this.summary,
     required this.reasons,
+    this.trick = 0,
+    this.table = const [],
   });
   final CommandDto played;
   final CommandDto aiChoice;
@@ -67,6 +69,12 @@ class DailyMomentDto {
   final int inHindsight;
   final String summary;
   final List<String> reasons;
+
+  /// The trick of a card choice, from 1; 0 when it is not a card.
+  final int trick;
+
+  /// The cards already on the table when it was made.
+  final List<Card> table;
 }
 
 /// The player's results today; [place] of [of] once they have finished.

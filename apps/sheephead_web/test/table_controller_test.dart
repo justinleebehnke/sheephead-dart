@@ -417,7 +417,9 @@ void main() {
 
   test('the player\'s own move made during an animation waits for it to '
       'finish, then goes', () async {
-    // Given: a new deal, and this player picks first.
+    // Given: a new deal long enough (170 ms) to act within even on a busy
+    // machine, and this player picks first.
+    controller = TableController(client, advisor, timeScale: 0.1);
     client.push(
       PlayerViewDto(
         id: const PlayerId(0),
