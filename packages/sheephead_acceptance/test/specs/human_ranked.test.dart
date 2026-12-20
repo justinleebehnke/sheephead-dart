@@ -266,6 +266,20 @@ void main() {
       expect(result, isA<Rejected>());
     });
 
+    test(
+      'the players still at the table are told the match has ended',
+      () async {
+        // Given
+        final (_, players) = await fullTable();
+
+        // When
+        await players[1].dropsConnection();
+
+        // Then
+        await players[0].isToldTheMatchEnded();
+      },
+    );
+
     test('a player back within the grace plays on', () async {
       // Given
       final (code, players) = await fullTable();

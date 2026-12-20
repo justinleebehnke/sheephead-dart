@@ -3,8 +3,8 @@ import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'game_table.interface.dart';
 import 'seat.dto.dart';
 
-/// The table-wide messages every connection is sent: who sits where, and
-/// who is watching.
+/// The table-wide messages every connection is sent: who sits where, who
+/// is watching, and that the match has ended early, if it has.
 class TableMessages {
   const TableMessages(this._codec);
 
@@ -36,5 +36,11 @@ class TableMessages {
   Map<String, Object?> observers(IGameTable table) => {
     'type': 'observers',
     'names': table.observers,
+  };
+
+  /// Sent once a human ranked match has ended because a player left.
+  Map<String, Object?> ended() => {
+    'type': 'ended',
+    'reason': 'A player left, so this match has ended.',
   };
 }

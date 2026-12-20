@@ -112,6 +112,13 @@ class Player {
     );
   }
 
+  /// Waits until the server says the match has ended early.
+  Future<void> isToldTheMatchEnded() => waitFor(
+    connection.changes,
+    () => connection.messages.any((m) => m['type'] == 'ended') ? true : null,
+    describe: () => '$name was never told the match ended.',
+  );
+
   /// The names of everyone observing, as last pushed by the server.
   List<String> get observers {
     final latest = connection.messages

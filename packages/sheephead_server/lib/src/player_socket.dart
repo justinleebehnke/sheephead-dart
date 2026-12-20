@@ -53,6 +53,7 @@ class PlayerSocket implements IGameObserver {
   void _sendTable() {
     _send(_messages.seats(_table));
     _send(_messages.observers(_table));
+    if (_table.isEndedEarly) _send(_messages.ended());
   }
 
   @override

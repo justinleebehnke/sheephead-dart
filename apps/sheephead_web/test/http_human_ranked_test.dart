@@ -3,8 +3,11 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_server/sheephead_server.dart';
+import 'package:sheephead_web/src/game_client.interface.dart';
+import 'package:sheephead_web/src/game_factory.dart';
 import 'package:sheephead_web/src/http_account.dart';
 import 'package:sheephead_web/src/http_human_ranked.dart';
+import 'package:sheephead_web/src/seat_store.interface.dart';
 
 class _Mailbox implements ISignInMailer {
   String? code;
@@ -15,6 +18,14 @@ class _Mailbox implements ISignInMailer {
   }
 }
 
+class _Seats implements ISeatStore {
+  final tokens = <String, String>{};
+  @override
+  String? tokenFor(String code) => tokens[code];
+  @override
+  void remember(String code, String token) => tokens[code] = token;
+}
+
 void main() {
   late IRunningServer server;
   late _Mailbox mailbox;
@@ -22,7 +33,10 @@ void main() {
 
   setUp(() async {
     mailbox = _Mailbox();
-    server = await startServer(mailer: mailbox);
+    server = await startServer(
+      mailer: mailbox,
+      rankedGrace: const Duration(milliseconds: 200),
+    );
     ranked = HttpHumanRanked(server.baseUri);
   });
   tearDown(() => server.close());
@@ -91,4 +105,41 @@ void main() {
     // Then
     expect(await ranked.standings('nobody'), isNull);
   });
+
+  test(
+    'when a player leaves, the others are told the match has ended',
+    () async {
+      // Given: four players at the table
+      final first = (await ranked.open(
+        await signIn('ann@example.com'),
+        seats: 4,
+      ))!;
+      final tickets = [first];
+      for (final name in ['ben', 'cat', 'dan']) {
+        tickets.add(
+          (await ranked.join(await signIn('$name@example.com'), first.code))!,
+        );
+      }
+      final clients = <IGameClient>[];
+      for (final ticket in tickets) {
+        final seats = _Seats()..remember(ticket.code, ticket.token);
+        clients.add(
+          await GameFactory(
+            server.baseUri,
+            seats,
+          ).lobby().sitDown(ticket.code, 'You'),
+        );
+      }
+      final told = clients[0].status.firstWhere((s) => s != null);
+
+      // When
+      clients[1].close();
+
+      // Then
+      expect(await told, contains('match has ended'));
+      for (final c in clients) {
+        c.close();
+      }
+    },
+  );
 }

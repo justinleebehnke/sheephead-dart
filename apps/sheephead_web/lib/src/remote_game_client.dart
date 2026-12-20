@@ -139,6 +139,9 @@ class RemoteGameClient implements IGameClient {
         if (seats != null) _seats.add(seats);
       case 'turnClock':
         _turnClock.add(_codec.decodeTurnClock(json['clock']));
+      case 'ended':
+        final reason = json['reason'];
+        _status.add(reason is String ? reason : 'This match has ended.');
       case 'observers':
         final names = json['names'];
         if (names is List) _observers.add([for (final n in names) '$n']);
