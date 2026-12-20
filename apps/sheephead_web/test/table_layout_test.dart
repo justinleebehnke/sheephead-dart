@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart' hide Card;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
@@ -232,5 +233,38 @@ void main() {
       findsOneWidget,
     );
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('a human ranked table\'s invite link is the match\'s own', (
+    tester,
+  ) async {
+    // Given
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    final controller = TableController(
+      _Client(),
+      _LongWinded(),
+      tableCode: 'ABCD',
+      inviteParameter: 'h',
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: TableScreen(controller: controller)),
+    );
+
+    // When
+    await tester.tap(find.byTooltip('Copy invite link'));
+    await tester.pump();
+
+    // Then
+    expect(Uri.parse(copied!).queryParameters, {'h': 'ABCD'});
+    await tester.pump(const Duration(seconds: 5));
   });
 }

@@ -47,7 +47,10 @@ class TableScreen extends StatelessWidget {
                           text: Uri.base
                               .removeFragment()
                               .replace(
-                                queryParameters: {'t': controller.tableCode},
+                                queryParameters: {
+                                  controller.inviteParameter:
+                                      controller.tableCode,
+                                },
                               )
                               .toString(),
                         ),

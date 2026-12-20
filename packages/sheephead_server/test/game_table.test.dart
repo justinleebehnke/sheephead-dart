@@ -59,6 +59,7 @@ IGameTable _table({
   Map<int, AiKind> aiSeats = const {},
   ITableStore? store,
   bool allowObservers = false,
+  bool isHumanOnly = false,
 }) => _factory(store ?? _MemoryStore()).create(
   'ABCD',
   CreateTableRequestDto(
@@ -66,10 +67,109 @@ IGameTable _table({
     seed: 1,
     aiSeats: aiSeats,
     isObservingAllowed: allowObservers,
+    isHumanOnly: isHumanOnly,
   ),
 );
 
 void main() {
+  group('a table for people only', () {
+    test('refuses a computer player in an open seat', () {
+      // Given
+      final table = _table(isHumanOnly: true);
+      table.join('Ann');
+
+      // When
+      final result = table.seatAi(0, 1);
+
+      // Then
+      expect(result, isA<Rejected>());
+    });
+
+    test('refuses to let the computer play for a seated player', () {
+      // Given
+      final table = _table(isHumanOnly: true);
+      table.join('Ann');
+
+      // When
+      final result = table.setAutopilot(0, on: true);
+
+      // Then
+      expect(result, isA<Rejected>());
+    });
+
+    test('takes no move until every seat holds a person', () {
+      // Given: only the first player has sat down
+      final table = _table(isHumanOnly: true);
+      table.join('Ann');
+      final acting = table.session.spectatorView().revealed!.actingId!;
+
+      // When
+      final result = table.submit(acting.value, PassCommandDto(acting));
+
+      // Then
+      expect(result, isA<Rejected>());
+    });
+
+    test('once every seat is taken, play begins', () {
+      // Given
+      final table = _table(isHumanOnly: true);
+      for (final name in ['Ann', 'Ben', 'Cat', 'Dan']) {
+        table.join(name);
+      }
+      final acting = table.session.spectatorView().revealed!.actingId!;
+
+      // When
+      final result = table.submit(acting.value, PassCommandDto(acting));
+
+      // Then
+      expect(result, isA<Accepted>());
+    });
+
+    test('ended early, it takes no more moves', () {
+      // Given
+      final table = _table(isHumanOnly: true);
+      for (final name in ['Ann', 'Ben', 'Cat', 'Dan']) {
+        table.join(name);
+      }
+      final acting = table.session.spectatorView().revealed!.actingId!;
+
+      // When
+      table.endEarly();
+
+      // Then
+      expect(
+        table.submit(acting.value, PassCommandDto(acting)),
+        isA<Rejected>(),
+      );
+      expect(table.isEndedEarly, isTrue);
+    });
+
+    test('before any hand is scored, everyone stands at 0', () {
+      // Then
+      expect(_table(isHumanOnly: true).runningTotals, [0, 0, 0, 0]);
+    });
+
+    test('says it is for people only', () {
+      // Then
+      expect(
+        (_table(isHumanOnly: true).isHumanOnly, _table().isHumanOnly),
+        (true, false),
+      );
+    });
+
+    test('is still a table for people only after a restart', () {
+      // Given
+      final store = _MemoryStore();
+      _table(isHumanOnly: true, store: store).join('Ann');
+
+      // When
+      final table = _factory(store).restore(store.loadAll().single)!;
+
+      // Then
+      expect(table.seatAi(0, 1), isA<Rejected>());
+    });
+  });
+
   test('players take the open seats in order', () {
     final table = _table();
 

@@ -47,6 +47,10 @@ abstract interface class IGameTable {
   /// Kept even while nobody uses it: a table asked to wait for its player
   /// until its game is over, and not over yet.
   bool get isKeptWhileIdle;
+
+  /// Only people play here (a human ranked match): seats are taken only
+  /// through the match, never the ordinary table link.
+  bool get isHumanOnly;
   List<SeatDto> get seats;
 
   /// Fires whenever someone joins, connects, disconnects or is replaced.
@@ -99,6 +103,16 @@ abstract interface class IGameTable {
   /// Submits [command] for [seat]; an accepted command is kept so the table
   /// can be rebuilt after a restart.
   CommandResultDto submit(int seat, CommandDto command);
+
+  /// Ends the game where it stands: no more moves are taken (a human
+  /// ranked match a player has left).
+  void endEarly();
+
+  /// Each seat's points so far, in seat order: 0 before any hand is scored.
+  List<int> get runningTotals;
+
+  /// Whether [endEarly] has ended the game.
+  bool get isEndedEarly;
 
   /// The table is gone for good: forget anything kept about it.
   void forget();

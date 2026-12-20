@@ -221,6 +221,9 @@ class Api {
     if (name is! String || name.trim().isEmpty) {
       return _json(400, {'error': 'A player needs a name.'});
     }
+    if (table.isHumanOnly) {
+      return _json(403, {'error': 'Sign in and join from the match link.'});
+    }
     return switch (table.join(name.trim())) {
       Joined(:final seat, :final token) => _json(201, {
         'seat': seat,

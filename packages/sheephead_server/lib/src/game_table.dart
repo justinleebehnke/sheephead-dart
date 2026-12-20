@@ -27,8 +27,10 @@ class GameTable implements IGameTable, IGameObserver {
     Map<String, int> seatByToken = const {},
     bool isObservingAllowed = false,
     bool isKeptUntilOver = false,
+    bool isHumanOnly = false,
     IMoveLog? moves,
   }) : _isKeptUntilOver = isKeptUntilOver,
+       _isHumanOnly = isHumanOnly,
        _moves = moves,
        _seats = List.of(seats),
        _seatByToken = Map.of(seatByToken),
@@ -50,6 +52,10 @@ class GameTable implements IGameTable, IGameObserver {
   final _changes = StreamController<void>.broadcast(sync: true);
   final bool _isObservingAllowed;
   final bool _isKeptUntilOver;
+  final bool _isHumanOnly;
+
+  @override
+  bool get isHumanOnly => _isHumanOnly;
 
   @override
   int? finalScore(int seat) => switch (session.viewFor(PlayerId(seat)).phase) {
@@ -161,6 +167,7 @@ class GameTable implements IGameTable, IGameObserver {
 
   @override
   CommandResultDto seatAi(int bySeat, int seat) {
+    if (_isHumanOnly) return const Rejected(_peopleOnly);
     if (seat < 0 || seat >= _seats.length) {
       return Rejected('There is no seat $seat.');
     }
@@ -229,6 +236,7 @@ class GameTable implements IGameTable, IGameObserver {
     if (_seats[seat].kind != SeatKind.human) {
       return const Rejected('Only a seated player can step away.');
     }
+    if (_isHumanOnly && on) return const Rejected(_peopleOnly);
     if (on) {
       _autopilots.engage(seat);
     } else {
@@ -241,10 +249,40 @@ class GameTable implements IGameTable, IGameObserver {
 
   @override
   CommandResultDto submit(int seat, CommandDto command) {
+    if (_isEndedEarly) return const Rejected('This match has ended.');
+    if (_isHumanOnly && _seats.any((s) => s.kind == SeatKind.open)) {
+      return const Rejected('Play begins once every seat is taken.');
+    }
     final result = session.submit(command);
     if (result is Accepted) _journal.recordCommand(seat, command);
     return result;
   }
+
+  @override
+  List<int> get runningTotals {
+    final standings = session.spectatorView().standings;
+    return [
+      for (var seat = 0; seat < _seats.length; seat++)
+        standings
+                .where((s) => s.id == PlayerId(seat))
+                .firstOrNull
+                ?.runningTotal ??
+            0,
+    ];
+  }
+
+  var _isEndedEarly = false;
+
+  @override
+  bool get isEndedEarly => _isEndedEarly;
+
+  @override
+  void endEarly() {
+    _isEndedEarly = true;
+    _changes.add(null);
+  }
+
+  static const _peopleOnly = 'Only people play at this table.';
 
   @override
   void forget() => _journal.discard();

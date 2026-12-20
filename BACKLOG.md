@@ -729,18 +729,30 @@ which the sim may now use.
       ranking for play against people only. Exactly 80 hands, 4- or
       5-handed (dealer sits), **no bots in any seat**, helps, odds and
       face-up off, no undo; save and resume between sittings.
-  - [ ] **K.7a** *Opening one by link.* A signed-in player opens a human
-        ranked table (4 or 5 seats) and shares its link; it starts only
-        once every seat holds a signed-in person, never a bot.
-  - [ ] **K.7b** *Playing it out.* 80 hands, then final standings by
-        points; the table is kept so the players can stop and come back.
-  - [ ] **K.7c** *Leaving.* A player away mid-match is waited for a few
-        minutes; if they don't come back the match ends there: the leaver
-        takes last place, the others are placed on the hands played.
-  - [ ] **K.7d** *A human rating.* Each finished match moves every
-        player's rating Elo-style by their place against each other player
-        at the table (beating stronger players gains more); provisional for
-        the first few matches. Its own standings, apart from the AI rating.
+  - [x] **K.7a** *Opening one by link* (2026-12-19). A signed-in player
+        opens a human ranked table (4 or 5 seats) from "Ranked vs people"
+        and shares its link (`?h=<code>`); it starts only once every seat
+        holds a signed-in person, never a bot. `POST /human-ranked/open
+        {session, seats}` and `/human-ranked/join {session, code}`; a
+        player joining again gets their own seat back. The table refuses
+        a computer seat, autopilot, the ordinary `?t=` join, and any move
+        while a seat is open.
+  - [x] **K.7b** *Playing it out* (2026-12-19). 80 hands, then the
+        game's own final standings. A player stops and comes back:
+        `GET /human-ranked/current?session=` names their unfinished match,
+        and "Ranked vs people" offers "Continue my match".
+  - [x] **K.7c** *Leaving* (2026-12-19). Once every seat is taken, a
+        player disconnected for the grace (2 minutes, as in K.4) ends the
+        match where it stands: no more moves, it is nobody's current
+        match, and it stays ended after a restart. A player still waiting
+        for friends to join may close the page. Not yet: the table screen
+        doesn't say the match has ended (a move is just refused).
+  - [x] **K.7d** *A human rating* (2026-12-19). Each finished or ended
+        match moves every player's rating Elo-style (K 32, shared over the
+        pairs at the table, from 1500) by their place: by points, ties
+        sharing, a player who left last. Provisional under 5 matches.
+        `GET /human-ranked/standings?session=` (top ten plus me with
+        neighbours); "Standings ›" in the "Ranked vs people" menu.
 
 ## Epic H — Players help train the AI
 

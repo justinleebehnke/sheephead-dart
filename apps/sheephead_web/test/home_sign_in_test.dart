@@ -38,8 +38,9 @@ class _FakeKeeper implements IAccountKeeper {
 Future<void> _home(
   WidgetTester tester,
   IAccountKeeper keeper,
-  Future<bool>? signIn,
-) async {
+  Future<bool>? signIn, {
+  String? humanRankedCode,
+}) async {
   tester.view.physicalSize = const Size(800, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -49,6 +50,7 @@ Future<void> _home(
         games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
         account: keeper,
         signIn: signIn,
+        humanRankedCode: humanRankedCode,
       ),
     ),
   );
@@ -147,5 +149,39 @@ void main() {
 
     // Then
     expect(find.text('Tournament'), findsNothing);
+  });
+
+  testWidgets('a signed-in player may open a ranked match against people, '
+      'four- or five-handed', (tester) async {
+    // Given
+    await _home(tester, _FakeKeeper('ann@example.com'), null);
+
+    // When
+    await tester.tap(find.text('Ranked vs people'));
+    await tester.pumpAndSettle();
+
+    // Then
+    expect(find.text('New match, 4 players'), findsOneWidget);
+    expect(find.text('New match, 5 players'), findsOneWidget);
+    expect(find.text('Standings ›'), findsOneWidget);
+  });
+
+  testWidgets('signed out, no ranked match against people is offered', (
+    tester,
+  ) async {
+    // When
+    await _home(tester, _FakeKeeper(null), null);
+
+    // Then
+    expect(find.text('Ranked vs people'), findsNothing);
+  });
+
+  testWidgets('a ranked match link opened signed out asks the player to '
+      'sign in', (tester) async {
+    // When
+    await _home(tester, _FakeKeeper(null), null, humanRankedCode: 'ABCD');
+
+    // Then
+    expect(find.textContaining('Sign in to join'), findsOneWidget);
   });
 }

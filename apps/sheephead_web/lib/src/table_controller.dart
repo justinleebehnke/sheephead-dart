@@ -22,6 +22,7 @@ class TableController extends ChangeNotifier {
     this._client,
     this._advisor, {
     this.tableCode,
+    this.inviteParameter = 't',
     this.isObserving = false,
     this.timeScale = 1,
     this.pace,
@@ -319,6 +320,11 @@ class TableController extends ChangeNotifier {
 
   /// The table has been left: late answers are ignored.
   var _isDisposed = false;
+
+  /// The query parameter an invite link to this table carries its code
+  /// in: `t` for a table anyone may join, `h` for a human ranked match,
+  /// which only signed-in players join.
+  final String inviteParameter;
 
   /// Hints, the card guide and "play for me" are offered. Off in the daily
   /// match, where the player is measured against the computer.

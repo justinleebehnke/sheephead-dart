@@ -54,6 +54,8 @@ void main() {
         signIn: code == null ? null : signIn,
         // An invite link: play.sheephead.club/?t=<table code>.
         inviteCode: Uri.base.queryParameters['t'],
+        // A human ranked match: play.sheephead.club/?h=<table code>.
+        humanRankedCode: Uri.base.queryParameters['h'],
       ),
     ),
   );

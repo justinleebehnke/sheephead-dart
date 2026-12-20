@@ -10,7 +10,9 @@ import 'clipboard.interface.dart';
 import 'daily_match.dto.dart';
 import 'daily_match.interface.dart';
 import 'http_daily_match.dart';
+import 'http_human_ranked.dart';
 import 'http_ranked_match.dart';
+import 'human_ranked.interface.dart';
 import 'http_tournament.dart';
 import 'tournament.interface.dart';
 import 'ranked_match.interface.dart';
@@ -233,6 +235,8 @@ class GameFactory {
   IDailyMatch dailyMatch() => HttpDailyMatch(server);
 
   IRankedMatch rankedMatch() => HttpRankedMatch(server);
+
+  IHumanRanked humanRanked() => HttpHumanRanked(server);
 
   /// The server's tournaments.
   ITournament tournament() => HttpTournament(server);
@@ -527,6 +531,22 @@ class GameFactory {
       client,
       const AiFactory().createAdvisor(GameConfig.daily()),
       tableCode: ticket.code,
+      pace: _pace,
+      feedback: HttpFeedbackSender(server),
+      areHelpsAllowed: false,
+    );
+  }
+
+  /// Sits down at a human ranked match: the server has already seated the
+  /// player. No helps, and its invite link is the match's own.
+  Future<TableController> humanRankedTable(DailyTicketDto ticket) async {
+    _seats.remember(ticket.code, ticket.token);
+    final client = await lobby().sitDown(ticket.code, 'You');
+    return TableController(
+      client,
+      const AiFactory().createAdvisor(GameConfig.spitzer4()),
+      tableCode: ticket.code,
+      inviteParameter: 'h',
       pace: _pace,
       feedback: HttpFeedbackSender(server),
       areHelpsAllowed: false,

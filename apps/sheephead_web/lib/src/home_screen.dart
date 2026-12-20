@@ -9,6 +9,7 @@ import 'name_dialog.dart';
 import 'account_keeper.interface.dart';
 import 'badge_strip.dart';
 import 'daily_history_screen.dart';
+import 'human_standings_screen.dart';
 import 'ranked_match_screen.dart';
 import 'tournament_screen.dart';
 import 'daily_match_card.dart';
@@ -35,7 +36,12 @@ class HomeScreen extends StatefulWidget {
     this.account,
     this.signIn,
     this.inviteCode,
+    this.humanRankedCode,
   });
+
+  /// The human ranked match a link names, if the page was opened from one:
+  /// a signed-in player is seated there at once.
+  final String? humanRankedCode;
 
   /// The table an invite link names, if the page was opened from one: the
   /// first screen is then that table's invite.
@@ -114,6 +120,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     widget.signIn?.then(_toldSignIn);
+    if (widget.humanRankedCode != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _joinHumanRanked(widget.humanRankedCode!),
+      );
+    }
     try {
       final saved = widget.pace?.load();
       if (saved != null) _pace = jsonDecode(saved) as Map<String, Object?>;
@@ -236,6 +247,85 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  /// Opens a human ranked match of [seats] and sits down at its table,
+  /// whose invite link the player shares.
+  Future<void> _openHumanRanked(IAccountKeeper account, int seats) async {
+    final session = account.session;
+    if (session == null) return;
+    final games = widget.games;
+    await _open(() async {
+      final ticket = await games.humanRanked().open(session, seats: seats);
+      if (ticket == null) {
+        throw const LobbyException('Could not open a ranked match.');
+      }
+      return games.humanRankedTable(ticket);
+    });
+  }
+
+  /// Offers the player's unfinished match, if any, or a new one of 4 or 5.
+  Future<void> _chooseHumanRanked(IAccountKeeper account) async {
+    final session = account.session;
+    final current = session == null
+        ? null
+        : await widget.games.humanRanked().current(session);
+    if (!mounted) return;
+    final seats = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Ranked vs people: 80 hands, no computer players'),
+        children: [
+          if (current != null)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(0),
+              child: const Text('Continue my match'),
+            ),
+          for (final n in [4, 5])
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(n),
+              child: Text('New match, $n players'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(context).pop(-1),
+            child: const Text('Standings ›'),
+          ),
+        ],
+      ),
+    );
+    if (seats == null || !mounted) return;
+    if (seats == -1) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => HumanStandingsScreen(
+            ranked: widget.games.humanRanked(),
+            session: session!,
+          ),
+        ),
+      );
+    } else if (seats == 0) {
+      await _joinHumanRanked(current!);
+    } else {
+      await _openHumanRanked(account, seats);
+    }
+  }
+
+  /// Opened from a match link, or continued: a signed-in player takes
+  /// their seat at [code].
+  Future<void> _joinHumanRanked(String code) async {
+    final session = widget.account?.session;
+    if (session == null) {
+      setState(() => _error = 'Sign in to join this ranked match.');
+      return;
+    }
+    final games = widget.games;
+    await _open(() async {
+      final ticket = await games.humanRanked().join(session, code);
+      if (ticket == null) {
+        throw const LobbyException('That ranked match is full or gone.');
+      }
+      return games.humanRankedTable(ticket);
+    });
   }
 
   /// The current tournament: each hand opens at its table.
@@ -712,6 +802,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         TextButton(
                           onPressed: () => _tournament(account),
                           child: const Text('Tournament'),
+                        ),
+                        TextButton(
+                          onPressed: () => _chooseHumanRanked(account),
+                          child: const Text('Ranked vs people'),
                         ),
                       ],
                     ),

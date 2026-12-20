@@ -21,6 +21,7 @@ class CreateTableRequestDto {
     this.turnSeconds = 0,
     this.seatCount = 4,
     this.isCountingAidAllowed = true,
+    this.isHumanOnly = false,
   });
 
   final int rounds;
@@ -83,4 +84,8 @@ class CreateTableRequestDto {
   /// Players may switch on counting aids (card tracker, trump count, points
   /// this hand).
   final bool isCountingAidAllowed;
+
+  /// Only people play here: no seat can be given to the computer, and no
+  /// player can hand theirs to it (a human ranked match).
+  final bool isHumanOnly;
 }

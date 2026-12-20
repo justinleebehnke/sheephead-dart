@@ -308,6 +308,88 @@ class Game {
     return DailyHand(code, response.body['hand']! as int, player);
   }
 
+  /// Opens a human ranked match of [seats] (4 or 5) for the signed-in
+  /// player, seated at its table. Null if the server refuses.
+  Future<HumanRankedTable?> openHumanRanked(
+    String session, {
+    int seats = 4,
+  }) async {
+    final response = await driver.post('/human-ranked/open', {
+      'session': session,
+      'seats': seats,
+    });
+    if (response.status != 200) return null;
+    final code = response.body['code']! as String;
+    return HumanRankedTable(code, await _seated(code, response.body));
+  }
+
+  /// The signed-in player joins the human ranked match at [code], seated
+  /// there. Null if the server refuses.
+  Future<Player?> joinHumanRanked(String session, String code) async {
+    final response = await driver.post('/human-ranked/join', {
+      'session': session,
+      'code': code,
+    });
+    if (response.status != 200) return null;
+    return _seated(code, response.body);
+  }
+
+  /// The code of the signed-in player's unfinished human ranked match, or
+  /// null for none.
+  Future<String?> myCurrentHumanRanked(String session) async {
+    final response = await driver.get(
+      '/human-ranked/current?session=${Uri.encodeQueryComponent(session)}',
+    );
+    return response.status == 200 ? response.body['code'] as String? : null;
+  }
+
+  /// The human ranked standings: the top ten, and the player with those
+  /// either side. Null if refused.
+  Future<List<HumanStandingRow>?> humanStandings(String session) async {
+    final response = await driver.get(
+      '/human-ranked/standings?session=${Uri.encodeQueryComponent(session)}',
+    );
+    if (response.status != 200) return null;
+    return [
+      for (final row in response.body['rows']! as List)
+        if (row case {
+          'place': final int place,
+          'name': final String name,
+          'rating': final num rating,
+          'matches': final int matches,
+          'isProvisional': final bool isProvisional,
+          'isMe': final bool isMe,
+        })
+          HumanStandingRow(
+            place,
+            name,
+            rating.toDouble(),
+            matches,
+            isProvisional: isProvisional,
+            isMe: isMe,
+          ),
+    ];
+  }
+
+  /// Someone asks for a seat at [code] by the ordinary table route, with a
+  /// name but no sign-in. Whether they were seated.
+  Future<bool> takesASeatAnonymously(String code) async =>
+      (await driver.post('/tables/$code/seats', {'name': 'Stranger'})).status ==
+      201;
+
+  Future<Player> _seated(String code, Map<String, Object?> body) async {
+    final token = body['token']! as String;
+    final player = Player(
+      'me',
+      body['seat']! as int,
+      await driver.connect(code, token),
+      codec,
+      () => driver.connect(code, token),
+    );
+    await player.sees((_) => true, what: 'any view');
+    return player;
+  }
+
   /// The signed-in player's current ranked match: how many hands it has,
   /// and each they have finished against the AI. Null if refused.
   Future<RankedMatch?> myRankedMatch(String session) async {
@@ -533,6 +615,34 @@ class DailyHistoryDay {
 
   @override
   String toString() => '$date $points (AI $ai, $vsAi)';
+}
+
+/// One row of the human ranked standings.
+class HumanStandingRow {
+  HumanStandingRow(
+    this.place,
+    this.name,
+    this.rating,
+    this.matches, {
+    required this.isProvisional,
+    required this.isMe,
+  });
+  final int place;
+  final String name;
+  final double rating;
+  final int matches;
+  final bool isProvisional;
+  final bool isMe;
+
+  @override
+  String toString() => '$place. $name $rating ($matches)';
+}
+
+/// A human ranked match's table, and the player who opened it.
+class HumanRankedTable {
+  HumanRankedTable(this.code, this.player);
+  final String code;
+  final Player player;
 }
 
 /// One hand of a daily match: its table, which hand of the day it is

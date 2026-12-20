@@ -30,6 +30,10 @@ import 'no_table_store.dart';
 import 'random_token_source.dart';
 import 'clock.interface.dart';
 import 'random_seed_source.dart';
+import 'elo_rater.dart';
+import 'grace_away_watch.dart';
+import 'human_ranked_routes.dart';
+import 'human_ranked_tables.dart';
 import 'ranked_routes.dart';
 import 'ranked_tables.dart';
 import 'replay_ai_scorer.dart';
@@ -163,6 +167,16 @@ Future<IRunningServer> startServer({
           RandomSeedSource(Random.secure()),
           GraceLeaveWatch(const DartTurnTimers(), rankedGrace),
           clock,
+        ),
+        names,
+      ),
+      HumanRankedRoutes(
+        accounts,
+        HumanRankedTables(
+          registry,
+          records('human_ranked', 'code'),
+          GraceAwayWatch(const DartTurnTimers(), rankedGrace),
+          const EloRater(),
         ),
         names,
       ),

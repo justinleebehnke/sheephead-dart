@@ -72,6 +72,7 @@ class TableFactory implements ITableFactory {
       turnSeconds: request.turnSeconds,
       seatCount: request.seatCount,
       isCountingAidAllowed: request.isCountingAidAllowed,
+      isHumanOnly: request.isHumanOnly,
     );
     final record = {'code': code, 'request': _encodeRequest(seeded)};
     _store.save(code, record);
@@ -206,6 +207,7 @@ class TableFactory implements ITableFactory {
       seatByToken: seatByToken,
       isObservingAllowed: request.isObservingAllowed,
       isKeptUntilOver: request.isKeptUntilOver,
+      isHumanOnly: request.isHumanOnly,
       moves: session,
     );
     for (final MapEntry(key: seat, value: isOn) in autopilotSeats.entries) {
@@ -243,6 +245,7 @@ class TableFactory implements ITableFactory {
     'turnSeconds': request.turnSeconds,
     'seats': request.seatCount,
     'countingAids': request.isCountingAidAllowed,
+    'humanOnly': request.isHumanOnly,
   };
 
   CreateTableRequestDto _decodeRequest(Map<Object?, Object?> json) {
@@ -276,6 +279,7 @@ class TableFactory implements ITableFactory {
       turnSeconds: json['turnSeconds'] as int? ?? 0,
       seatCount: json['seats'] as int? ?? 4,
       isCountingAidAllowed: json['countingAids'] as bool? ?? true,
+      isHumanOnly: json['humanOnly'] as bool? ?? false,
     );
   }
 }

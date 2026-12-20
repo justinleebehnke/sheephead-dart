@@ -20,6 +20,14 @@ class _FakeTable implements IGameTable {
 
   @override
   final bool isKeptWhileIdle;
+  @override
+  bool get isHumanOnly => false;
+  @override
+  bool get isEndedEarly => false;
+  @override
+  void endEarly() {}
+  @override
+  List<int> get runningTotals => const [];
 
   @override
   int? finalScore(int seat) => null;
