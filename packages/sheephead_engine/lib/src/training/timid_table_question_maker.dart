@@ -1,5 +1,6 @@
 import '../ai/principles/pick_counter.interface.dart';
 import '../card.dart';
+import '../hand_sorter.interface.dart';
 import '../shuffler.interface.dart';
 import 'choice_question.dart';
 import 'choice_question_maker.interface.dart';
@@ -13,12 +14,14 @@ class TimidTableQuestionMaker implements IChoiceQuestionMaker {
     this._deck,
     this._partnerCard,
     this._counter,
+    this._sorter,
     this._shuffler,
   );
 
   final List<Card> _deck;
   final Card _partnerCard;
   final IPickCounter _counter;
+  final IHandSorter _sorter;
   final IShuffler _shuffler;
 
   /// How far from the line a hand both tables agree on may be.
@@ -42,7 +45,7 @@ class TimidTableQuestionMaker implements IChoiceQuestionMaker {
     required bool isDecidedByTable,
   }) {
     for (var deal = 0; deal < _maxDeals; deal++) {
-      final hand = _shuffler.shuffle(_deck).sublist(0, 6);
+      final hand = _sorter.sort(_shuffler.shuffle(_deck).sublist(0, 6));
       final seat = _shuffler.shuffle([0, 1, 2, 3]).first;
       final total = hand.fold(0, (s, c) => s + _counter.value(c));
       final bold = _counter.need(seat, hand);

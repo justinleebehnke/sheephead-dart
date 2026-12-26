@@ -18,5 +18,11 @@ enum TrickReason {
 }
 
 /// A finished trick, in play order (the first card was led), and which
-/// card took it.
-typedef TrickQuestion = ({List<Card> cards, int winner, TrickReason reason});
+/// card took it. [leader] is the seat that led: 0 is the learner, then
+/// clockwise.
+typedef TrickQuestion = ({
+  List<Card> cards,
+  int leader,
+  int winner,
+  TrickReason reason,
+});

@@ -5,6 +5,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 
 import 'card_widget.dart';
 import 'drill_result.dart';
+import 'trick_center.dart';
 
 String _label(Card card) => '${rankText(card.rank)}${suitText(card.suit)}';
 
@@ -32,7 +33,8 @@ String trickReasonText(TrickQuestion q) {
   };
 }
 
-/// C.4: a finished trick, the lead marked; tap the card that won it.
+/// C.4: a trick played out at the table, the lead first, from any seat; tap
+/// the card that won it. The clock stops while the cards land.
 class TrickScreen extends StatefulWidget {
   const TrickScreen({
     super.key,
@@ -66,6 +68,13 @@ class _TrickScreenState extends State<TrickScreen> {
   Timer? _advance;
   int? _stars;
 
+  /// How many of the trick's cards are on the table so far.
+  int _landed = 0;
+  Timer? _landing;
+  bool _hasAnswered = false;
+
+  static const _between = Duration(milliseconds: 350);
+
   @override
   void initState() {
     super.initState();
@@ -73,14 +82,45 @@ class _TrickScreenState extends State<TrickScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_landed == 0) _playOut();
+  }
+
+  /// Puts the trick on the table card by card, as it was played.
+  void _playOut() {
+    _landing?.cancel();
+    final cards = _shown?.cards.length ?? 0;
+    if (cards == 0) return;
+    _clock.stop();
+    void land(int count) {
+      _landed = count;
+      if (count < cards) {
+        _landing = Timer(_between, () => setState(() => land(count + 1)));
+      } else if (_hasAnswered) {
+        _clock.start();
+      }
+    }
+
+    land(MediaQuery.of(context).disableAnimations ? cards : 1);
+  }
+
+  bool get _isPlayedOut => _landed == _shown?.cards.length;
+
+  TableSide _side(TrickQuestion q, int index) =>
+      TableSide.values[(q.leader + index) % TableSide.values.length];
+
+  @override
   void dispose() {
     _advance?.cancel();
+    _landing?.cancel();
     super.dispose();
   }
 
   void _answer(int index) {
     final question = _shown;
-    if (question == null) return;
+    if (question == null || !_isPlayedOut) return;
+    _hasAnswered = true;
     _clock.start();
     final isRight = _drill.answer(index);
     setState(() {
@@ -88,7 +128,7 @@ class _TrickScreenState extends State<TrickScreen> {
       _missed = isRight ? null : question;
     });
     if (isRight) {
-      _advance = Timer(const Duration(milliseconds: 500), _next);
+      _advance = Timer(const Duration(milliseconds: 700), _next);
     }
   }
 
@@ -98,6 +138,7 @@ class _TrickScreenState extends State<TrickScreen> {
       _missed = null;
       _wasRight = false;
       _shown = _drill.current;
+      _playOut();
       if (_shown == null && _stars == null) {
         _clock.stop();
         _stars = widget.rater.stars(
@@ -112,10 +153,12 @@ class _TrickScreenState extends State<TrickScreen> {
   void _restart() => setState(() {
     _drill = widget.again();
     _clock.reset();
+    _hasAnswered = false;
     _missed = null;
     _wasRight = false;
     _stars = null;
     _shown = _drill.current;
+    _playOut();
   });
 
   @override
@@ -159,62 +202,26 @@ class _TrickScreenState extends State<TrickScreen> {
           '3 stars: no mistakes in ${widget.limit.inSeconds} s',
           style: theme.textTheme.bodySmall,
         ),
+        const SizedBox(height: 8),
+        Text('Tap the card that won', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final width = ((constraints.maxWidth - 4 * 12) / 4).clamp(
-                40.0,
-                90.0,
-              );
-              // Scales down to fit a short screen; never scrolls.
-              return FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Column(
-                  children: [
-                    Text(
-                      'Tap the card that won',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        for (var i = 0; i < q.cards.length; i++)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CardWidget(
-                                  q.cards[i],
-                                  width: width,
-                                  isHintShown: false,
-                                  // After a miss, the lifted card won.
-                                  selected: missed != null && i == q.winner,
-                                  onTap: isAnswered ? null : () => _answer(i),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  i == 0 ? 'Led' : _ordinal(i),
-                                  style: i == 0
-                                      ? theme.textTheme.labelLarge?.copyWith(
-                                          fontWeight: FontWeight.w900,
-                                          color: theme.colorScheme.primary,
-                                        )
-                                      : theme.textTheme.labelMedium,
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            },
+          child: TrickCenter(
+            cards: {for (var i = 0; i < _landed; i++) _side(q, i): q.cards[i]},
+            ledBy: _side(q, 0),
+            // Right: the trick goes to its winner, as at the table.
+            winner: _wasRight ? _side(q, q.winner) : null,
+            sweepAfter: _wasRight ? const Duration(milliseconds: 700) : null,
+            highlighted: missed != null ? _side(q, q.winner) : null,
+            isHintShown: false,
+            onTap: isAnswered || !_isPlayedOut
+                ? null
+                : (side) => _answer(
+                    (side.index - q.leader) % TableSide.values.length,
+                  ),
           ),
         ),
+        const SizedBox(height: 8),
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),
           child: Text(
@@ -244,10 +251,4 @@ class _TrickScreenState extends State<TrickScreen> {
       ],
     );
   }
-
-  static String _ordinal(int i) => switch (i) {
-    1 => '2nd',
-    2 => '3rd',
-    _ => '4th',
-  };
 }

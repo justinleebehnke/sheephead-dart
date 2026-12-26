@@ -929,17 +929,38 @@ nothing hidden can leak, nothing known can be left out.
         alike, so it can't be counted both as a trump and as a minus (a
         regular counted Q♥ Q♦ J♦ 10♦ K♣ 10♠ in third seat that way,
         2026-12-08).
+  - [x] **C.6e** *When to pick, the fast rule* (2026-12-26, from player
+        feedback): the core path now teaches only "count your trumps": 4
+        first or second, 3 third or as the dealer; with the J♦ (not
+        counted) 5 others, or 3 as the dealer. C.6a–c moved to the optional
+        group "Advanced picking", which uses the same count as the hints.
 - [x] **C.7** *Burying, basic* (core): the bury counts for the picker;
       don't bury trump; when burying points is safe.
 - [x] **C.8** *Partner and chopping, the rules* (core): the J♦ holder is
       the secret partner; chop = go alone; illegal to chop holding the J♦;
       burying the J♦ must be announced.
+      Reworked 2026-12-26: no more quiz questions, which repeated. Every
+      question is a hand: with a secret partner, secretly alone, or a chop
+      (all six trump, with the Q♣); or, when someone else picked, partner
+      or defender.
 - [x] **C.9** *Ready to play* (core, the payoff): a first real hand against
       the computer with hints on.
 
 > Decided 2026-12-05: the **core path** (C.1–C.9) is only what a player
 > needs before their first hand. Everything below is a **mastery branch**:
 > optional, any order, never holds back the core.
+
+> Changed 2026-12-26, from player feedback:
+> - Lessons are in groups, each saying what it is for; only the group being
+>   learned is open. Learning rank ("Taking tricks") ends with C.4.
+> - Every hand shown is sorted as at the table (`IHandSorter`); tricks stay
+>   in play order.
+> - C.3: with nothing tapped the button reads "Any card is fine".
+> - C.4: the trick is played out on the table, from any seat, the lead
+>   marked.
+> - C.14: one trick at a time; tap the card that gives a player away.
+> - C.16: three in ten questions have a king as the schmear.
+> - C.17: a fast rule, the same as for chopping, instead of quiz questions.
 
 **Picker decisions**
 - [x] **C.10** *Burying strategy:* why the AI buries what it does (e.g.

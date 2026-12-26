@@ -1,8 +1,10 @@
 import '../card.dart';
 import '../game_config.dart';
+import '../hand_sorter.dart';
 import '../shuffler.interface.dart';
 import '../trump_evaluator.dart';
 import '../follow_suit_rules.dart';
+import 'fast_rules.dart';
 import 'follow_drill.dart';
 import 'follow_drill.interface.dart';
 import 'follow_question_maker.dart';
@@ -20,6 +22,7 @@ import 'chop_question_maker.dart';
 import 'count_question_maker.dart';
 import 'card_value_question_maker.dart';
 import 'pick_count_question_maker.dart';
+import 'pick_fast_question_maker.dart';
 import 'doubles_question_maker.dart';
 import 'hand_simulator.dart';
 import 'lead_question_maker.dart';
@@ -108,6 +111,7 @@ class TrainingFactory implements ITrainingFactory {
         config.deckComposition.cards,
         FollowSuitRules(trump),
         trump,
+        HandSorter(trump),
         shuffler,
       ),
       count,
@@ -155,10 +159,13 @@ class TrainingFactory implements ITrainingFactory {
     final trump = TrumpEvaluator(config.trumpOrder);
     final counter = PickCounter(config, trump);
     final judge = BuryJudge(config, trump, counter);
+    final sorter = HandSorter(trump);
+    final rules = FastRules(config, trump);
     final simulator = HandSimulator(
       deck,
       FollowSuitRules(trump),
       TrickResolver(trump),
+      sorter,
       shuffler,
     );
     BuryQuestionMaker bury({required bool isClose}) => BuryQuestionMaker(
@@ -167,6 +174,7 @@ class TrainingFactory implements ITrainingFactory {
       counter,
       judge,
       trump,
+      sorter,
       shuffler,
       isClose: isClose,
     );
@@ -177,12 +185,24 @@ class TrainingFactory implements ITrainingFactory {
         deck,
         config.partnerCard,
         config.loneMultiplier,
+        rules,
+        judge,
+        sorter,
         shuffler,
       ),
       ChoiceLesson.count => CountQuestionMaker(
         deck,
         config.partnerCard,
         counter,
+        sorter,
+        shuffler,
+      ),
+      ChoiceLesson.pickFast => PickFastQuestionMaker(
+        deck,
+        config.partnerCard,
+        rules,
+        counter,
+        sorter,
         shuffler,
       ),
       ChoiceLesson.cardValues => CardValueQuestionMaker(
@@ -195,12 +215,14 @@ class TrainingFactory implements ITrainingFactory {
         deck,
         config.partnerCard,
         counter,
+        sorter,
         shuffler,
       ),
       ChoiceLesson.timidTable => TimidTableQuestionMaker(
         deck,
         config.partnerCard,
         counter,
+        sorter,
         shuffler,
       ),
       ChoiceLesson.chop => ChopQuestionMaker(
@@ -208,6 +230,7 @@ class TrainingFactory implements ITrainingFactory {
         config.partnerCard,
         counter,
         judge,
+        sorter,
         shuffler,
       ),
       ChoiceLesson.trickPoints => TrickPointsQuestionMaker(
@@ -228,12 +251,20 @@ class TrainingFactory implements ITrainingFactory {
         config.partnerCard,
         shuffler,
       ),
-      ChoiceLesson.leading => LeadQuestionMaker(deck, trump, shuffler),
-      ChoiceLesson.schmear => SchmearQuestionMaker(deck, trump, shuffler),
+      ChoiceLesson.leading => LeadQuestionMaker(deck, trump, sorter, shuffler),
+      ChoiceLesson.schmear => SchmearQuestionMaker(
+        deck,
+        trump,
+        sorter,
+        shuffler,
+      ),
       ChoiceLesson.steal => StealQuestionMaker(
         deck,
         config.partnerCard,
+        trump,
+        rules,
         counter,
+        sorter,
         shuffler,
       ),
       ChoiceLesson.doubles => DoublesQuestionMaker(config.seatCount, shuffler),

@@ -8,6 +8,7 @@ const TrickQuestion _question = (
     Card(Suit.spades, Rank.ten),
     Card(Suit.hearts, Rank.king),
   ],
+  leader: 0,
   winner: 0,
   reason: TrickReason.nobodyFollowed,
 );

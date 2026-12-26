@@ -3,55 +3,98 @@ import 'package:flutter/material.dart';
 import 'learner_book.interface.dart';
 import 'settings_store.interface.dart';
 
-/// The lessons of the training path, in order (BACKLOG Epic C): the core
-/// path to a first game, then the mastery branches.
-const trainingLessons = [
-  (id: 'trump-fail', title: 'Trump or fail', isReady: true),
-  (id: 'strength-fail', title: 'Tens beat kings', isReady: true),
-  (id: 'strength-diamonds', title: 'Low diamonds', isReady: true),
-  (id: 'strength-jacks', title: 'Jacks', isReady: true),
-  (id: 'strength-queens', title: 'Queens', isReady: true),
-  (id: 'strength-seven', title: 'The 7 of diamonds', isReady: true),
-  (id: 'strength-mixed', title: 'Trump beats fail', isReady: true),
-  (id: 'strength-showdown', title: 'Trump showdown', isReady: true),
-  (id: 'follow', title: 'Following suit', isReady: true),
-  (id: 'trick', title: 'Who won the trick', isReady: true),
-  (id: 'points', title: 'Points', isReady: true),
-  (id: 'card-values', title: 'The count: card by card', isReady: true),
-  (id: 'count', title: 'The count: the whole hand', isReady: true),
-  (id: 'pick-count', title: 'Pick or pass by the count', isReady: true),
-  (id: 'bury-basic', title: 'Burying', isReady: true),
-  (id: 'partner-rules', title: 'Partner and chopping', isReady: true),
-  (id: 'ready', title: 'Ready to play', isReady: true),
-  (id: 'bury-close', title: 'Burying: close calls', isReady: true),
-  (id: 'chop', title: 'When to chop', isReady: true),
-  (id: 'timid-table', title: 'Bold or timid table', isReady: true),
-  (id: 'trick-points', title: 'Points in the trick', isReady: true),
-  (id: 'trump-count', title: 'Counting trump', isReady: true),
-  (id: 'partner-find', title: 'Finding the partner', isReady: true),
-  (id: 'leading', title: 'Leading', isReady: true),
-  (id: 'schmear', title: 'Schmearing', isReady: true),
-  (id: 'steal', title: 'Stealing the blind', isReady: true),
-  (id: 'doubles', title: 'Doubles', isReady: true),
-  (id: 'leaster', title: 'Leaster', isReady: true),
+/// The lessons of the training path, in order (BACKLOG Epic C), in groups
+/// that each teach one thing: the core path to a first game, then the
+/// optional mastery groups.
+const trainingGroups = [
   (
-    id: 'scoring-defender',
-    title: 'Scoring: what a defender pays',
-    isReady: true,
+    title: 'Taking tricks',
+    about: 'Which card beats which, and so who wins the points.',
+    isOptional: false,
+    lessons: [
+      (id: 'trump-fail', title: 'Trump or fail'),
+      (id: 'strength-fail', title: 'Tens beat kings'),
+      (id: 'strength-diamonds', title: 'Low diamonds'),
+      (id: 'strength-jacks', title: 'Jacks'),
+      (id: 'strength-queens', title: 'Queens'),
+      (id: 'strength-seven', title: 'The 7 of diamonds'),
+      (id: 'strength-mixed', title: 'Trump beats fail'),
+      (id: 'strength-showdown', title: 'Trump showdown'),
+      (id: 'follow', title: 'Following suit'),
+      (id: 'trick', title: 'Who won the trick'),
+    ],
   ),
-  (id: 'scoring-2v2', title: 'Scoring: two against two', isReady: true),
-  (id: 'scoring-alone', title: 'Scoring: going alone', isReady: true),
-  (id: 'scoring-doubles', title: 'Scoring: doubles', isReady: true),
-  (id: 'scoring-no-trick', title: 'Scoring: no trick', isReady: true),
+  (
+    title: 'Your first hand',
+    about:
+        'What tricks are worth, when to pick, what to bury and who is with you.',
+    isOptional: false,
+    lessons: [
+      (id: 'points', title: 'Points'),
+      (id: 'pick-fast', title: 'When to pick'),
+      (id: 'bury-basic', title: 'Burying'),
+      (id: 'partner-rules', title: 'Partner or alone'),
+      (id: 'ready', title: 'Ready to play'),
+    ],
+  ),
+  (
+    title: 'Advanced picking',
+    about:
+        'Count every card to find more hands worth picking, the way the hints do.',
+    isOptional: true,
+    lessons: [
+      (id: 'card-values', title: 'The count: card by card'),
+      (id: 'count', title: 'The count: the whole hand'),
+      (id: 'pick-count', title: 'Pick or pass by the count'),
+      (id: 'timid-table', title: 'Bold or timid table'),
+    ],
+  ),
+  (
+    title: 'Burying and going alone',
+    about: 'Close calls for the picker, and when to steal.',
+    isOptional: true,
+    lessons: [
+      (id: 'bury-close', title: 'Burying: close calls'),
+      (id: 'chop', title: 'Chopping: close calls'),
+      (id: 'steal', title: 'When to steal'),
+    ],
+  ),
+  (
+    title: 'Playing the cards',
+    about: 'Leading, schmearing and reading what the others hold.',
+    isOptional: true,
+    lessons: [
+      (id: 'leading', title: 'Leading'),
+      (id: 'schmear', title: 'Schmearing'),
+      (id: 'partner-find', title: 'Finding the partner'),
+      (id: 'trump-count', title: 'Counting trump'),
+      (id: 'trick-points', title: 'Points in the trick'),
+    ],
+  ),
+  (
+    title: 'Table rules and scores',
+    about: 'Doubles, the Leaster and what each hand pays.',
+    isOptional: true,
+    lessons: [
+      (id: 'doubles', title: 'Doubles'),
+      (id: 'leaster', title: 'Leaster'),
+      (id: 'scoring-defender', title: 'Scoring: what a defender pays'),
+      (id: 'scoring-2v2', title: 'Scoring: two against two'),
+      (id: 'scoring-alone', title: 'Scoring: going alone'),
+      (id: 'scoring-doubles', title: 'Scoring: doubles'),
+      (id: 'scoring-no-trick', title: 'Scoring: no trick'),
+    ],
+  ),
 ];
 
-/// The first lesson past the core path.
-const firstMasteryLesson = 'bury-close';
+/// Every lesson, in path order.
+final trainingLessons = [for (final g in trainingGroups) ...g.lessons];
 
 /// Lessons that never hold back the ones after them: every mastery lesson.
 final optionalLessons = {
-  for (final l in trainingLessons.skipWhile((l) => l.id != firstMasteryLesson))
-    l.id,
+  for (final g in trainingGroups)
+    if (g.isOptional)
+      for (final l in g.lessons) l.id,
 };
 
 /// "Who's learning?": pick or add a learner. No sign-in needed.
@@ -177,6 +220,9 @@ class _PathScreen extends StatefulWidget {
 class _PathScreenState extends State<_PathScreen> {
   ILearnerBook get _book => widget.parent.book;
 
+  /// Two stars pass a lesson, as they unlock the next.
+  bool _isDone(String id) => _book.stars(widget.learner, id) >= 2;
+
   Future<void> _play(String id) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -212,6 +258,11 @@ class _PathScreenState extends State<_PathScreen> {
   @override
   Widget build(BuildContext context) {
     final learner = widget.learner;
+    // The group being learned: the first with a lesson still to pass.
+    final current = trainingGroups
+        .where((g) => g.lessons.any((l) => !_isDone(l.id)))
+        .firstOrNull;
+    final firstOptional = trainingGroups.firstWhere((g) => g.isOptional);
     return Scaffold(
       appBar: AppBar(
         title: Text(learner),
@@ -249,8 +300,8 @@ class _PathScreenState extends State<_PathScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          for (final lesson in trainingLessons) ...[
-            if (lesson.id == firstMasteryLesson)
+          for (final group in trainingGroups) ...[
+            if (group.isOptional && group == firstOptional)
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 24, 8, 8),
                 child: Text(
@@ -258,36 +309,46 @@ class _PathScreenState extends State<_PathScreen> {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-            _tile(learner, lesson.id, lesson.title, isReady: lesson.isReady),
+            Card(
+              child: ExpansionTile(
+                // A new key when the learner moves on opens the next group.
+                key: ValueKey('${group.title}-${group == current}'),
+                initiallyExpanded: group == current,
+                shape: const Border(),
+                title: Text(
+                  group.title,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  '${group.about}\n'
+                  '${group.lessons.where((l) => _isDone(l.id)).length} of '
+                  '${group.lessons.length} done',
+                ),
+                children: [
+                  for (final lesson in group.lessons)
+                    _tile(learner, lesson.id, lesson.title),
+                ],
+              ),
+            ),
           ],
         ],
       ),
     );
   }
 
-  Widget _tile(
-    String learner,
-    String id,
-    String title, {
-    required bool isReady,
-  }) {
+  Widget _tile(String learner, String id, String title) {
     final isOpen = _book.isUnlocked(learner, id);
     final stars = _book.stars(learner, id);
-    return Card(
-      child: ListTile(
-        leading: Icon(isOpen ? Icons.school : Icons.lock_outline),
-        title: Text(title),
-        subtitle: Text(
-          '${optionalLessons.contains(id) ? 'Optional · ' : ''}'
-          '${!isReady
-              ? 'Coming soon'
-              : isOpen
-              ? '★' * stars + '☆' * (3 - stars)
-              : 'Earn 2 stars on the lesson before'}',
-        ),
-        enabled: isOpen && isReady,
-        onTap: () => _play(id),
+    return ListTile(
+      leading: Icon(isOpen ? Icons.school : Icons.lock_outline),
+      title: Text(title),
+      subtitle: Text(
+        isOpen
+            ? '★' * stars + '☆' * (3 - stars)
+            : 'Earn 2 stars on the lesson before',
       ),
+      enabled: isOpen,
+      onTap: () => _play(id),
     );
   }
 }

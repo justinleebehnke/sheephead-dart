@@ -1,104 +1,73 @@
 import '../ai/principles/pick_counter.interface.dart';
 import '../card.dart';
+import '../hand_sorter.interface.dart';
 import '../shuffler.interface.dart';
+import '../trump_evaluator.interface.dart';
 import 'choice_question.dart';
 import 'choice_question_maker.interface.dart';
+import 'fast_rules.interface.dart';
 
-/// Stealing the blind (C.17): who is offered it, what it means, and, by
-/// the AI's count, whether to take it.
+/// Stealing the blind (C.17): take the steal or not, by the fast rule for
+/// going alone. Half steals, half tempting hands to decline. Hands where
+/// the AI's count disagrees with the fast rule are never asked.
 class StealQuestionMaker implements IChoiceQuestionMaker {
   const StealQuestionMaker(
     this._deck,
     this._partnerCard,
+    this._trump,
+    this._rules,
     this._counter,
+    this._sorter,
     this._shuffler,
   );
 
   final List<Card> _deck;
   final Card _partnerCard;
+  final ITrumpEvaluator _trump;
+  final IFastRules _rules;
   final IPickCounter _counter;
+  final IHandSorter _sorter;
   final IShuffler _shuffler;
 
-  static const _seats = ['first', 'second', 'third'];
+  static const _maxDeals = 50000;
+
+  /// The fewest trumps in a hand to decline, so it is a real choice.
+  static const _temptingTrumps = 4;
 
   @override
-  List<ChoiceQuestion> make(int count) {
-    final rules = <ChoiceQuestion Function()>[
-      () {
-        final picker = _shuffler.shuffle([0, 1, 2]).first;
-        final after = 3 - picker;
-        return _rule(
-          'The ${_seats[picker]} player to choose picked. How many players '
-              'are offered the steal?',
-          '$after',
-          ['0', '1', '2', '3']..remove('$after'),
-          'Only players who never had a chance to pick are offered it: the '
-              'ones after the picker, ending with the dealer.',
-        );
-      },
-      () => _rule(
-        'The dealer picked. Who is offered the steal?',
-        'Nobody',
-        ['The player on the dealer\'s left', 'Everyone', 'The partner'],
-        'Everyone else already had a chance to pick, so nobody is offered '
-            'the steal.',
-      ),
-      () => _rule(
-        'The picker declared chop. Is a steal offered?',
-        'No',
-        ['Yes, to everyone after the picker', 'Only to the dealer'],
-        'A picker who goes alone openly (a chop, or burying the J♦) is '
-            'never stolen from.',
-      ),
-      () => _rule(
-        'You steal the blind. What happens?',
-        'You play alone, without seeing the blind',
-        [
-          'You take the blind into your hand',
-          'You become the picker\'s partner',
-          'The hand is redealt',
-        ],
-        'Stealing means going alone against everyone. You never see the '
-            'blind; it stays with the picker\'s bury.',
-      ),
-    ];
-    return [
-      for (var i = 0; i < count; i++)
-        i.isEven ? _shuffler.shuffle(rules).first() : _worthIt(),
-    ];
+  List<ChoiceQuestion> make(int count) => _shuffler.shuffle([
+    for (var i = 0; i < count; i++) ?_ask(isSteal: i.isEven),
+  ]);
+
+  ChoiceQuestion? _ask({required bool isSteal}) {
+    for (var deal = 0; deal < _maxDeals; deal++) {
+      final hand = _shuffler.shuffle(_deck).sublist(0, 6);
+      if (_rules.isAlone(hand) != isSteal) continue;
+      final trumps = hand.where(_trump.isTrump).length;
+      if (trumps < _temptingTrumps) continue;
+      final total = hand.fold(0, (s, c) => s + _counter.stealValue(c));
+      if ((total >= _counter.stealNeed()) != isSteal) continue;
+      return (
+        rows: [(label: 'Your hand', cards: _sorter.sort(hand))],
+        prompt: 'You are offered the steal. Take it?',
+        options: const ['Steal', 'Decline'],
+        answers: {isSteal ? 0 : 1},
+        why: _why(hand, trumps, total, isSteal),
+      );
+    }
+    return null;
   }
 
-  ChoiceQuestion _rule(
-    String prompt,
-    String right,
-    List<String> wrong,
-    String why,
-  ) {
-    final options = _shuffler.shuffle([right, ...wrong]);
-    return (
-      rows: const [],
-      prompt: prompt,
-      options: options,
-      answers: {options.indexOf(right)},
-      why: why,
-    );
-  }
-
-  ChoiceQuestion _worthIt() {
-    final hand = _shuffler.shuffle(_deck).sublist(0, 6);
-    final total = hand.fold(0, (s, c) => s + _counter.stealValue(c));
-    final need = _counter.stealNeed();
-    return (
-      rows: [(label: 'Your hand', cards: hand)],
-      prompt: 'You are offered the steal. Take it?',
-      options: const ['Steal', 'Decline'],
-      answers: {total >= need ? 0 : 1},
-      why:
-          'Your count is $total; our AI steals at $need or more. Stealing is '
-          'going alone without the blind, so it takes a very strong hand.'
-          '${hand.contains(_partnerCard) ? ' The ${_partnerCard.label} counts '
-                    '${_counter.stealValue(_partnerCard)} here, like any '
-                    'jack: you are alone anyway.' : ''}',
-    );
+  String _why(List<Card> hand, int trumps, int total, bool isSteal) {
+    final reason = isSteal
+        ? 'All six are trump, with the best one: steal.'
+        : trumps < hand.length
+        ? 'Only $trumps of your six are trump: decline.'
+        : 'All six are trump, but the best one is missing: decline.';
+    return '$reason By the full count you have $total; our AI steals at '
+        '${_counter.stealNeed()}.'
+        '${hand.contains(_partnerCard) ? ' The ${_partnerCard.label} counts '
+                  '${_counter.stealValue(_partnerCard)} here, like any '
+                  'jack: you are alone anyway.' : ''}';
   }
 }

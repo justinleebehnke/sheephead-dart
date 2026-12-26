@@ -244,6 +244,14 @@ class GameFactory {
   /// The multiple-choice lessons: which drill, the tip shown above it, the
   /// seconds for 3 stars, and whether the answer is the AI's judgement.
   static const _choiceLessons = {
+    'pick-fast': (
+      lesson: ChoiceLesson.pickFast,
+      tip:
+          'First or second: pick with 4 trumps. Third or dealer: 3.\n'
+          'Don\'t count the J♦. Holding it: 5 others, or 3 as the dealer.',
+      seconds: 60,
+      isJudgement: false,
+    ),
     'card-values': (
       lesson: ChoiceLesson.cardValues,
       tip:
@@ -270,7 +278,9 @@ class GameFactory {
     ),
     'partner-rules': (
       lesson: ChoiceLesson.partnerRules,
-      tip: 'Whoever holds the J♦ is the picker\'s secret partner.',
+      tip:
+          'The J♦ holder is the picker\'s secret partner. Chop only when all '
+          'six cards you keep are trump, with the Q♣.',
       seconds: 60,
       isJudgement: false,
     ),
@@ -290,7 +300,9 @@ class GameFactory {
     ),
     'chop': (
       lesson: ChoiceLesson.chop,
-      tip: 'Close calls: our AI\'s choice, from our research.',
+      tip:
+          'Count the six you keep, as for picking. Our AI chops at 31, 33, '
+          '32 or 31 by seat.',
       seconds: 0,
       isJudgement: true,
     ),
@@ -316,8 +328,8 @@ class GameFactory {
     ),
     'partner-find': (
       lesson: ChoiceLesson.partnerFind,
-      tip: 'The J♦ is trump: no trump, no partner card.',
-      seconds: 90,
+      tip: 'The J♦ is trump. Fail on a trump lead means no trump, so no J♦.',
+      seconds: 45,
       isJudgement: false,
     ),
     'leading': (
@@ -328,15 +340,19 @@ class GameFactory {
     ),
     'schmear': (
       lesson: ChoiceLesson.schmear,
-      tip: 'When your side has the trick won, load it with points.',
+      tip:
+          'When your side has the trick won, load it with points: an ace, a '
+          'ten, or else a king.',
       seconds: 60,
       isJudgement: false,
     ),
     'steal': (
       lesson: ChoiceLesson.steal,
-      tip: 'Stealing is going alone, without the blind.',
-      seconds: 0,
-      isJudgement: true,
+      tip:
+          'Stealing is going alone, without the blind. Steal only when all '
+          'six are trump, with the Q♣.',
+      seconds: 60,
+      isJudgement: false,
     ),
     'doubles': (
       lesson: ChoiceLesson.doubles,

@@ -18,6 +18,10 @@ class TrickCenter extends StatelessWidget {
     this.isBlindShown = false,
     this.blindTo,
     this.sweepAfter,
+    this.ledBy,
+    this.highlighted,
+    this.onTap,
+    this.isHintShown = true,
   });
 
   /// How long a finished trick stays in place: the cards go to the winner
@@ -35,6 +39,18 @@ class TrickCenter extends StatelessWidget {
 
   /// The blind was just picked, by this player: it slides to them.
   final TableSide? blindTo;
+
+  /// Whose card is marked as the one led; null for no mark.
+  final TableSide? ledBy;
+
+  /// Whose card is ringed, as the answer in a drill.
+  final TableSide? highlighted;
+
+  /// Called with the side whose card is tapped, when cards can be tapped.
+  final void Function(TableSide side)? onTap;
+
+  /// False in a drill, where the trump star would give the answer away.
+  final bool isHintShown;
 
   /// The largest a card on the table gets; smaller when space is short.
   static const maxCardWidth = 120.0;
@@ -170,10 +186,19 @@ class TrickCenter extends StatelessWidget {
                 key: ValueKey('sweep-$winner-$hold'),
                 tween: Tween(begin: 0, end: 1),
                 duration: winner == null || hold == null ? Duration.zero : hold,
-                child: CardWidget(
-                  card,
-                  key: Key('played-${side.name}'),
-                  width: w,
+                child: _Marked(
+                  isLed: side == ledBy,
+                  isHighlighted: side == highlighted,
+                  child: CardWidget(
+                    card,
+                    key: Key('played-${side.name}'),
+                    width: w,
+                    isHintShown: isHintShown,
+                    onTap: switch (onTap) {
+                      null => null,
+                      final tap => () => tap(side),
+                    },
+                  ),
                 ),
                 builder: (context, sweep, child) {
                   final t = winner == null || hold == null
@@ -193,6 +218,68 @@ class TrickCenter extends StatelessWidget {
                     child: Opacity(opacity: 1 - t, child: child),
                   );
                 },
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A card with a "Led" tag, a ring around it, both or neither.
+class _Marked extends StatelessWidget {
+  const _Marked({
+    required this.isLed,
+    required this.isHighlighted,
+    required this.child,
+  });
+  final bool isLed;
+  final bool isHighlighted;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isLed && !isHighlighted) return child;
+    final colors = Theme.of(context).colorScheme;
+    return Stack(
+      clipBehavior: Clip.none,
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (isHighlighted)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.amber, width: 5),
+                ),
+              ),
+            ),
+          ),
+        if (isLed)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: -6,
+            child: IgnorePointer(
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text(
+                      'Led',
+                      style: TextStyle(
+                        color: colors.onPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

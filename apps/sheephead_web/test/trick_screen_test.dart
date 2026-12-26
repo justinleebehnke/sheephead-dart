@@ -11,6 +11,7 @@ const TrickQuestion _nineHolds = (
     Card(Suit.spades, Rank.ten),
     Card(Suit.hearts, Rank.king),
   ],
+  leader: 2,
   winner: 0,
   reason: TrickReason.nobodyFollowed,
 );
@@ -22,7 +23,12 @@ class _FakeMaker implements ITrickQuestionMaker {
 
 ITrickDrill _drill() => TrickDrill(_FakeMaker(), 1);
 
-Future<List<int>> _tap(WidgetTester tester, String label) async {
+List<String> _cards(WidgetTester tester) => [
+  for (final w in tester.widgetList<CardWidget>(find.byType(CardWidget)))
+    w.card.label,
+];
+
+Future<List<int>> _show(WidgetTester tester) async {
   final earned = <int>[];
   await tester.pumpWidget(
     MaterialApp(
@@ -35,6 +41,13 @@ Future<List<int>> _tap(WidgetTester tester, String label) async {
       ),
     ),
   );
+  return earned;
+}
+
+Future<List<int>> _tap(WidgetTester tester, String label) async {
+  final earned = await _show(tester);
+  await tester.pump(const Duration(seconds: 2));
+  await tester.pumpAndSettle();
   await tester.tap(
     find.byWidgetPredicate((w) => w is CardWidget && w.card.label == label),
   );
@@ -77,5 +90,68 @@ void main() {
 
     // Then
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the cards land one by one, the lead first, from its seat', (
+    tester,
+  ) async {
+    // Given
+    await _show(tester);
+    final first = _cards(tester);
+
+    // When
+    await tester.pump(const Duration(seconds: 2));
+
+    // Then: across led, then right, me, left
+    expect(first, ['9♣']);
+    expect(_cards(tester).toSet(), {'9♣', 'A♥', '10♠', 'K♥'});
+    expect(
+      tester.getCenter(find.byKey(const Key('played-across'))).dy,
+      lessThan(tester.getCenter(find.byKey(const Key('played-me'))).dy),
+    );
+    expect(
+      tester.widget<CardWidget>(find.byKey(const Key('played-across'))).card,
+      _nineHolds.cards.first,
+    );
+  });
+
+  testWidgets('the led card stays marked', (tester) async {
+    // When
+    await _show(tester);
+    await tester.pump(const Duration(seconds: 2));
+
+    // Then
+    expect(find.text('Led'), findsOneWidget);
+  });
+
+  testWidgets('no card shows the trump star, which would give it away', (
+    tester,
+  ) async {
+    // When
+    await _show(tester);
+    await tester.pump(const Duration(seconds: 2));
+
+    // Then
+    expect(
+      tester
+          .widgetList<CardWidget>(find.byType(CardWidget))
+          .any((w) => w.isHintShown),
+      isFalse,
+    );
+  });
+
+  testWidgets('with animations off, the whole trick is there at once', (
+    tester,
+  ) async {
+    // Given
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    // When
+    await _show(tester);
+
+    // Then
+    expect(_cards(tester), hasLength(4));
   });
 }

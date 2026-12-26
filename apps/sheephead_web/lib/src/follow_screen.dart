@@ -32,8 +32,9 @@ String followReasonText(FollowQuestion q) {
   };
 }
 
-/// C.3: a card is led; tap every card in the hand you may play, then
-/// Check. The clock starts on the first check.
+/// C.3: a card is led; tap the cards in the hand you may play, then Check.
+/// With none tapped the button says any card is fine, which answers with
+/// the whole hand, so "no limit" never means tapping every card. The clock starts on the first check.
 class FollowScreen extends StatefulWidget {
   const FollowScreen({
     super.key,
@@ -84,7 +85,9 @@ class _FollowScreenState extends State<FollowScreen> {
     final question = _shown;
     if (question == null) return;
     _clock.start();
-    final isRight = _drill.answer({..._chosen});
+    final isRight = _drill.answer(
+      _chosen.isEmpty ? question.hand.toSet() : {..._chosen},
+    );
     setState(() {
       _wasRight = isRight;
       _missed = isRight ? null : question;
@@ -178,7 +181,7 @@ class _FollowScreenState extends State<FollowScreen> {
                     CardWidget(q.lead, width: 72, isHintShown: false),
                     const SizedBox(height: 24),
                     Text(
-                      'Tap every card you may play',
+                      'Only some cards allowed? Tap them',
                       style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: 16),
@@ -240,8 +243,11 @@ class _FollowScreenState extends State<FollowScreen> {
           child: missed != null
               ? FilledButton.tonal(onPressed: _next, child: const Text('Next'))
               : FilledButton(
-                  onPressed: isAnswered || _chosen.isEmpty ? null : _check,
-                  child: const Text('Check', style: TextStyle(fontSize: 18)),
+                  onPressed: isAnswered ? null : _check,
+                  child: Text(
+                    _chosen.isEmpty ? 'Any card is fine' : 'Check',
+                    style: const TextStyle(fontSize: 18),
+                  ),
                 ),
         ),
       ],

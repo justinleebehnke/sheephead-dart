@@ -1,16 +1,24 @@
 import '../card.dart';
 import '../card_play_rules.interface.dart';
+import '../hand_sorter.interface.dart';
 import '../shuffler.interface.dart';
 import '../trick_play.dart';
 import '../trick_resolver.interface.dart';
 import 'hand_simulator.interface.dart';
 
 class HandSimulator implements IHandSimulator {
-  const HandSimulator(this._deck, this._rules, this._resolver, this._shuffler);
+  const HandSimulator(
+    this._deck,
+    this._rules,
+    this._resolver,
+    this._sorter,
+    this._shuffler,
+  );
 
   final List<Card> _deck;
   final ICardPlayRules _rules;
   final ITrickResolver _resolver;
+  final IHandSorter _sorter;
   final IShuffler _shuffler;
 
   @override
@@ -45,6 +53,6 @@ class HandSimulator implements IHandSimulator {
       ));
       lead = winner;
     }
-    return (hands: hands, tricks: played);
+    return (hands: [for (final h in hands) _sorter.sort(h)], tricks: played);
   }
 }

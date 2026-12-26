@@ -1,5 +1,6 @@
 import '../ai/principles/pick_counter.interface.dart';
 import '../card.dart';
+import '../hand_sorter.interface.dart';
 import '../shuffler.interface.dart';
 import 'choice_question.dart';
 import 'choice_question_maker.interface.dart';
@@ -12,12 +13,14 @@ class CountQuestionMaker implements IChoiceQuestionMaker {
     this._deck,
     this._partnerCard,
     this._counter,
+    this._sorter,
     this._shuffler,
   );
 
   final List<Card> _deck;
   final Card _partnerCard;
   final IPickCounter _counter;
+  final IHandSorter _sorter;
   final IShuffler _shuffler;
 
   static const _seatNames = [
@@ -35,11 +38,11 @@ class CountQuestionMaker implements IChoiceQuestionMaker {
   ChoiceQuestion _ask(int seat, {required bool isPartnerCardHeld}) {
     final dealt = _shuffler.shuffle(_deck);
     final hand = isPartnerCardHeld
-        ? _shuffler.shuffle([
+        ? _sorter.sort([
             _partnerCard,
             ...dealt.where((c) => c != _partnerCard).take(5),
           ])
-        : dealt.sublist(0, 6);
+        : _sorter.sort(dealt.sublist(0, 6));
     final total = hand.fold(0, (s, c) => s + _counter.value(c));
     final options = _shuffler.shuffle([
       total,

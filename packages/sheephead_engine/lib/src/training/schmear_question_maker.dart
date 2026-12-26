@@ -1,37 +1,48 @@
 import '../card.dart';
+import '../hand_sorter.interface.dart';
 import '../shuffler.interface.dart';
 import '../trump_evaluator.interface.dart';
 import 'choice_question.dart';
 import 'choice_question_maker.interface.dart';
 
 /// Schmearing (C.16): your partner's card cannot be beaten, so give the
-/// trick your most points (a fail card, if you have one worth giving).
+/// trick your most points: a fail ace or ten, or a king when you have
+/// neither (three questions in ten).
 class SchmearQuestionMaker implements IChoiceQuestionMaker {
-  const SchmearQuestionMaker(this._deck, this._trump, this._shuffler);
+  const SchmearQuestionMaker(
+    this._deck,
+    this._trump,
+    this._sorter,
+    this._shuffler,
+  );
 
   final List<Card> _deck;
   final ITrumpEvaluator _trump;
+  final IHandSorter _sorter;
   final IShuffler _shuffler;
 
   static const _best = Card(Suit.clubs, Rank.queen);
+  static const _ten = 10;
+  static const _king = 4;
   static const _maxDeals = 20000;
 
   @override
   List<ChoiceQuestion> make(int count) {
     final questions = <ChoiceQuestion>[];
     for (var deal = 0; deal < _maxDeals && questions.length < count; deal++) {
-      final question = _ask(_shuffler.shuffle(_deck));
+      final isKing = questions.length % 4 == 1;
+      final question = _ask(_shuffler.shuffle(_deck), isKing: isKing);
       if (question != null) questions.add(question);
     }
     return questions;
   }
 
-  ChoiceQuestion? _ask(List<Card> cards) {
+  ChoiceQuestion? _ask(List<Card> cards, {required bool isKing}) {
     final rest = [
       for (final c in cards)
         if (c != _best) c,
     ];
-    final hand = rest.sublist(0, 5);
+    final hand = _sorter.sort(rest.sublist(0, 5));
     final pool = rest.sublist(5);
     final fail = [
       for (final c in hand)
@@ -45,7 +56,7 @@ class SchmearQuestionMaker implements IChoiceQuestionMaker {
     if (leads.isEmpty) return null;
     final lead = leads.first;
     final most = fail.map(_trump.cardPoints).reduce((a, b) => a > b ? a : b);
-    if (most < 10) return null;
+    if (isKing ? most != _king : most < _ten) return null;
     return (
       rows: [
         (
@@ -65,7 +76,8 @@ class SchmearQuestionMaker implements IChoiceQuestionMaker {
       why:
           'The Q♣ cannot be beaten, so this trick is your side\'s. Schmear: '
           'give it your most points, a fail card worth $most, and keep your '
-          'trump for tricks you still have to win.',
+          'trump for tricks you still have to win. '
+          '${isKing ? 'No ace or ten? A king is a schmear too.' : 'Aces and tens first, then kings.'}',
     );
   }
 }

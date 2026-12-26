@@ -1,5 +1,6 @@
 import '../card.dart';
 import '../card_play_rules.interface.dart';
+import '../hand_sorter.interface.dart';
 import '../shuffler.interface.dart';
 import '../trick_play.dart';
 import '../trump_evaluator.interface.dart';
@@ -13,12 +14,14 @@ class FollowQuestionMaker implements IFollowQuestionMaker {
     this._deck,
     this._rules,
     this._trump,
+    this._sorter,
     this._shuffler,
   );
 
   final List<Card> _deck;
   final ICardPlayRules _rules;
   final ITrumpEvaluator _trump;
+  final IHandSorter _sorter;
   final IShuffler _shuffler;
 
   static const _maxDeals = 20000;
@@ -35,7 +38,7 @@ class FollowQuestionMaker implements IFollowQuestionMaker {
     final questions = <FollowQuestion>[];
     for (var deal = 0; deal < _maxDeals && questions.length < count; deal++) {
       final cards = _shuffler.shuffle(_deck);
-      final hand = cards.sublist(1, 4 + deal % 4);
+      final hand = _sorter.sort(cards.sublist(1, 4 + deal % 4));
       final question = _ask(cards.first, hand);
       if (quota[question.reason]! > 0) {
         quota[question.reason] = quota[question.reason]! - 1;

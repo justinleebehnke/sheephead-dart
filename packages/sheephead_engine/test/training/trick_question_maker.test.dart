@@ -83,6 +83,17 @@ void main() {
     );
   });
 
+  test('any seat may lead', () {
+    // When
+    final leaders = {
+      for (var seed = 0; seed < 10; seed++)
+        for (final q in _questions(seed)) q.leader,
+    };
+
+    // Then
+    expect(leaders, {0, 1, 2, 3});
+  });
+
   test('every seed makes all the questions asked for', () {
     // When
     final counts = {

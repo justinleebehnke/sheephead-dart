@@ -951,3 +951,27 @@ needing +5 oneself is 1.93 ±0.52 a game worse than v19's targets.
 **Not tested:** one or two +10 players among bold ones; chop and steal
 targets at a timid table; real timid players, who may differ in more
 than their picking. Scripts and results: `~/ml/scale/`.
+
+## Fast rules for people (2026-12-26; the AI is unchanged)
+
+Players found the count too much for a first lesson, so the core training
+path teaches rules that only count trumps (`FastRules`):
+
+- **Pick** with 4 trumps first or second, 3 third or as the dealer. Leave
+  out the J♦; holding it, pick with 5 others, or 3 as the dealer.
+- **Go alone** (chop with the six kept, or steal with the six dealt) only
+  when all six are trump and one is the Q♣.
+
+Compared with v19's count on all 230,230 hands from every seat. This is
+agreement with the count, not a duel, so it says nothing about points lost:
+
+| Rule says yes | The count agrees | Of the count's yeses, found |
+|---|---|---|
+| Pick | 98% | 84% |
+| Chop (any six cards without the J♦) | 98% | 22% |
+| Steal | 82% | 65% |
+
+So the rules are safe but cautious, mostly missing three strong trumps in an
+early seat, two in a late one, and chops with five trumps. The lessons ask
+only hands where the rule and the count agree; the rest belong to the
+advanced lessons.

@@ -14,29 +14,48 @@ const FollowQuestion _heartsLed = (
   reason: FollowReason.queenJackIsTrump,
 );
 
+const FollowQuestion _noHearts = (
+  lead: Card(Suit.hearts, Rank.ace),
+  hand: [_jh, Card(Suit.clubs, Rank.ace)],
+  legal: [_jh, Card(Suit.clubs, Rank.ace)],
+  reason: FollowReason.onlyQueenJackOfSuit,
+);
+
 class _FakeMaker implements IFollowQuestionMaker {
+  _FakeMaker(this.question);
+  final FollowQuestion question;
+
   @override
-  List<FollowQuestion> make(int count) => List.filled(count, _heartsLed);
+  List<FollowQuestion> make(int count) => List.filled(count, question);
 }
 
-IFollowDrill _drill() => FollowDrill(_FakeMaker(), 1);
+IFollowDrill _drill(FollowQuestion q) => FollowDrill(_FakeMaker(q), 1);
 
 Finder _card(String label) =>
     find.byWidgetPredicate((w) => w is CardWidget && w.card.label == label);
 
-Future<List<int>> _answer(WidgetTester tester, List<String> taps) async {
+Future<List<int>> _show(WidgetTester tester, FollowQuestion question) async {
   final earned = <int>[];
   await tester.pumpWidget(
     MaterialApp(
       home: FollowScreen(
-        drill: _drill(),
-        again: _drill,
+        drill: _drill(question),
+        again: () => _drill(question),
         rater: const StarRater(Duration(minutes: 5)),
         limit: const Duration(minutes: 5),
         onFinished: earned.add,
       ),
     ),
   );
+  return earned;
+}
+
+Future<List<int>> _answer(
+  WidgetTester tester,
+  List<String> taps, {
+  FollowQuestion question = _heartsLed,
+}) async {
+  final earned = await _show(tester, question);
   for (final label in taps) {
     await tester.tap(_card(label).last);
     await tester.pump();
@@ -88,5 +107,41 @@ void main() {
 
     // Then
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('with nothing tapped, one button says any card is fine', (
+    tester,
+  ) async {
+    // Given: hearts led, no hearts in the hand
+    final earned = await _show(tester, _noHearts);
+
+    // When
+    await tester.tap(find.text('Any card is fine'));
+    await tester.pump(const Duration(seconds: 1));
+
+    // Then
+    expect(earned, [3]);
+  });
+
+  testWidgets('tapping every card is just as right', (tester) async {
+    // When
+    final earned = await _answer(tester, ['A♣', 'J♥'], question: _noHearts);
+
+    // Then
+    expect(earned, [3]);
+  });
+
+  testWidgets('any card is fine is a miss when a suit must be followed', (
+    tester,
+  ) async {
+    // Given
+    await _show(tester, _heartsLed);
+
+    // When
+    await tester.tap(find.text('Any card is fine'));
+    await tester.pump();
+
+    // Then
+    expect(find.textContaining('Not quite'), findsOneWidget);
   });
 }

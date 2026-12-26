@@ -1,6 +1,7 @@
 import '../ai/guide/bury_judge.interface.dart';
 import '../ai/principles/pick_counter.interface.dart';
 import '../card.dart';
+import '../hand_sorter.interface.dart';
 import '../shuffler.interface.dart';
 import '../trump_evaluator.interface.dart';
 import 'choice_question.dart';
@@ -17,6 +18,7 @@ class BuryQuestionMaker implements IChoiceQuestionMaker {
     this._counter,
     this._judge,
     this._trump,
+    this._sorter,
     this._shuffler, {
     required this.isClose,
   });
@@ -26,6 +28,7 @@ class BuryQuestionMaker implements IChoiceQuestionMaker {
   final IPickCounter _counter;
   final IBuryJudge _judge;
   final ITrumpEvaluator _trump;
+  final IHandSorter _sorter;
   final IShuffler _shuffler;
   final bool isClose;
 
@@ -44,7 +47,7 @@ class BuryQuestionMaker implements IChoiceQuestionMaker {
   }
 
   ChoiceQuestion? _ask(List<Card> cards, int seat) {
-    final hand = cards.sublist(0, 8);
+    final hand = _sorter.sort(cards.sublist(0, 8));
     if (hand.contains(_partnerCard)) return null;
     final dealt = cards.sublist(0, 6);
     final count = dealt.fold(0, (s, c) => s + _counter.value(c));

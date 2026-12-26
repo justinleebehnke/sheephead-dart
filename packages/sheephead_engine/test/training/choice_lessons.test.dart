@@ -8,6 +8,7 @@ const _trump = TrumpEvaluator(TrumpOrders.spitzer);
 final _counter = PickCounter(_config, _trump);
 final _judge = BuryJudge(_config, _trump, _counter);
 final _settlement = HandSettlement(_config, _trump);
+final _rules = FastRules(_config, _trump);
 const _jd = Card(Suit.diamonds, Rank.jack);
 
 List<ChoiceQuestion> _questions(
@@ -408,11 +409,20 @@ void main() {
     expect(wrong, isEmpty);
   });
 
-  test('the player who cannot be the partner played fail on a trump lead', () {
+  test('the card that gives a player away is the only fail card on the '
+      'picker\'s trump lead', () {
     // When
     final wrong = [
-      for (final q in _questions(ChoiceLesson.partnerFind))
-        if (!_showedOut(q, q.options[q.answers.first])) q.rows,
+      for (var seed = 0; seed < 10; seed++)
+        for (final q in _questions(ChoiceLesson.partnerFind, seed))
+          if (!_trump.isTrump(q.rows.single.cards.first) ||
+              q.answers.length != 1 ||
+              [
+                    for (var i = 0; i < q.options.length; i++)
+                      if (!_isTrumpLabel(q, i)) i,
+                  ].join() !=
+                  q.answers.join())
+            q.rows,
     ];
 
     // Then
@@ -450,30 +460,46 @@ void main() {
     expect(wrong, isEmpty);
   });
 
-  test('a steal is right exactly when the hand reaches the AI\'s count', () {
+  test('going alone is right only when the fast rule and the AI\'s count '
+      'both say so, and wrong only when neither does', () {
     // When
     final wrong = [
-      for (final q in _questions(ChoiceLesson.steal))
-        if (q.prompt.contains('Take it?') &&
-            (q.answers.first == 0) !=
-                (q.rows.single.cards.fold(
-                      0,
-                      (s, c) => s + _counter.stealValue(c),
-                    ) >=
-                    _counter.stealNeed()))
-          q.rows,
+      for (var seed = 0; seed < 10; seed++)
+        for (final q in _questions(ChoiceLesson.steal, seed))
+          if (q.rows.single.cards case final hand)
+            if ((q.answers.single == 0) != _rules.isAlone(hand) ||
+                (q.answers.single == 0) !=
+                    (hand.fold(0, (s, c) => s + _counter.stealValue(c)) >=
+                        _counter.stealNeed()))
+              q.rows,
     ];
 
     // Then
     expect(wrong, isEmpty);
   });
 
+  test('half the steal questions are steals, and the rest are tempting', () {
+    // Given
+    final questions = _questions(ChoiceLesson.steal);
+
+    // When
+    final declines = questions.where((q) => q.answers.single == 1);
+
+    // Then
+    expect(declines, hasLength(5));
+    expect(
+      declines.where(
+        (q) => q.rows.single.cards.where(_trump.isTrump).length < 4,
+      ),
+      isEmpty,
+    );
+  });
+
   test('a steal question explains the J♦ exactly when it is in the hand', () {
     // Given
     final questions = [
       for (var seed = 0; seed < 5; seed++)
-        for (final q in _questions(ChoiceLesson.steal, seed))
-          if (q.prompt.contains('Take it?')) q,
+        for (final q in _questions(ChoiceLesson.steal, seed)) q,
     ];
 
     // When
@@ -648,26 +674,11 @@ void main() {
     expect(none, isEmpty);
   });
 
-  test('the steal is offered to the players after the picker', () {
-    // When
-    final wrong = [
-      for (var seed = 0; seed < 10; seed++)
-        for (final q in _questions(ChoiceLesson.steal, seed))
-          if (q.prompt.contains('player to choose picked'))
-            if (q.options[q.answers.first] !=
-                '${3 - ['first', 'second', 'third'].indexWhere((s) => q.prompt.startsWith('The $s '))}')
-              q.prompt,
-    ];
-
-    // Then
-    expect(wrong, isEmpty);
-  });
-
   test('a steal or lead question shows the hand to choose from', () {
     // When
     final missing = [
       for (final q in _questions(ChoiceLesson.steal))
-        if (q.prompt.contains('Take it?') && q.rows.length != 1) q.prompt,
+        if (q.rows.length != 1) q.prompt,
       for (final q in _questions(ChoiceLesson.leading))
         if (q.rows.isEmpty) q.prompt,
     ];
@@ -676,33 +687,128 @@ void main() {
     expect(missing, isEmpty);
   });
 
-  test('partner-rule questions about holding the J♦ show it in the hand', () {
+  test('every hand is sorted as it is at the table', () {
+    // Given: tricks and buries hold four cards at most, in play order
+    const sorter = HandSorter(_trump);
+
+    // When
+    final unsorted = [
+      for (final lesson in ChoiceLesson.values)
+        for (var seed = 0; seed < 5; seed++)
+          for (final q in _questions(lesson, seed))
+            for (final row in q.rows)
+              if (row.cards.length > 4 || row.label.startsWith('Your hand'))
+                if (sorter.sort(row.cards).join() != row.cards.join())
+                  '$lesson ${row.label}',
+    ];
+
+    // Then
+    expect(unsorted, isEmpty);
+  });
+
+  test('the fast pick rule is asked only where the AI\'s count agrees', () {
     // When
     final wrong = [
-      for (final q in _questions(ChoiceLesson.partnerRules))
-        if (q.prompt.contains('you hold the J♦') ||
-            q.prompt.contains('you keep the J♦') ||
-            q.prompt.contains('bury the J♦'))
-          if (!q.rows.single.cards.contains(_jd)) q.prompt,
+      for (var seed = 0; seed < 10; seed++)
+        for (final q in _questions(ChoiceLesson.pickFast, seed))
+          if (q.rows.single case (:final label, :final cards))
+            if ((q.answers.single == 0) != _rules.isPick(_seat(label), cards) ||
+                (q.answers.single == 0) !=
+                    (_total(q) >= _counter.need(_seat(label), cards)))
+              q.rows,
     ];
 
     // Then
     expect(wrong, isEmpty);
   });
 
-  test('partner-rule questions the cards play no part in show no hand', () {
+  test('the fast pick lesson asks five picks, five passes, and the J♦ '
+      'twice', () {
     // When
-    final shown = [
+    final questions = _questions(ChoiceLesson.pickFast);
+
+    // Then
+    expect(questions.where((q) => q.answers.single == 0), hasLength(5));
+    expect(
+      questions.where((q) => q.rows.single.cards.contains(_jd)),
+      hasLength(2),
+    );
+  });
+
+  test('a fast pick hand is within one trump of the line, and says its '
+      'count', () {
+    // When
+    final wrong = [
       for (var seed = 0; seed < 10; seed++)
-        for (final q in _questions(ChoiceLesson.partnerRules, seed))
-          if ((q.prompt.startsWith('Why would you chop') ||
-                  q.prompt.contains('declare chop')) &&
-              q.rows.isNotEmpty)
-            q.prompt,
+        for (final q in _questions(ChoiceLesson.pickFast, seed))
+          if (q.rows.single case (:final label, :final cards))
+            if (_rules.trumpsToPick(cards) case final trumps
+                when (trumps - _rules.trumpsNeeded(_seat(label), cards)).abs() >
+                        1 ||
+                    !q.why.startsWith('You have $trumps trumps'))
+              q.why,
     ];
 
     // Then
-    expect(shown, isEmpty);
+    expect(wrong, isEmpty);
+  });
+
+  test('the picker with the J♦ is secretly alone, with six top trump chops, '
+      'and otherwise has a partner', () {
+    // When
+    final wrong = [
+      for (var seed = 0; seed < 10; seed++)
+        for (final q in _questions(ChoiceLesson.partnerRules, seed))
+          if (q.prompt.startsWith('You picked'))
+            if (q.rows.single.cards case final hand)
+              if (q.options[q.answers.single] !=
+                  (hand.contains(_jd)
+                      ? 'Alone, and only I know it'
+                      : _rules.isAlone(hand)
+                      ? 'Chop: I go alone, and say so'
+                      : 'With a secret partner'))
+                q.rows,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('when someone else picked, the J♦ makes you the partner', () {
+    // When
+    final wrong = [
+      for (var seed = 0; seed < 10; seed++)
+        for (final q in _questions(ChoiceLesson.partnerRules, seed))
+          if (!q.prompt.startsWith('You picked'))
+            if ((q.options[q.answers.single] == 'The picker\'s partner') !=
+                q.rows.single.cards.contains(_jd))
+              q.rows,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+  });
+
+  test('the partner lesson never shows the same hand twice', () {
+    // When
+    final hands = {
+      for (final q in _questions(ChoiceLesson.partnerRules))
+        q.rows.single.cards.join(),
+    };
+
+    // Then
+    expect(hands, hasLength(10));
+  });
+
+  test('a king is the schmear when there is no ace or ten to give', () {
+    // When
+    final kings = [
+      for (final q in _questions(ChoiceLesson.schmear))
+        if (q.options[q.answers.first].startsWith('K')) q,
+    ];
+
+    // Then
+    expect(kings, hasLength(3));
   });
 }
 

@@ -9,6 +9,7 @@ List<FollowQuestion> _questions([int seed = 7]) => FollowQuestionMaker(
   GameConfig.spitzer4().deckComposition.cards,
   const FollowSuitRules(_trump),
   _trump,
+  const HandSorter(_trump),
   RandomShuffler(Random(seed)),
 ).make(10);
 
@@ -97,6 +98,16 @@ void main() {
       expect(traps.where((q) => q.legal.length != q.hand.length), isEmpty);
     },
   );
+
+  test('the hand is sorted as it is at the table', () {
+    // Then
+    expect(
+      _questions().where(
+        (q) => const HandSorter(_trump).sort(q.hand).join() != q.hand.join(),
+      ),
+      isEmpty,
+    );
+  });
 
   test('every seed makes all the questions asked for', () {
     // When

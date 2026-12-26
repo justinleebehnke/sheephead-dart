@@ -59,7 +59,12 @@ class TrickQuestionMaker implements ITrickQuestionMaker {
     }
     final played = [for (final play in trick) play.card];
     final winner = _resolver.winner(trick);
-    return (cards: played, winner: winner, reason: _reason(played, winner));
+    return (
+      cards: played,
+      leader: _shuffler.shuffle([0, 1, 2, 3]).first,
+      winner: winner,
+      reason: _reason(played, winner),
+    );
   }
 
   TrickReason _reason(List<Card> played, int winner) {

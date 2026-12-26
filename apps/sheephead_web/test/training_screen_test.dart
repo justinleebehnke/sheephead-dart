@@ -122,4 +122,58 @@ void main() {
     // Then
     expect(find.text('Keep progress on every device'), findsNothing);
   });
+
+  testWidgets('lessons are grouped: only the group being learned is open', (
+    tester,
+  ) async {
+    // Given
+    final book = LearnerBook(_FakeStore(), [
+      for (final l in trainingLessons) l.id,
+    ], optional: optionalLessons)..add('Ann');
+    await tester.pumpWidget(_app(book));
+
+    // When
+    await tester.tap(find.text('Ann'));
+    await tester.pumpAndSettle();
+
+    // Then
+    expect(find.text('Taking tricks'), findsOneWidget);
+    expect(find.text('Trump or fail'), findsOneWidget);
+    expect(find.text('Points'), findsNothing);
+  });
+
+  testWidgets('finishing the first group opens the next', (tester) async {
+    // Given
+    final book = LearnerBook(_FakeStore(), [
+      for (final l in trainingLessons) l.id,
+    ], optional: optionalLessons)..add('Ann');
+    for (final lesson in trainingGroups.first.lessons) {
+      book.record('Ann', lesson.id, 2);
+    }
+    await tester.pumpWidget(_app(book));
+
+    // When
+    await tester.tap(find.text('Ann'));
+    await tester.pumpAndSettle();
+
+    // Then
+    expect(find.text('Trump or fail'), findsNothing);
+    expect(find.text('Points'), findsOneWidget);
+  });
+
+  test('learning rank ends with who won the trick', () {
+    expect(trainingGroups.first.lessons.last.id, 'trick');
+  });
+
+  test('the count is optional: the core path picks by the fast rule', () {
+    // When
+    final core = {
+      for (final l in trainingLessons)
+        if (!optionalLessons.contains(l.id)) l.id,
+    };
+
+    // Then
+    expect(core, contains('pick-fast'));
+    expect(core.intersection({'card-values', 'count', 'pick-count'}), isEmpty);
+  });
 }

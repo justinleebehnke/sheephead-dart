@@ -9,6 +9,7 @@ SimHand _play({int tricks = 3}) => HandSimulator(
   GameConfig.spitzer4().deckComposition.cards,
   const FollowSuitRules(_trump),
   const TrickResolver(_trump),
+  const HandSorter(_trump),
   RandomShuffler(Random(3)),
 ).play(players: 4, handSize: 6, tricks: tricks);
 

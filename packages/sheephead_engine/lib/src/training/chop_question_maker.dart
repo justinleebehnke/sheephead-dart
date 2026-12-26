@@ -1,6 +1,7 @@
 import '../ai/guide/bury_judge.interface.dart';
 import '../ai/principles/pick_counter.interface.dart';
 import '../card.dart';
+import '../hand_sorter.interface.dart';
 import '../shuffler.interface.dart';
 import 'choice_question.dart';
 import 'choice_question_maker.interface.dart';
@@ -13,6 +14,7 @@ class ChopQuestionMaker implements IChoiceQuestionMaker {
     this._partnerCard,
     this._counter,
     this._judge,
+    this._sorter,
     this._shuffler,
   );
 
@@ -20,6 +22,7 @@ class ChopQuestionMaker implements IChoiceQuestionMaker {
   final Card _partnerCard;
   final IPickCounter _counter;
   final IBuryJudge _judge;
+  final IHandSorter _sorter;
   final IShuffler _shuffler;
 
   /// How far from the chop line a question may be.
@@ -51,7 +54,7 @@ class ChopQuestionMaker implements IChoiceQuestionMaker {
         rows: [
           (
             label: 'You picked ${_seatNames[seat]} and keep these six',
-            cards: kept,
+            cards: _sorter.sort(kept),
           ),
         ],
         prompt: 'Chop and go alone?',
