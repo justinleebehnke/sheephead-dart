@@ -10,7 +10,7 @@ near-tie, the maintainer's rules decide.
 Burying and stealing are still `guide`'s throughout. Picking is `guide`'s
 plus the one J♦ filter below (principle 0).
 
-## The current standard: v18 (`AiKind.rules`, 2026-12-19)
+## The current standard: v19 (`AiKind.rules`, 2026-12-25)
 
 Each version is the last plus changes that won a 12,000-game duel. **From
 2026-12-08 the duel is a duplicate-deal duel with a 95% confidence
@@ -34,6 +34,7 @@ one-seat method:
 | v16 | **Second hand low** (`SecondHandLow`) and **the picker takes a rich trick second with a queen** (`PickerSecondQueen`), both from counterfactual mining; see "Counterfactual mining" | +0.53 ±0.05 and +0.33 ±0.10 vs `cur`; neither loses to any panel opponent |
 | v17 | **Keep your top trump** (`KeepTopTrump`): a defender or partner doesn't schmear a queen, the Q♣ or the 7♦ onto a trick its side already has for sure; gives the richest card below the queens instead; see "Keep your top trump" below | +0.27 ±0.05 vs `cur`; +0.31 to +0.54 against the rest of the panel; loses to none |
 | v18 | **Trump in for sure** (`TrumpInSure`): trumping a friend's fail card with an enemy still to play, a defender or partner uses its lowest trump that no trump still out can beat, when it holds one; see "Trump in for sure" below | +0.36 ±0.05 vs `cur` (v17); +0.24 to +0.37 against the rest of the panel; loses to none |
+| v19 | **The count follows the trump order** (`PickCounter`): red queens 6, K♦/9♦/8♦ 4, needed counts refitted, and the J♦ is an ordinary jack toward stealing; see "The count follows the trump order" below | +0.80 ±0.14 vs `cur` (v18); +0.51 to +0.80 against the rest of the panel; loses to none |
 
 v8 and v9 came from the **daily-match oracle**
 (`packages/sheephead_sim/tool/daily_oracle.dart`): brute-force every line
@@ -598,6 +599,9 @@ measurable, and the hint now follows it.
 
 ## Picking by a count (v10, 2026-12-05)
 
+*The values and needed counts below were replaced in v19; see "The count
+follows the trump order".*
+
 Goal: a pick rule a beginner can count at the table that is at least as
 good as the AI's. The rule:
 
@@ -659,6 +663,9 @@ players still to be offered the steal). So the lessons teach the fitted
 values, pictured as "a little at the ends, a lot in the middle".
 
 ## Stealing and chopping by the count (v11, 2026-12-05)
+
+*The numbers below were replaced in v19; see "The count follows the trump
+order".*
 
 The same count as picking (trump 5, Q♣ 9, 7♦ and Q♠ 7, J♦ −1, fail ace or
 ten 1), fitted to v10's steal offers (~680k) and chop-allowed burys (~435k),
@@ -857,3 +864,90 @@ Tested from the same study and **not** kept (against v17):
 |---|---|---|---|---|---|
 | Lone picker takes a fail ace second with a queen, not a low diamond (`pickq3`) | −0.27 ±0.18 | −0.29 ±0.16 | −0.27 ±0.08 | −0.27 ±0.18 | −0.18 ±0.18 |
 | Lone picker keeps its boss trump back (`alonekeepboss`) | −0.65 ±0.18 | −0.56 ±0.17 | −0.85 ±0.09 | −0.65 ±0.18 | −1.00 ±0.18 |
+
+## The count follows the trump order (v19, 2026-12-25)
+
+The v10 scale counted a Q♥ the same as an 8♦. The new one:
+
+- Q♣ 9; 7♦ and Q♠ 7; **red queens 6**; J♣ J♠ J♥ A♦ 10♦ 5; **K♦ 9♦ 8♦ 4**;
+  a fail ace or ten 1.
+- The J♦ toward picking: −3 / −4 / −9 / −1 by seat (first, second, third,
+  dealer). **Toward stealing it is a jack, 5**: its penalty is for being
+  forced to play alone, and a stealer is alone anyway.
+- Pick at 20 / 20 / 14 / 14, chop at 31 / 33 / 32 / 31, steal at 34.
+
+**As the code, hints and lessons say it** (the same decisions, easier to
+count): each trump 5 but leave out the J♦; Q♣ +4; 7♦ and Q♠ +2; red queens,
+fail aces and tens +1; K♦ 9♦ 8♦ −1. Holding the J♦, pick at 23 / 24 / 23 / 15
+instead. Checked on all 230,230 hands from every seat, and 400 whole games
+play out identically.
+
+**Method.** The rules for success were written before any result
+(`~/ml/scale/PLAN.md`). Every seat played v18; each decision was played out
+both ways. Needs were fitted on one seed range and scored on another.
+Held out, points per decision (95% intervals):
+
+| Decision | vs v18 | vs the old values with refitted needs |
+|---|---|---|
+| Chop | +0.111 ±0.024 | +0.093 ±0.023 |
+| Steal, J♦ held | +0.043 ±0.011 | +0.043 ±0.011 |
+| Pick, J♦ held | +0.155 ±0.043 | +0.079 ±0.032 |
+| Pick, no J♦ | +0.022 ±0.011 | +0.016 ±0.011 |
+
+The dealer's pick numbers (14, J♦ −1) were kept by hand: the refit asked for
+10–11, the known artefact of one-hand games that redeal a pass-out.
+
+**Duels against v18** (duplicate deals, 95% intervals). Parts, 4,200 deals:
+chop +0.41 ±0.13, steal +0.08 ±0.03, pick +0.38 ±0.15, all three +0.87
+±0.19. All three, 8,400 fresh deals an opponent:
+
+| cur | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|
+| +0.80 ±0.14 | +0.80 ±0.14 | +0.51 ±0.13 | +0.79 ±0.14 | +0.66 ±0.13 |
+
+At a table where everyone plays v19, one seat going back to the v18 numbers
+loses 0.88 ±0.20 a game (4,200 fresh deals), so v19 is stable against it.
+
+**Also tried:** a steeper scale (Q♣ 10, 7♦ and Q♠ 8, the rest as above).
+Level with this one held out (chop +0.107 ±0.025) and in the chop duel
+(+0.34 ±0.14), so the scale closer to the old one ships: easier to learn.
+
+### Targets at a timid table (advice for people; the AI is unchanged)
+
+The late targets (14, and 15 beside the J♦ as the dealer) lean on what the
+passes say. When all three passed by this count, the dealer with 15 beside
+the J♦ knows the blind holds at least 12 of the count's 78 points
+(78 − 19 − 19 − 13 − 15). If the others pass good hands, that is false.
+
+The AI picks about as light as pays, so it is the bold end of the scale.
+Timid opponents were modelled as v19 needing more to pick, in every seat.
+Best target by playing hands both ways (rough, within a point or two):
+
+| Others need | First / second | Third | Dealer | Dealer, J♦ held |
+|---|---|---|---|---|
+| +0 (v19) | 20 / 20 | 14 | 14 | 15 |
+| +5 (a trump more) | 20 / 20 | 19 | 21 | 20–21 |
+| +10 (two more) | 20 / 20 | 23 | 23 | 22 |
+
+With the J♦, the first three seats stay within a point of 23 / 24 / 23.
+
+**The rule for people:** if all three others are timid, pick at 20 from
+every seat (with the J♦ 23 / 24 / 23 / 21); otherwise use the AI's targets.
+Duplicate deals, that rule against v19's targets, points per game:
+
+| Opponents | Deals | 20 in the late seats | 17 in the late seats |
+|---|---|---|---|
+| three at +0 | 849 | −0.85 ±0.29 | |
+| three at +3 | 2,912 | −0.35 ±0.32 | +0.18 ±0.21 |
+| three at +5 | 2,777 | **+1.42 ±0.48** | |
+| three at +10 | 636 | **+16.6 ±2.1** | |
+| one at +5 (raised only once they passed) | 2,745 | −0.59 ±0.23 | −0.10 ±0.14 |
+| two at +5 | 5,052 | −0.16 ±0.26 | +0.22 ±0.17 |
+
+17 is not worth a third setting: its one gain is tiny and was the best of
+three tries. Copying timid players does not work either: at the +5 table,
+needing +5 oneself is 1.93 ±0.52 a game worse than v19's targets.
+
+**Not tested:** one or two +10 players among bold ones; chop and steal
+targets at a timid table; real timid players, who may differ in more
+than their picking. Scripts and results: `~/ml/scale/`.

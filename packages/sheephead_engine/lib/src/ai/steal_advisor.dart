@@ -5,7 +5,7 @@ import 'advisor.interface.dart';
 import 'principles/pick_counter.interface.dart';
 
 /// Steal only with a hand that counts [IPickCounter.stealNeed] or more on
-/// the pick count (v11): stealing means playing alone without seeing the
+/// the count toward stealing: stealing means playing alone without seeing the
 /// blind.
 class StealAdvisor implements IAdvisor {
   const StealAdvisor(this._counter);
@@ -14,7 +14,7 @@ class StealAdvisor implements IAdvisor {
 
   @override
   AdviceDto advise(PlayerViewDto view) {
-    final count = view.hand.fold(0, (s, c) => s + _counter.value(c, 0));
+    final count = view.hand.fold(0, (s, c) => s + _counter.stealValue(c));
     final threshold = _counter.stealNeed();
     final steals = count >= threshold;
     return AdviceDto(
@@ -25,7 +25,7 @@ class StealAdvisor implements IAdvisor {
       reasons: [
         'Your count is $count; steal at $threshold or more, since '
             'stealing means playing alone without seeing the blind.',
-        _counter.scale(),
+        _counter.stealScale(),
       ],
     );
   }

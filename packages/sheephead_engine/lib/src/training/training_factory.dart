@@ -29,6 +29,7 @@ import 'partner_rules_question_maker.dart';
 import 'schmear_question_maker.dart';
 import 'scoring_question_maker.dart';
 import 'steal_question_maker.dart';
+import 'timid_table_question_maker.dart';
 import 'trick_points_question_maker.dart';
 import 'trump_count_question_maker.dart';
 import 'pair_drill.dart';
@@ -178,14 +179,30 @@ class TrainingFactory implements ITrainingFactory {
         config.loneMultiplier,
         shuffler,
       ),
-      ChoiceLesson.count => CountQuestionMaker(deck, counter, shuffler),
+      ChoiceLesson.count => CountQuestionMaker(
+        deck,
+        config.partnerCard,
+        counter,
+        shuffler,
+      ),
       ChoiceLesson.cardValues => CardValueQuestionMaker(
         deck,
         config.partnerCard,
         counter,
         shuffler,
       ),
-      ChoiceLesson.pickCount => PickCountQuestionMaker(deck, counter, shuffler),
+      ChoiceLesson.pickCount => PickCountQuestionMaker(
+        deck,
+        config.partnerCard,
+        counter,
+        shuffler,
+      ),
+      ChoiceLesson.timidTable => TimidTableQuestionMaker(
+        deck,
+        config.partnerCard,
+        counter,
+        shuffler,
+      ),
       ChoiceLesson.chop => ChopQuestionMaker(
         deck,
         config.partnerCard,
@@ -213,7 +230,12 @@ class TrainingFactory implements ITrainingFactory {
       ),
       ChoiceLesson.leading => LeadQuestionMaker(deck, trump, shuffler),
       ChoiceLesson.schmear => SchmearQuestionMaker(deck, trump, shuffler),
-      ChoiceLesson.steal => StealQuestionMaker(deck, counter, shuffler),
+      ChoiceLesson.steal => StealQuestionMaker(
+        deck,
+        config.partnerCard,
+        counter,
+        shuffler,
+      ),
       ChoiceLesson.doubles => DoublesQuestionMaker(config.seatCount, shuffler),
       ChoiceLesson.leaster => LeasterQuestionMaker(
         simulator,

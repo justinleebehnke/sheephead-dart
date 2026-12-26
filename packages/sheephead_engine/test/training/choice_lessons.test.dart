@@ -114,10 +114,7 @@ void main() {
     final wrong = [
       for (final q in _questions(ChoiceLesson.count))
         if (int.parse(q.options[q.answers.first]) !=
-            q.rows.single.cards.fold(
-              0,
-              (s, c) => s + _counter.value(c, _seat(q.rows.single.label)),
-            ))
+            q.rows.single.cards.fold(0, (s, c) => s + _counter.value(c)))
           q.prompt,
     ];
 
@@ -125,16 +122,15 @@ void main() {
     expect(wrong, isEmpty);
   });
 
-  test('a card\'s value is the AI\'s count for it, in the seat shown', () {
+  test('a card\'s value is the AI\'s count for it', () {
     // When
     final wrong = [
       for (var seed = 0; seed < 5; seed++)
         for (final q in _questions(ChoiceLesson.cardValues, seed))
-          if (int.parse(q.options[q.answers.single].replaceAll('−', '-')) !=
-              _counter.value(
-                q.rows.single.cards.single,
-                _seat(q.rows.single.label) < 0 ? 0 : _seat(q.rows.single.label),
-              ))
+          if (q.rows.single.cards.single case final card
+              when card != _jd &&
+                  int.parse(q.options[q.answers.single]) !=
+                      _counter.value(card))
             q.prompt,
     ];
 
@@ -142,29 +138,131 @@ void main() {
     expect(wrong, isEmpty);
   });
 
-  test('the J♦, whose value turns on the seat, comes with its seat', () {
-    // When
-    final seats = {
-      for (var seed = 0; seed < 5; seed++)
+  test('the J♦ asks what the other five cards must count, in its seat', () {
+    // Given
+    final questions = [
+      for (var seed = 0; seed < 20; seed++)
         for (final q in _questions(ChoiceLesson.cardValues, seed))
-          if (q.rows.single.cards.single == _jd) _seat(q.rows.single.label),
-    };
+          if (q.rows.single.cards.single == _jd) q,
+    ];
+
+    // When
+    final wrong = [
+      for (final q in questions)
+        if (!q.prompt.contains('other five') ||
+            int.parse(q.options[q.answers.single]) !=
+                _counter.need(_seat(q.rows.single.label), [_jd]))
+          q.prompt,
+    ];
 
     // Then
-    expect(seats, containsAll([0, 1, 2]));
+    expect(wrong, isEmpty);
+    expect({
+      for (final q in questions) _seat(q.rows.single.label),
+    }, containsAll([0, 1, 2]));
   });
 
-  test('the J♦ is explained by seat; every other card by the scale', () {
+  test('a card is explained by its steps, the J♦ by playing alone', () {
     // When
     final wrong = [
       for (final q in _questions(ChoiceLesson.cardValues))
-        if ((q.rows.single.cards.single == _jd) !=
-            q.why.contains('a lot in the middle'))
+        if (q.rows.single.cards.single case final card
+            when !q.why.contains(
+              card == _jd ? 'play alone' : _counter.workings([card]),
+            ))
           q.why,
     ];
 
     // Then
     expect(wrong, isEmpty);
+  });
+
+  test('the J♦ is also explained by what passing is worth: a later picker '
+      'makes its holder the partner', () {
+    // When
+    final missing = [
+      for (final q in _questions(ChoiceLesson.cardValues))
+        if (q.rows.single.cards.single == _jd &&
+            !q.why.contains('someone after you may pick'))
+          q.why,
+    ];
+
+    // Then
+    expect(missing, isEmpty);
+  });
+
+  test('the whole-hand lesson always has a hand with the J♦', () {
+    // When
+    final without = [
+      for (var seed = 0; seed < 20; seed++)
+        if (!_questions(
+          ChoiceLesson.count,
+          seed,
+        ).any((q) => q.rows.single.cards.contains(_jd)))
+          seed,
+    ];
+
+    // Then
+    expect(without, isEmpty);
+  });
+
+  test('the count lessons show the steps', () {
+    // When
+    final missing = [
+      for (final lesson in [
+        ChoiceLesson.count,
+        ChoiceLesson.pickCount,
+        ChoiceLesson.timidTable,
+      ])
+        for (final q in _questions(lesson))
+          if (!q.why.contains(_counter.workings(q.rows.single.cards))) q.why,
+    ];
+
+    // Then
+    expect(missing, isEmpty);
+  });
+
+  test('the timid-table lesson names the table, asks both kinds, and is '
+      'graded by that table\'s number', () {
+    // Given
+    final questions = [
+      for (var seed = 0; seed < 5; seed++)
+        ..._questions(ChoiceLesson.timidTable, seed),
+    ];
+
+    // When
+    final wrong = [
+      for (final q in questions)
+        if ((q.options[q.answers.single] == 'Pick') !=
+            (_total(q) >= _tableNeed(q)))
+          q.rows.single.label,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+    expect(
+      {
+        for (final q in questions)
+          RegExp('^(Bold|Timid) table').firstMatch(q.rows.single.label)?[1],
+      },
+      {'Bold', 'Timid'},
+    );
+  });
+
+  test('the timid-table lesson asks hands the kind of table decides', () {
+    // When
+    final decided = [
+      for (var seed = 0; seed < 5; seed++)
+        _questions(ChoiceLesson.timidTable, seed).where((q) {
+          final seat = _seat(q.rows.single.label);
+          final hand = q.rows.single.cards;
+          return _total(q) >= _counter.need(seat, hand) &&
+              _total(q) < _counter.timidNeed(seat, hand);
+        }).length,
+    ];
+
+    // Then: at least half of the ten
+    expect(decided, everyElement(greaterThanOrEqualTo(5)));
   });
 
   test('pick or pass is the count against the seat\'s line', () {
@@ -173,11 +271,11 @@ void main() {
       for (var seed = 0; seed < 5; seed++)
         for (final q in _questions(ChoiceLesson.pickCount, seed))
           if ((q.answers.single == q.options.indexOf('Pick')) !=
-              (q.rows.single.cards.fold(
-                    0,
-                    (s, c) => s + _counter.value(c, _seat(q.rows.single.label)),
-                  ) >=
-                  _counter.need(_seat(q.rows.single.label))))
+              (q.rows.single.cards.fold(0, (s, c) => s + _counter.value(c)) >=
+                  _counter.need(
+                    _seat(q.rows.single.label),
+                    q.rows.single.cards,
+                  )))
             q.rows.single.label,
     ];
 
@@ -360,7 +458,7 @@ void main() {
             (q.answers.first == 0) !=
                 (q.rows.single.cards.fold(
                       0,
-                      (s, c) => s + _counter.value(c, 0),
+                      (s, c) => s + _counter.stealValue(c),
                     ) >=
                     _counter.stealNeed()))
           q.rows,
@@ -368,6 +466,27 @@ void main() {
 
     // Then
     expect(wrong, isEmpty);
+  });
+
+  test('a steal question explains the J♦ exactly when it is in the hand', () {
+    // Given
+    final questions = [
+      for (var seed = 0; seed < 5; seed++)
+        for (final q in _questions(ChoiceLesson.steal, seed))
+          if (q.prompt.contains('Take it?')) q,
+    ];
+
+    // When
+    final wrong = [
+      for (final q in questions)
+        if (q.rows.single.cards.contains(_jd) !=
+            q.why.contains('The J♦ counts 5 here'))
+          q.why,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+    expect(questions.any((q) => q.rows.single.cards.contains(_jd)), isTrue);
   });
 
   test('every scoring answer adds up to zero across the table', () {
@@ -589,13 +708,20 @@ void main() {
 
 /// "3 to spare." or "2 short.", from the hand and seat a question shows.
 String _overOrShort(ChoiceQuestion q) {
-  final seat = _seat(q.rows.single.label);
-  final total = q.rows.single.cards.fold(
-    0,
-    (s, c) => s + _counter.value(c, seat),
-  );
-  final gap = total - _counter.need(seat);
+  final hand = q.rows.single.cards;
+  final gap = _total(q) - _counter.need(_seat(q.rows.single.label), hand);
   return gap >= 0 ? '$gap to spare.' : '${-gap} short.';
+}
+
+int _total(ChoiceQuestion q) =>
+    q.rows.single.cards.fold(0, (s, c) => s + _counter.value(c));
+
+/// The number to pick at, at the kind of table the question names.
+int _tableNeed(ChoiceQuestion q) {
+  final (:label, :cards) = q.rows.single;
+  return label.startsWith('Timid')
+      ? _counter.timidNeed(_seat(label), cards)
+      : _counter.need(_seat(label), cards);
 }
 
 bool _isMadeIt(ChoiceQuestion q) => q.prompt.contains('make it');

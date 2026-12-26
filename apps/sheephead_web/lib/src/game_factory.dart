@@ -247,16 +247,16 @@ class GameFactory {
     'card-values': (
       lesson: ChoiceLesson.cardValues,
       tip:
-          'Our AI\'s pick count: every trump 5, the top three more; a fail '
-          'ace or ten 1; the J♦ counts against you.',
+          'Each trump 5 · Q♣ +4 · 7♦ Q♠ +2 · red queens, fail aces and tens '
+          '+1 · K♦ 9♦ 8♦ −1. Leave out the J♦.',
       seconds: 90,
       isJudgement: false,
     ),
     'pick-count': (
       lesson: ChoiceLesson.pickCount,
       tip:
-          'Count the hand, then compare with your seat: first and second '
-          'pick at 21, third at 16, the dealer at 14.',
+          'Pick at 20 first or second, 14 third or dealer. Holding the J♦: '
+          '23, 24, 23 and 15.',
       seconds: 150,
       isJudgement: false,
     ),
@@ -277,8 +277,8 @@ class GameFactory {
     'count': (
       lesson: ChoiceLesson.count,
       tip:
-          'Add up the cards. Our AI\'s count; it may change as the AI '
-          'improves.',
+          'Each trump 5 · Q♣ +4 · 7♦ Q♠ +2 · red queens, fail aces and tens '
+          '+1 · K♦ 9♦ 8♦ −1. Leave out the J♦.',
       seconds: 150,
       isJudgement: false,
     ),
@@ -293,6 +293,14 @@ class GameFactory {
       tip: 'Close calls: our AI\'s choice, from our research.',
       seconds: 0,
       isJudgement: true,
+    ),
+    'timid-table': (
+      lesson: ChoiceLesson.timidTable,
+      tip:
+          'Timid: all three others would wait for about five trumps. Then '
+          'every seat needs 20; with the J♦ 23, 24, 23 and 21.',
+      seconds: 150,
+      isJudgement: false,
     ),
     'trick-points': (
       lesson: ChoiceLesson.trickPoints,
@@ -368,7 +376,7 @@ class GameFactory {
     ),
     'scoring-no-trick': (
       lesson: ChoiceLesson.scoringNoTrick,
-      tip: 'A picker with no trick pays 4 to everyone, never doubled.',
+      tip: 'No trick: pay 4 to everyone, never doubled.',
       seconds: 90,
       isJudgement: false,
     ),

@@ -121,7 +121,7 @@ void main() {
       }
 
       // Then: the scores the computer gets on these seeds (the rules AI as
-      // of 2026-12-19, v18; a change to its play may change them)
+      // of 2026-12-25, v19; a change to its play may change them)
       expect(await game().myDailyScores(session), [1, -6, -3, 2]);
       expect(await game().playToday(session), isNull);
     });

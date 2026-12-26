@@ -5,11 +5,18 @@ import 'choice_question.dart';
 import 'choice_question_maker.interface.dart';
 
 /// "What does this hand count?" (C.6d): the AI's pick count, in a seat.
+/// Every fifth hand holds the partner card, which is left out of the count.
 /// The count is the AI's, so this lesson changes as the AI is refined.
 class CountQuestionMaker implements IChoiceQuestionMaker {
-  const CountQuestionMaker(this._deck, this._counter, this._shuffler);
+  const CountQuestionMaker(
+    this._deck,
+    this._partnerCard,
+    this._counter,
+    this._shuffler,
+  );
 
   final List<Card> _deck;
+  final Card _partnerCard;
   final IPickCounter _counter;
   final IShuffler _shuffler;
 
@@ -22,13 +29,18 @@ class CountQuestionMaker implements IChoiceQuestionMaker {
 
   @override
   List<ChoiceQuestion> make(int count) => [
-    for (var i = 0; i < count; i++) _ask(i % 4),
+    for (var i = 0; i < count; i++) _ask(i % 4, isPartnerCardHeld: i % 5 == 2),
   ];
 
-  ChoiceQuestion _ask(int seat) {
-    final hand = _shuffler.shuffle(_deck).sublist(0, 6);
-    final values = [for (final c in hand) _counter.value(c, seat)];
-    final total = values.fold(0, (s, v) => s + v);
+  ChoiceQuestion _ask(int seat, {required bool isPartnerCardHeld}) {
+    final dealt = _shuffler.shuffle(_deck);
+    final hand = isPartnerCardHeld
+        ? _shuffler.shuffle([
+            _partnerCard,
+            ...dealt.where((c) => c != _partnerCard).take(5),
+          ])
+        : dealt.sublist(0, 6);
+    final total = hand.fold(0, (s, c) => s + _counter.value(c));
     final options = _shuffler.shuffle([
       total,
       ..._shuffler
@@ -36,18 +48,15 @@ class CountQuestionMaker implements IChoiceQuestionMaker {
           .take(3)
           .map((d) => total + d),
     ]);
-    final parts = [
-      for (var i = 0; i < hand.length; i++) '${hand[i].label} ${values[i]}',
-    ];
     return (
       rows: [(label: 'You are ${_seatNames[seat]}', cards: hand)],
       prompt: 'What does this hand count?',
       options: [for (final o in options) '$o'],
       answers: {options.indexOf(total)},
       why:
-          '${parts.join(' · ')} = $total; '
-          '${_seatNames[seat]} picks at ${_counter.need(seat)}. '
-          '${_counter.scale()}',
+          'Your count: ${_counter.workings(hand)} = $total; '
+          '${_seatNames[seat]} picks at ${_counter.need(seat, hand)}'
+          '${hand.contains(_partnerCard) ? ' holding the ${_partnerCard.label}' : ''}.',
     );
   }
 }

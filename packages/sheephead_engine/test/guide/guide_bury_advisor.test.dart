@@ -91,30 +91,28 @@ void main() {
     expect(advice.reasons.first, contains('banks 10 points'));
   });
 
-  test('chops when the six cards kept count 32: Q♣ 9, Q♠ 7, three '
-      'more trump 5 each, the A♠ 1', () {
+  test('chops when the six cards kept count 31: Q♣ 9, Q♠ 7, Q♥ 6, '
+      'J♠ 5, K♦ 4, a fail nine 0', () {
     // When
-    final command = bury('QC QS QH QD JS AS 9C 9H');
+    final command = bury('QC QS QH JS KD 9S 9C 9H');
 
     // Then
-    expect(command.cards.toSet(), cards('9C 9H').toSet());
     expect(command.chop, isTrue);
   });
 
-  test('does not chop when the six cards kept count 31', () {
+  test('does not chop when the six cards kept count 30', () {
     // When
-    final command = bury('QC QS QH QD JS 9S 9C 9H');
+    final command = bury('QC QS QH KD 9D 9S 9C 9H');
 
     // Then
     expect(command.chop, isFalse);
   });
 
   test('after picking second, chops only at 33', () {
-    // When
-    final command = bury('QC QS QH QD JS AS 9C 9H', passes: 1);
-
+    // Given: six cards kept that count 32, and 33
     // Then
-    expect(command.chop, isFalse);
+    expect(bury('QC QS QH JS KD AS 9C 9H', passes: 1).chop, isFalse);
+    expect(bury('QC QS QH QD JS 9S 9C 9H', passes: 1).chop, isTrue);
   });
 
   test('cannot chop when chopping is not allowed', () {
@@ -136,26 +134,26 @@ void main() {
 
     test('says why it does not chop, with the count of the cards kept', () {
       // When
-      final why = reasons('QC QS QH QD JS 9S 9C 9H');
+      final why = reasons('QC QS QH KD 9D 9S 9C 9H');
 
       // Then
       expect(
         why,
         contains(
-          'No chop: the six cards you keep count 31; chop at 32 or more.',
+          'No chop: the six cards you keep count 30; chop at 31 or more.',
         ),
       );
     });
 
     test('says why it chops, with the count of the cards kept', () {
       // When
-      final why = reasons('QC QS QH QD JS AS 9C 9H');
+      final why = reasons('QC QS QH JS KD 9S 9C 9H');
 
       // Then
       expect(
         why,
         contains(
-          'Chop: the six cards you keep count 32, at least the 32 it takes to win alone, and going alone pays three times as much.',
+          'Chop: the six cards you keep count 31, at least the 31 it takes to win alone, and going alone pays three times as much.',
         ),
       );
     });

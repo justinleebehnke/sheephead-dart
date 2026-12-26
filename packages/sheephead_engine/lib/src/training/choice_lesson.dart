@@ -9,6 +9,7 @@ enum ChoiceLesson {
   count,
   buryClose,
   chop,
+  timidTable,
   trickPoints,
   trumpCount,
   partnerFind,

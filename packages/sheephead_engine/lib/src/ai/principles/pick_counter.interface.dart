@@ -1,17 +1,32 @@
 import '../../card.dart';
 
-/// The pick count (v10): what each card is worth toward picking, and the
-/// count each seat needs. Seats are 0 (first to choose) to 3 (last).
+/// The pick count: what each card is worth toward picking or stealing, and
+/// the count each needs. Seats are 0 (first to choose) to 3 (last).
 abstract interface class IPickCounter {
-  /// What [card] adds to the count in [seat].
-  int value(Card card, int seat);
+  /// What [card] adds to the count toward picking; the partner card is left
+  /// out (0), and holding it raises [need] instead.
+  int value(Card card);
 
-  /// The count [seat] needs to pick.
-  int need(int seat);
+  /// What [card] adds to the count toward stealing.
+  int stealValue(Card card);
+
+  /// The count [seat] needs to pick with [hand], which matters only for
+  /// whether it holds the partner card (picking with it is playing alone).
+  int need(int seat, List<Card> hand);
+
+  /// [need] at a timid table, where all three others wait for about one more
+  /// trump than our AI. Advice for people: the AI never plays by it.
+  int timidNeed(int seat, List<Card> hand);
 
   /// The count a hand needs to steal the blind (with no blind seen).
   int stealNeed();
 
-  /// The scale in words, for an explanation.
+  /// How [hand] adds up toward picking, step by step, without the total.
+  String workings(List<Card> hand);
+
+  /// The scale toward picking, in words, for an explanation.
   String scale();
+
+  /// The scale toward stealing, in words.
+  String stealScale();
 }

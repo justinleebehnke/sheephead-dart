@@ -5,6 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_web/src/card_widget.dart';
 import 'package:sheephead_web/src/choice_screen.dart';
+import 'package:sheephead_web/src/game_factory.dart';
+import 'package:sheephead_web/src/seat_store.interface.dart';
+import 'package:sheephead_web/src/settings_store.interface.dart';
+import 'package:sheephead_web/src/training_gate.dart';
+import 'package:sheephead_web/src/training_screen.dart';
 
 const ChoiceQuestion _chop = (
   rows: [],
@@ -39,13 +44,14 @@ Future<List<int>> _show(
   WidgetTester tester,
   IChoiceDrill Function() drill, {
   bool isJudgement = false,
+  String tip = 'A tip',
 }) async {
   final earned = <int>[];
   await tester.pumpWidget(
     MaterialApp(
       home: ChoiceScreen(
         title: 'Lesson',
-        tip: 'A tip',
+        tip: tip,
         drill: drill(),
         again: drill,
         rater: isJudgement
@@ -58,6 +64,43 @@ Future<List<int>> _show(
     ),
   );
   return earned;
+}
+
+class _NoSeats implements ISeatStore {
+  @override
+  String? tokenFor(String code) => null;
+  @override
+  void remember(String code, String token) {}
+}
+
+class _NoSettings implements ISettingsStore {
+  @override
+  String? load() => null;
+  @override
+  void save(String json) {}
+}
+
+/// The id of [lesson] on the training path: its name in kebab case, but
+/// for two.
+String _id(ChoiceLesson lesson) => switch (lesson) {
+  ChoiceLesson.scoringPerDefender => 'scoring-defender',
+  ChoiceLesson.scoringTwoVsTwo => 'scoring-2v2',
+  _ => lesson.name.replaceAllMapped(
+    RegExp('[A-Z]'),
+    (m) => '-${m[0]!.toLowerCase()}',
+  ),
+};
+
+/// The tip the app really shows above [lesson].
+String _tip(ChoiceLesson lesson) {
+  final gate =
+      GameFactory(
+            Uri.parse('http://unused.invalid'),
+            _NoSeats(),
+          ).training(_NoSettings())
+          as TrainingGate;
+  final path = gate.child() as TrainingScreen;
+  return (path.openLesson(_id(lesson), (_) {}) as ChoiceScreen).tip;
 }
 
 IChoiceDrill _one(ChoiceQuestion q) => ChoiceDrill(_FakeMaker(q), 1);
@@ -146,7 +189,7 @@ void main() {
           q.why.length +
           q.options.join().length;
       final q = questions.reduce((a, b) => busy(a) >= busy(b) ? a : b);
-      await _show(tester, () => _one(q));
+      await _show(tester, () => _one(q), tip: _tip(lesson));
       final wrong = List.generate(
         q.options.length,
         (i) => i,

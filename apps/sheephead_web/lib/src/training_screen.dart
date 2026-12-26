@@ -25,6 +25,7 @@ const trainingLessons = [
   (id: 'ready', title: 'Ready to play', isReady: true),
   (id: 'bury-close', title: 'Burying: close calls', isReady: true),
   (id: 'chop', title: 'When to chop', isReady: true),
+  (id: 'timid-table', title: 'Bold or timid table', isReady: true),
   (id: 'trick-points', title: 'Points in the trick', isReady: true),
   (id: 'trump-count', title: 'Counting trump', isReady: true),
   (id: 'partner-find', title: 'Finding the partner', isReady: true),

@@ -20,11 +20,11 @@ void main() {
     expect(high, lessThan(low));
   });
 
-  test('the chop line by seat: 32, 33, 32, 32', () {
+  test('the chop line by seat: 31, 33, 32, 31', () {
     // Then
     expect(
       [for (var seat = 0; seat < 4; seat++) judge.chopNeed(seat)],
-      [32, 33, 32, 32],
+      [31, 33, 32, 31],
     );
   });
 

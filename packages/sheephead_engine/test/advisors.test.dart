@@ -14,19 +14,32 @@ PlayerViewDto _view(String hand, PhaseViewDto phase, {bool isMyTurn = true}) =>
       phase: phase,
     );
 
-/// Every queen counts 10, anything else 0.
+/// Toward stealing, every queen counts 10 and anything else 0; toward
+/// picking, nothing counts.
 class _QueenCounter implements IPickCounter {
   @override
-  int value(Card card, int seat) => card.rank == Rank.queen ? 10 : 0;
+  int value(Card card) => 0;
 
   @override
-  int need(int seat) => 0;
+  int stealValue(Card card) => card.rank == Rank.queen ? 10 : 0;
+
+  @override
+  int need(int seat, List<Card> hand) => 0;
+
+  @override
+  int timidNeed(int seat, List<Card> hand) => 0;
+
+  @override
+  String workings(List<Card> hand) => 'the workings';
 
   @override
   int stealNeed() => 30;
 
   @override
   String scale() => 'the scale';
+
+  @override
+  String stealScale() => 'the steal scale';
 }
 
 class _FixedAdvisor implements IAdvisor {
@@ -121,7 +134,7 @@ void main() {
       final advice = advisor.advise(_view('QC', const StealPhaseViewDto()));
 
       // Then
-      expect(advice.reasons.last, 'the scale');
+      expect(advice.reasons.last, 'the steal scale');
     });
   });
 

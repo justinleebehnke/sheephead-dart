@@ -38,8 +38,8 @@ class ChopQuestionMaker implements IChoiceQuestionMaker {
       final seat = deal % 4;
       if (hand.contains(_partnerCard)) continue;
       final dealt = cards.sublist(0, 6);
-      final picked = dealt.fold(0, (s, c) => s + _counter.value(c, seat));
-      if (picked < _counter.need(seat)) continue;
+      final picked = dealt.fold(0, (s, c) => s + _counter.value(c));
+      if (picked < _counter.need(seat, dealt)) continue;
       final kept = _keep(hand);
       final total = _judge.chopCount(kept);
       final need = _judge.chopNeed(seat);

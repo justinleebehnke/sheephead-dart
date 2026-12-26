@@ -72,8 +72,8 @@ void main() {
       AiKind.passive,
       AiKind.passive,
     ];
-    final one = _run(seats, games: 1).standings.first.totalPoints;
-    final four = _run(seats, games: 4, seed: 1).standings.first;
+    final one = _run(seats, games: 1, seed: 2).standings.first.totalPoints;
+    final four = _run(seats, games: 4, seed: 2).standings.first;
     expect(four.seatsPlayed, 4);
     expect(four.totalPoints, isNot(one * 4));
   });

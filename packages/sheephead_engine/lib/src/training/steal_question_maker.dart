@@ -7,9 +7,15 @@ import 'choice_question_maker.interface.dart';
 /// Stealing the blind (C.17): who is offered it, what it means, and, by
 /// the AI's count, whether to take it.
 class StealQuestionMaker implements IChoiceQuestionMaker {
-  const StealQuestionMaker(this._deck, this._counter, this._shuffler);
+  const StealQuestionMaker(
+    this._deck,
+    this._partnerCard,
+    this._counter,
+    this._shuffler,
+  );
 
   final List<Card> _deck;
+  final Card _partnerCard;
   final IPickCounter _counter;
   final IShuffler _shuffler;
 
@@ -80,7 +86,7 @@ class StealQuestionMaker implements IChoiceQuestionMaker {
 
   ChoiceQuestion _worthIt() {
     final hand = _shuffler.shuffle(_deck).sublist(0, 6);
-    final total = hand.fold(0, (s, c) => s + _counter.value(c, 0));
+    final total = hand.fold(0, (s, c) => s + _counter.stealValue(c));
     final need = _counter.stealNeed();
     return (
       rows: [(label: 'Your hand', cards: hand)],
@@ -89,7 +95,10 @@ class StealQuestionMaker implements IChoiceQuestionMaker {
       answers: {total >= need ? 0 : 1},
       why:
           'Your count is $total; our AI steals at $need or more. Stealing is '
-          'going alone without the blind, so it takes a very strong hand.',
+          'going alone without the blind, so it takes a very strong hand.'
+          '${hand.contains(_partnerCard) ? ' The ${_partnerCard.label} counts '
+                    '${_counter.stealValue(_partnerCard)} here, like any '
+                    'jack: you are alone anyway.' : ''}',
     );
   }
 }

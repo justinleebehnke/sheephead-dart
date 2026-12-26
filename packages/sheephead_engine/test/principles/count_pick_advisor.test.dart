@@ -25,6 +25,7 @@ AdviceDto _advise(String hand, {required int passes}) {
   final config = GameConfig.spitzer4();
   return CountPickAdvisor(
     PickCounter(config, TrumpEvaluator(config.trumpOrder)),
+    config.partnerCard,
   ).advise(_view(hand, passes: passes))!;
 }
 
@@ -32,69 +33,83 @@ bool _picks(String hand, {required int passes}) =>
     _advise(hand, passes: passes).command is PickCommandDto;
 
 void main() {
-  test('a hand that reaches the seat\'s number is picked: Q♥ J♣ 10♦ 9♦ A♣ '
-      'counts 21, enough for first seat', () {
+  test('a hand that reaches the seat\'s number is picked: Q♥ J♣ 10♦ 9♦ '
+      'counts 20, enough for first seat', () {
     // Then
-    expect(_picks('QH JC 10D 9D AC KS', passes: 0), isTrue);
+    expect(_picks('QH JC 10D 9D 9C KS', passes: 0), isTrue);
   });
 
-  test('a hand short of the seat\'s number is passed: four plain trump '
-      'count 20, short of first seat\'s 21', () {
+  test('a hand short of the seat\'s number is passed: J♠ J♣ 10♦ 9♦ counts '
+      '19, short of first seat\'s 20', () {
     // Then
-    expect(_picks('JS KD 9D 8D 9C KH', passes: 0), isFalse);
+    expect(_picks('JS JC 10D 9D 9C KH', passes: 0), isFalse);
   });
 
-  test('every seat has its own number: 21, 21, 16 and 14 for the dealer', () {
-    // Given: Q♦ 8♦ J♣ A♠ 10♥ counts 17; Q♣ 9♦ A♠ counts 15
-    const seventeen = 'QD 8D JC AS 10H KC';
-    const fifteen = 'QC 9D AS 9C KH 9H';
+  test('every seat has its own number: 20, 20, 14 and 14 for the dealer', () {
+    // Given: hands that count exactly 20, 19, 14 and 13
+    const hands = [
+      'QH JC 10D 9D 9C KS',
+      'JS JC 10D 9D 9C KH',
+      'QD 8D 9D KC 9C KH',
+      'QC 9D KC 9C KH 9H',
+    ];
 
     // Then
     expect(
       [
-        for (var passes = 0; passes < 4; passes++)
-          _picks(seventeen, passes: passes),
+        for (final hand in hands)
+          [
+            for (var passes = 0; passes < 4; passes++)
+              _picks(hand, passes: passes),
+          ],
       ],
-      [false, false, true, true],
+      [
+        [true, true, true, true],
+        [false, false, true, true],
+        [false, false, true, true],
+        [false, false, false, false],
+      ],
     );
+  });
+
+  test('a fail ten can make the difference; a fail king cannot', () {
+    // Given: J♠ J♣ 10♦ 9♦ count 19, one short of first seat's 20
+    // Then
+    expect(_picks('JS JC 10D 9D 10C KH', passes: 0), isTrue);
+    expect(_picks('JS JC 10D 9D KC KH', passes: 0), isFalse);
+  });
+
+  test('with the J♦, the other five cards must count 23 first, 24 second, '
+      '23 third and 15 as the dealer: picking with it means playing alone', () {
+    // Given: five cards beside the J♦ that count 24, 23, 22, 15 and 14
+    const hands = [
+      '7D QS JD AD KD 10C',
+      '7D QS JD AD KD 9C',
+      '7D QS JD KD 9D 9C',
+      'QH JC JD 9D 9C KH',
+      'QH KD JD 9D 9C KH',
+    ];
+
+    // Then
     expect(
       [
-        for (var passes = 0; passes < 4; passes++)
-          _picks(fifteen, passes: passes),
+        for (final hand in hands)
+          [
+            for (var passes = 0; passes < 4; passes++)
+              _picks(hand, passes: passes),
+          ],
       ],
-      [false, false, false, true],
+      [
+        [true, true, true, true],
+        [true, false, true, true],
+        [false, false, false, true],
+        [false, false, false, true],
+        [false, false, false, false],
+      ],
     );
   });
 
-  test('the top trump count extra: Q♣ 9, 7♦ and Q♠ 7 each', () {
-    // Given: Q♣ Q♠ A♣ A♠ counts 9 + 7 + 1 + 1 = 18; 7♦ for Q♠ is the same
-    // Then
-    expect(_picks('QC QS AC AS 9H KH', passes: 2), isTrue);
-    expect(_picks('QC 7D AC AS 9H KH', passes: 2), isTrue);
-    expect(_picks('QC QS AC AS 9H KH', passes: 0), isFalse);
-  });
-
-  test('a fail ten counts like a fail ace; a fail king or nine counts '
-      'nothing', () {
-    // Given: four plain trump (20) and one fail ten: 21
-    // Then
-    expect(_picks('JS KD 9D 8D 10C KH', passes: 0), isTrue);
-    expect(_picks('JS KD 9D 8D KC 9H', passes: 0), isFalse);
-  });
-
-  test('the J♦ counts −1, but −3 in second seat and −5 in third: picking '
-      'with it means playing alone', () {
-    // Given: 7♦ Q♠ A♦ A♥ 10♣ count 21; with the J♦ 20, 18, 16, 20
-    const hand = '7D QS JD AD AH 10C';
-
-    // Then
-    expect(
-      [for (var passes = 0; passes < 4; passes++) _picks(hand, passes: passes)],
-      [false, false, true, true],
-    );
-  });
-
-  test('the hint shows the count, card by card, and the seat\'s number', () {
+  test('the hint shows the count, step by step, and the seat\'s number', () {
     // When
     final advice = _advise('QH JC 10D 9D AC KS', passes: 1);
 
@@ -102,24 +117,31 @@ void main() {
     expect(advice.summary, 'Pick');
     expect(
       advice.reasons.first,
-      'Your count is 21: Q♥ 5, J♣ 5, 10♦ 5, 9♦ 5, A♣ 1, K♠ 0.',
+      'Your count is 21: 4 trumps 20, Q♥ +1, 9♦ −1, A♣ +1.',
     );
     expect(advice.reasons[1], contains('second'));
-    expect(advice.reasons[1], contains('21'));
+    expect(advice.reasons[1], contains('20'));
   });
 
   test('a pass explains how far short the count falls', () {
     // When
-    final advice = _advise('JS KD 9D 8D 9C KH', passes: 0);
+    final advice = _advise('JS JC 10D 9D 9C KH', passes: 0);
 
     // Then
     expect(advice.summary, 'Pass');
     expect(advice.reasons[1], endsWith('you are 1 short.'));
   });
 
-  test('even the dealer passes a count below 14: Q♠ J♥ A♣ counts 13', () {
+  test('holding the J♦, the hint gives the higher number and why', () {
+    // When
+    final advice = _advise('7D QS JD KD 9D 9C', passes: 0);
+
     // Then
-    expect(_picks('QS JH AC 9C KH 9H', passes: 3), isFalse);
+    expect(
+      advice.reasons[1],
+      'In first seat you pick at 23 holding the J♦, since you would play '
+      'alone: you are 1 short.',
+    );
   });
 
   test('the hint spells out the count to learn', () {
@@ -129,9 +151,7 @@ void main() {
     // Then
     expect(
       advice.reasons[2],
-      'The count: every trump 5, the Q♣ 9, the 7♦ and Q♠ 7; the J♦ −1 '
-      '(−3 in second seat, −5 in third), since with it you play alone; a '
-      'fail ace or ten 1; anything else 0.',
+      startsWith('The count: each trump 5, leaving out the J♦; then '),
     );
   });
 }

@@ -1,3 +1,4 @@
+import '../../card.dart';
 import '../../command.dto.dart';
 import '../../player_view.dto.dart';
 import '../advice.dto.dart';
@@ -7,9 +8,10 @@ import 'pick_counter.interface.dart';
 /// Picks by a count anyone can do at the table (v10; see [IPickCounter]):
 /// pick when the hand's count reaches the seat's number.
 class CountPickAdvisor implements IAdvisor {
-  const CountPickAdvisor(this._counter);
+  const CountPickAdvisor(this._counter, this._partnerCard);
 
   final IPickCounter _counter;
+  final Card _partnerCard;
 
   static const _seatNames = ['first', 'second', 'third'];
   static const _lastSeat = 3;
@@ -18,11 +20,9 @@ class CountPickAdvisor implements IAdvisor {
   AdviceDto? advise(PlayerViewDto view) {
     final passes = view.opponents.where((o) => o.isPassed).length;
     final seat = passes.clamp(0, _lastSeat);
-    final values = [
-      for (final card in view.hand) (card, _counter.value(card, seat)),
-    ];
-    final count = values.fold(0, (sum, v) => sum + v.$2);
-    final need = _counter.need(seat);
+    final count = view.hand.fold(0, (sum, c) => sum + _counter.value(c));
+    final need = _counter.need(seat, view.hand);
+    final isAlone = view.hand.contains(_partnerCard);
     final isPick = count >= need;
     final where = seat == _lastSeat
         ? 'As the last to choose'
@@ -31,15 +31,13 @@ class CountPickAdvisor implements IAdvisor {
       command: isPick ? PickCommandDto(view.id) : PassCommandDto(view.id),
       summary: isPick ? 'Pick' : 'Pass',
       reasons: [
-        'Your count is $count: '
-            '${values.map((v) => '${v.$1.label} ${_signed(v.$2)}').join(', ')}.',
-        isPick
-            ? '$where you pick at $need or more.'
-            : '$where you pick at $need: you are ${need - count} short.',
+        'Your count is $count: ${_counter.workings(view.hand)}.',
+        '$where you pick at $need${isPick ? ' or more' : ''}'
+            '${isAlone ? ' holding the ${_partnerCard.label}, since you would '
+                      'play alone' : ''}'
+            '${isPick ? '.' : ': you are ${need - count} short.'}',
         _counter.scale(),
       ],
     );
   }
-
-  static String _signed(int n) => n < 0 ? '−${-n}' : '$n';
 }

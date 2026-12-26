@@ -913,21 +913,21 @@ nothing hidden can leak, nothing known can be left out.
       2026-12-07, replacing the pick/pass and hand-comparison drills
       (testers found judging picks too hard): the count is what lets a
       player decide picking, chopping and stealing.
-  - [x] **C.6a** *The count: card by card:* what one card counts. Every
-        fourth question is the J♦ with its seat ("a little at the ends, a
-        lot in the middle"; the simple J♦ 0 rule lost in duels, see
-        `AI_PRINCIPLES.md`).
-  - [x] **C.6b** *The count: the whole hand:* add up six cards in a seat.
+  - [x] **C.6a** *The count: card by card:* what one card counts (each trump
+        5, then the extras). Every fourth question is the J♦ with its seat:
+        what the other five cards must count to pick.
+  - [x] **C.6b** *The count: the whole hand:* add up six cards in a seat;
+        every fifth hand holds the J♦, which is left out.
   - [x] **C.6c** *Pick or pass by the count:* the count against the
-        seat's line (21, 21, 16, 14), half picks and half passes; the line
-        is called our AI's, from our research. Graduating from C.6c means
-        "Ready to play" on picking.
+        seat's line (20, 20, 14, 14; holding the J♦ 23, 24, 23, 15), half
+        picks and half passes; the line is called our AI's, from our
+        research. Graduating from C.6c means "Ready to play" on picking.
   About 15 s a question for 3 stars. A lesson already earned stays open
   when a new one is put before it.
-  - [ ] **C.6d** *The J♦ is its whole value:* say outright in the card-by-card
-        lesson that the J♦ is not also counted as a trump (−5 in third seat,
-        not 5 − 5), and include J♦ hands in the whole-hand lesson (a
-        regular counted Q♥ Q♦ J♦ 10♦ K♣ 10♠ in third seat as 16, not 11,
+  - [x] **C.6d** *The J♦ is never added up* (2026-12-25): the count leaves it
+        out and holding it raises the number needed, in lessons and hints
+        alike, so it can't be counted both as a trump and as a minus (a
+        regular counted Q♥ Q♦ J♦ 10♦ K♣ 10♠ in third seat that way,
         2026-12-08).
 - [x] **C.7** *Burying, basic* (core): the bury counts for the picker;
       don't bury trump; when burying points is safe.
@@ -945,6 +945,10 @@ nothing hidden can leak, nothing known can be left out.
 - [x] **C.10** *Burying strategy:* why the AI buries what it does (e.g.
       keeping a fail ace), as levels like picking.
 - [x] **C.11** *Chopping strategy:* when and why going alone pays.
+- [x] **C.22** *Bold or timid table* (2026-12-25): third and the dealer pick
+      at 20 (21 as the dealer with the J♦) when all three others are timid.
+      Mastery, so it never holds back a beginner; see `AI_PRINCIPLES.md`,
+      "Targets at a timid table".
 
 **Card play** (graded by the AI's play principles, which already explain
 the hint button)

@@ -75,8 +75,8 @@ List<String> _keys(PlayerViewDto v, CommandDto ai, CommandDto alt) {
   switch (phase) {
     case PickPhaseViewDto():
       final pos = v.opponents.where((o) => o.isPassed).length;
-      final count = v.hand.fold(0, (s, c) => s + _counter.value(c, pos));
-      final need = _counter.need(pos);
+      final count = v.hand.fold(0, (s, c) => s + _counter.value(c));
+      final need = _counter.need(pos, v.hand);
       final margin = (count - need).clamp(-6, 6);
       final move = '${_name(ai)}>${_name(alt)}';
       return [

@@ -47,8 +47,8 @@ class BuryQuestionMaker implements IChoiceQuestionMaker {
     final hand = cards.sublist(0, 8);
     if (hand.contains(_partnerCard)) return null;
     final dealt = cards.sublist(0, 6);
-    final count = dealt.fold(0, (s, c) => s + _counter.value(c, seat));
-    if (count < _counter.need(seat)) return null;
+    final count = dealt.fold(0, (s, c) => s + _counter.value(c));
+    if (count < _counter.need(seat, dealt)) return null;
     final scored = [
       for (var i = 0; i < 8; i++)
         for (var j = i + 1; j < 8; j++)

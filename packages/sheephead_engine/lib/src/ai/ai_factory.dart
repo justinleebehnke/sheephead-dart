@@ -132,7 +132,8 @@ class AiFactory implements IAiFactory {
     play: _play(config),
   );
 
-  IAdvisor _pick(GameConfig config) => CountPickAdvisor(_counter(config));
+  IAdvisor _pick(GameConfig config) =>
+      CountPickAdvisor(_counter(config), config.partnerCard);
 
   IPickCounter _counter(GameConfig config) =>
       PickCounter(config, TrumpEvaluator(config.trumpOrder));
