@@ -5,14 +5,35 @@ import 'support/cards.dart';
 
 const _id = PlayerId(1);
 
-PlayerViewDto _view(String hand, PhaseViewDto phase, {bool isMyTurn = true}) =>
-    PlayerViewDto(
-      id: _id,
-      hand: cards(hand),
-      opponents: const [],
-      isMyTurnToAct: isMyTurn,
-      phase: phase,
-    );
+PlayerViewDto _view(
+  String hand,
+  PhaseViewDto phase, {
+  bool isMyTurn = true,
+  List<SeatedPlayer> opponents = const [],
+}) => PlayerViewDto(
+  id: _id,
+  hand: cards(hand),
+  opponents: opponents,
+  isMyTurnToAct: isMyTurn,
+  phase: phase,
+);
+
+/// A steal offer after [passes] players passed and the next one picked.
+PlayerViewDto _offer(String hand, {required int passes}) => _view(
+  hand,
+  const StealPhaseViewDto(),
+  opponents: [
+    for (var i = 0; i < 3; i++)
+      SeatedPlayer(
+        id: PlayerId(i + 2),
+        seat: RelativeSeat.values[i],
+        isPassed: i < passes,
+        isDealer: false,
+        isPicker: i == passes,
+        isGoingAlone: false,
+      ),
+  ],
+);
 
 /// Toward stealing, every queen counts 10 and anything else 0; toward
 /// picking, nothing counts.
@@ -33,7 +54,7 @@ class _QueenCounter implements IPickCounter {
   String workings(List<Card> hand) => 'the workings';
 
   @override
-  int stealNeed() => 30;
+  int stealNeed(int pickerSeat) => 30 - 10 * pickerSeat;
 
   @override
   String scale() => 'the scale';
@@ -127,6 +148,35 @@ void main() {
       expect((advice.command as DeclineStealCommandDto).playerId, _id);
       expect(advice.reasons.first, contains('Your count is 20'));
       expect(advice.reasons.first, contains('steal at 30'));
+    });
+
+    test('needs what the counter asks for the seat that picked', () {
+      // Given: a hand that counts 20, short from first seat, enough later
+
+      // When
+      final steals = [
+        for (var passes = 0; passes < 3; passes++)
+          advisor.advise(_offer('QC QS 7D', passes: passes)).command
+              is StealCommandDto,
+      ];
+
+      // Then
+      expect(steals, [false, true, true]);
+    });
+
+    test('says which seat picked', () {
+      // When
+      final reasons = [
+        for (var passes = 0; passes < 3; passes++)
+          advisor.advise(_offer('QC QS 7D', passes: passes)).reasons.first,
+      ];
+
+      // Then
+      expect(reasons, [
+        contains('First seat picked, so steal at 30 or more'),
+        contains('Second seat picked, so steal at 20 or more'),
+        contains('Third seat picked, so steal at 10 or more'),
+      ]);
     });
 
     test('explains the count', () {

@@ -10,7 +10,7 @@ near-tie, the maintainer's rules decide.
 Burying and stealing are still `guide`'s throughout. Picking is `guide`'s
 plus the one J♦ filter below (principle 0).
 
-## The current standard: v19 (`AiKind.rules`, 2026-12-25)
+## The current standard: v20 (`AiKind.rules`, 2026-12-27)
 
 Each version is the last plus changes that won a 12,000-game duel. **From
 2026-12-08 the duel is a duplicate-deal duel with a 95% confidence
@@ -35,6 +35,7 @@ one-seat method:
 | v17 | **Keep your top trump** (`KeepTopTrump`): a defender or partner doesn't schmear a queen, the Q♣ or the 7♦ onto a trick its side already has for sure; gives the richest card below the queens instead; see "Keep your top trump" below | +0.27 ±0.05 vs `cur`; +0.31 to +0.54 against the rest of the panel; loses to none |
 | v18 | **Trump in for sure** (`TrumpInSure`): trumping a friend's fail card with an enemy still to play, a defender or partner uses its lowest trump that no trump still out can beat, when it holds one; see "Trump in for sure" below | +0.36 ±0.05 vs `cur` (v17); +0.24 to +0.37 against the rest of the panel; loses to none |
 | v19 | **The count follows the trump order** (`PickCounter`): red queens 6, K♦/9♦/8♦ 4, needed counts refitted, and the J♦ is an ordinary jack toward stealing; see "The count follows the trump order" below | +0.80 ±0.14 vs `cur` (v18); +0.51 to +0.80 against the rest of the panel; loses to none |
+| v20 | **Steal by who picked** (`PickCounter.stealThresholds`): steal at 35 from a first-seat picker, 34 from second, 33 from third; see "Steal by who picked" below | +0.030 ±0.012 vs `cur` (v19); +0.027 to +0.041 against the rest of the panel; loses to none |
 
 v8 and v9 came from the **daily-match oracle**
 (`packages/sheephead_sim/tool/daily_oracle.dart`): brute-force every line
@@ -874,7 +875,8 @@ The v10 scale counted a Q♥ the same as an 8♦. The new one:
 - The J♦ toward picking: −3 / −4 / −9 / −1 by seat (first, second, third,
   dealer). **Toward stealing it is a jack, 5**: its penalty is for being
   forced to play alone, and a stealer is alone anyway.
-- Pick at 20 / 20 / 14 / 14, chop at 31 / 33 / 32 / 31, steal at 34.
+- Pick at 20 / 20 / 14 / 14, chop at 31 / 33 / 32 / 31, steal at 34
+  (since v20 by the seat that picked).
 
 **As the code, hints and lessons say it** (the same decisions, easier to
 count): each trump 5 but leave out the J♦; Q♣ +4; 7♦ and Q♠ +2; red queens,
@@ -952,6 +954,35 @@ needing +5 oneself is 1.93 ±0.52 a game worse than v19's targets.
 targets at a timid table; real timid players, who may differ in more
 than their picking. Scripts and results: `~/ml/scale/`.
 
+## Steal by who picked (v20, 2026-12-27)
+
+From "Sheephead V5", a strategy written outside this project. The later the
+picker chose, the weaker the hand they may have picked with, so the less it
+takes to steal: **35** when first seat picked, **34** second, **33** third.
+Card values are v19's. Duplicate deals, 20,000 an opponent, 95% intervals:
+
+| cur | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|
+| +0.030 ±0.012 | +0.029 ±0.012 | +0.041 ±0.014 | +0.027 ±0.013 | +0.029 ±0.012 |
+
+At a table where everyone steals this way, one seat going back to 34 loses
+0.032 ±0.013 a game (20,000 fresh deals), so it is stable. The gain is real
+but under the 0.05 minimum set for these tests; the maintainer chose to keep
+it, as it costs nothing extra to count. Only 35/34/33 was tried.
+
+The rest of V5 was tested one rule at a time against v19 and **not** kept
+(V5's card values: J♣ 6, 10♦ 4, at most two fail tens and 3 fail points):
+
+| Rule | vs `cur` | |
+|---|---|---|
+| Dealer picks at 11 (12 with the J♦) | +0.014 ±0.014 | too small |
+| +1 toward picking in the first three seats for two of the top three trump (Q♣ or 7♦ in third) | +0.026 ±0.025 (60,000 deals) | too small |
+| Chop at 32 in first seat | +0.084 ±0.051 | beginner **−0.99 ±0.05**, noisy −0.07 ±0.05, v7 −0.13 ±0.05 |
+| V5 card values toward chopping, v19's numbers | +0.017 ±0.020 (100,000 deals) | too small; +0.15 ±0.04 vs beginner |
+
+Its burying matches ours. Its numbers for tight passers were not tested.
+Rules, seeds and results: `~/ml/v5/PLAN.md`.
+
 ## Fast rules for people (2026-12-26; the AI is unchanged)
 
 Players found the count too much for a first lesson, so the core training
@@ -962,14 +993,14 @@ path teaches rules that only count trumps (`FastRules`):
 - **Go alone** (chop with the six kept, or steal with the six dealt) only
   when all six are trump and one is the Q♣.
 
-Compared with v19's count on all 230,230 hands from every seat. This is
+Compared with the AI's count on all 230,230 hands from every seat. This is
 agreement with the count, not a duel, so it says nothing about points lost:
 
 | Rule says yes | The count agrees | Of the count's yeses, found |
 |---|---|---|
 | Pick | 98% | 84% |
 | Chop (any six cards without the J♦) | 98% | 22% |
-| Steal | 82% | 65% |
+| Steal (v20) | 79% | 58% |
 
 So the rules are safe but cautious, mostly missing three strong trumps in an
 early seat, two in a late one, and chops with five trumps. The lessons ask

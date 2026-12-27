@@ -18,8 +18,9 @@ abstract interface class IPickCounter {
   /// trump than our AI. Advice for people: the AI never plays by it.
   int timidNeed(int seat, List<Card> hand);
 
-  /// The count a hand needs to steal the blind (with no blind seen).
-  int stealNeed();
+  /// The count a hand needs to steal the blind (with no blind seen) from a
+  /// picker in [pickerSeat]: 0 to 2, as nobody steals from the last.
+  int stealNeed(int pickerSeat);
 
   /// How [hand] adds up toward picking, step by step, without the total.
   String workings(List<Card> hand);

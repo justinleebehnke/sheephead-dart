@@ -109,7 +109,81 @@ bool _overlaps(Rect a, Rect b) {
   return i.width > 0.5 && i.height > 0.5;
 }
 
+/// This player to play last to a trick, holding both cards that may be
+/// played and cards that may not.
+final _toPlay = PlayerViewDto(
+  id: _crowded.id,
+  hand: _crowded.hand,
+  opponents: _crowded.opponents,
+  isMyTurnToAct: true,
+  isCountingAidAllowed: true,
+  phase: const TrickPlayPhaseViewDto(
+    leadSuit: Suit.hearts,
+    trick: [
+      PlayedCardDto(playerId: PlayerId(1), card: Card(Suit.hearts, Rank.king)),
+      PlayedCardDto(
+        playerId: PlayerId(2),
+        card: Card(Suit.diamonds, Rank.nine),
+      ),
+      PlayedCardDto(playerId: PlayerId(3), card: Card(Suit.hearts, Rank.ace)),
+    ],
+    legalCards: [Card(Suit.hearts, Rank.ten)],
+  ),
+  standings: _crowded.standings,
+  handsRemaining: 16,
+);
+
 void main() {
+  for (final size in const [Size(320, 480), Size(375, 560), Size(1268, 515)]) {
+    testWidgets('at ${size.width.toInt()}×${size.height.toInt()}, the cards '
+        'lifted after two wrong tries stay on screen, clear of the trick', (
+      tester,
+    ) async {
+      // Given
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = TableController(
+        _Client()..view = _toPlay,
+        _NoAdvice(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: TableScreen(controller: controller)),
+      );
+      await tester.pump(const Duration(seconds: 3));
+
+      // When
+      await controller.play(const Card(Suit.hearts, Rank.jack));
+      await controller.play(const Card(Suit.spades, Rank.nine));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      // Then
+      expect(tester.takeException(), isNull);
+      final played = [
+        for (final side in ['left', 'across', 'right'])
+          _rect(tester, find.byKey(Key('played-$side'))),
+      ];
+      final hand = find.byWidgetPredicate(
+        (w) => w is CardWidget && _toPlay.hand.contains(w.card),
+      );
+      expect(hand, findsNWidgets(6));
+      for (final card in hand.evaluate()) {
+        final r = tester.getRect(find.byWidget(card.widget));
+        expect(r.left >= 0 && r.right <= size.width, isTrue);
+        expect(r.bottom <= size.height - badgeStrip + 0.5, isTrue);
+        for (final other in played) {
+          expect(_overlaps(r, other), isFalse);
+        }
+      }
+      for (var i = 0; i < played.length; i++) {
+        for (var j = i + 1; j < played.length; j++) {
+          expect(_overlaps(played[i], played[j]), isFalse);
+        }
+      }
+    });
+  }
+
   // Phone screens as a browser leaves them: its own bars take some height.
   for (final size in const [
     Size(320, 480),

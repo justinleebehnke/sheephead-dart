@@ -21,7 +21,8 @@ String suitText(Suit suit) => switch (suit) {
   Suit.spades => '♠',
 };
 
-/// Whether cards below show the beginner's guide (strength and points).
+/// Whether cards below show the beginner's guide (the trump star, strength
+/// and points).
 class CardGuideScope extends InheritedWidget {
   const CardGuideScope({super.key, required this.isOn, required super.child});
   final bool isOn;
@@ -37,8 +38,9 @@ class CardGuideScope extends InheritedWidget {
 /// A playing card, always shown upright, so it is drawn to be read at a
 /// glance rather than from both ends: a large rank and suit at the top
 /// left, and a big suit filling the lower card. Dimmed when
-/// [enabled] is false, lifted when [selected]. Trump carries a small gold
-/// star; with the guide on, the card shows its strength and points.
+/// [enabled] is false, lifted when [isLifted], lifted with a gold edge when
+/// [selected]. With the guide on, the card shows its strength and points,
+/// and trump carries a small gold star.
 class CardWidget extends StatelessWidget {
   const CardWidget(
     this.card, {
@@ -46,6 +48,7 @@ class CardWidget extends StatelessWidget {
     this.onTap,
     this.enabled = true,
     this.selected = false,
+    this.isLifted = false,
     this.small = false,
     this.width,
     this.isHintShown = true,
@@ -55,13 +58,16 @@ class CardWidget extends StatelessWidget {
   final VoidCallback? onTap;
   final bool enabled;
   final bool selected;
+
+  /// Raised to point it out, without being chosen.
+  final bool isLifted;
   final bool small;
 
   /// Overrides the size [small] would give, to fit a narrow screen.
   final double? width;
 
-  /// False in a training drill, where the trump star would give the
-  /// answer away.
+  /// False in a training drill, where the guide would give the answer
+  /// away.
   final bool isHintShown;
 
   @override
@@ -78,8 +84,8 @@ class CardWidget extends StatelessWidget {
       letterSpacing: rank.length > 1 ? -w * 0.03 : 0,
       height: 1,
     );
-    final isTrump = isHintShown && isTrumpCard(card);
     final guide = isHintShown && CardGuideScope.of(context);
+    final isTrump = guide && isTrumpCard(card);
     final borderColor = selected ? Colors.amber : Colors.black26;
     final stat = TextStyle(
       fontSize: w * 0.19,
@@ -95,13 +101,13 @@ class CardWidget extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         curve: Curves.easeOut,
-        margin: EdgeInsets.only(bottom: selected ? 16 : 0),
+        margin: EdgeInsets.only(bottom: selected || isLifted ? 16 : 0),
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 150),
           opacity: enabled ? 1 : 0.4,
           child: Material(
             color: Colors.white,
-            elevation: selected ? 8 : 2,
+            elevation: selected || isLifted ? 8 : 2,
             borderRadius: BorderRadius.circular(w * 0.12),
             child: InkWell(
               borderRadius: BorderRadius.circular(w * 0.12),

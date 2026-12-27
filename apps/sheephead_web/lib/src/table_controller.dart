@@ -7,6 +7,8 @@ import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 import 'feedback_sender.interface.dart';
 import 'game_client.interface.dart';
+import 'refusal_text.dart';
+import 'refusal_text.interface.dart';
 import 'settings_store.interface.dart';
 import 'table_events.dart';
 import 'version.dart';
@@ -28,6 +30,7 @@ class TableController extends ChangeNotifier {
     this.pace,
     this.feedback,
     this.codec = const ProtocolCodec(),
+    this.refusalText = const RefusalText(TrumpEvaluator(TrumpOrders.spitzer)),
     bool areHelpsAllowed = true,
     this.isReview = false,
   }) : areHelpsAllowed = areHelpsAllowed && !isReview,
@@ -84,6 +87,7 @@ class TableController extends ChangeNotifier {
       isStealOffered = on('stealOffered', isStealOffered);
       isAutoHint = on('autoHint', isAutoHint);
       isCardGuide = on('cardGuide', isCardGuide);
+      isIllegalDimmed = on('dimIllegal', isIllegalDimmed);
       _isCardTracker = on('cardTracker', _isCardTracker);
       _isTrumpCount = on('trumpCount', _isTrumpCount);
       _isHandPoints = on('handPoints', _isHandPoints);
@@ -102,6 +106,7 @@ class TableController extends ChangeNotifier {
       'stealOffered': isStealOffered,
       'autoHint': isAutoHint,
       'cardGuide': isCardGuide,
+      'dimIllegal': isIllegalDimmed,
       'cardTracker': _isCardTracker,
       'trumpCount': _isTrumpCount,
       'handPoints': _isHandPoints,
@@ -448,6 +453,52 @@ class TableController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Dim the cards that may not be played, instead of letting the player
+  /// find out: a setting for this player, off so that following suit is
+  /// theirs to get right, as it is with real cards.
+  bool isIllegalDimmed = false;
+
+  void toggleIllegalDimmed() {
+    isIllegalDimmed = !isIllegalDimmed;
+    _savePace();
+    notifyListeners();
+  }
+
+  /// Says why a card may not be played.
+  final IRefusalText refusalText;
+
+  /// The card this player last tried that may not be played, until the game
+  /// moves on. Only this player ever knows of it.
+  Card? refusedCard;
+
+  /// How many wrong tries this player has made at the card now to be played.
+  int refusals = 0;
+
+  /// After a second wrong try, the cards that may be played are pointed out.
+  bool get showsLegalCards => refusals >= 2;
+
+  /// Plays [card], or if it may not be played keeps it and says why.
+  Future<void> play(Card card) async {
+    final phase = _shown.phase;
+    if (phase is TrickPlayPhaseViewDto &&
+        phase.trick.isNotEmpty &&
+        !phase.legalCards.contains(card)) {
+      refusedCard = card;
+      refusals++;
+      message = refusalText.text(card, lead: phase.trick.first.card);
+      notifyListeners();
+      return;
+    }
+    await act(PlayCardCommandDto(playerId: _shown.id, card: card));
+  }
+
+  void _forgetRefusals() {
+    if (refusals == 0) return;
+    refusedCard = null;
+    refusals = 0;
+    message = null;
+  }
+
   Future<void> act(CommandDto command) async {
     message = null;
     notifyListeners();
@@ -604,6 +655,7 @@ class TableController extends ChangeNotifier {
           'isStealOffered': isStealOffered,
           'isAutoHint': isAutoHint,
           'isCardGuide': isCardGuide,
+          'isIllegalDimmed': isIllegalDimmed,
           'isAutopilot': isAutopilot,
           'showsCardTracker': showsCardTracker,
           'showsTrumpCount': showsTrumpCount,
@@ -653,6 +705,7 @@ class TableController extends ChangeNotifier {
     _noteDeal(view);
     _notePiles(view);
     if (view.phase is! BuryPhaseViewDto) burySelection.clear();
+    _forgetRefusals();
     _shown = view;
     _arm();
     _declineStealUnlessAsked(view);

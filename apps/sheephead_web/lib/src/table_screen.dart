@@ -8,6 +8,7 @@ import 'card_widget.dart';
 import 'event_overlay.dart';
 import 'counting.dart';
 
+import 'shake.dart';
 import 'table_controller.dart';
 import 'partner_gauge.dart';
 import 'seat_tokens.dart';
@@ -78,6 +79,7 @@ class TableScreen extends StatelessWidget {
                             controller.nameOf,
                             (view.phase as TrickPlayPhaseViewDto).history,
                             bury: view.myBury,
+                            isGuided: controller.showsCardGuide,
                           )
                         : null,
                   ),
@@ -131,6 +133,11 @@ class TableScreen extends StatelessWidget {
                         checked: controller.isCardGuide,
                         child: const Text('Card guide'),
                       ),
+                    CheckedPopupMenuItem(
+                      value: controller.toggleIllegalDimmed,
+                      checked: controller.isIllegalDimmed,
+                      child: const Text('Dim cards I can\'t play'),
+                    ),
                     if (controller.isCountingAidAllowed) ...[
                       CheckedPopupMenuItem(
                         value: controller.toggleCardTracker,
@@ -1486,61 +1493,66 @@ void _showHistory(
   String Function(PlayerId) nameOf,
   List<TakenTrickDto> history, {
   List<Card> bury = const [],
+  bool isGuided = false,
 }) {
   String who(PlayerId id) => id == me ? 'You' : nameOf(id);
   showModalBottomSheet<void>(
     context: context,
-    builder: (context) => SafeArea(
-      child: history.isEmpty && bury.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('No tricks taken yet this hand.'),
-            )
-          : ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(12),
-              children: [
-                if (bury.isNotEmpty)
-                  ListTile(
-                    title: const Text('You buried'),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final card in bury)
-                            CardWidget(card, small: true),
-                        ],
+    // A pop-up opens outside the table, so it is told of the card guide.
+    builder: (context) => CardGuideScope(
+      isOn: isGuided,
+      child: SafeArea(
+        child: history.isEmpty && bury.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No tricks taken yet this hand.'),
+              )
+            : ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.all(12),
+                children: [
+                  if (bury.isNotEmpty)
+                    ListTile(
+                      title: const Text('You buried'),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(
+                          spacing: 6,
+                          children: [
+                            for (final card in bury)
+                              CardWidget(card, small: true),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                for (final (i, trick) in history.indexed)
-                  ListTile(
-                    title: Text(
-                      'Trick ${i + 1}: ${who(trick.winnerId)} took '
-                      '${trick.points} points',
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final play in trick.plays)
-                            Column(
-                              children: [
-                                CardWidget(play.card, small: true),
-                                Text(
-                                  who(play.playerId),
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                              ],
-                            ),
-                        ],
+                  for (final (i, trick) in history.indexed)
+                    ListTile(
+                      title: Text(
+                        'Trick ${i + 1}: ${who(trick.winnerId)} took '
+                        '${trick.points} points',
+                      ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(
+                          spacing: 6,
+                          children: [
+                            for (final play in trick.plays)
+                              Column(
+                                children: [
+                                  CardWidget(play.card, small: true),
+                                  Text(
+                                    who(play.playerId),
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+      ),
     ),
   );
 }
@@ -1898,13 +1910,13 @@ class _Hand extends StatelessWidget {
             selected: controller.burySelection.contains(card),
             onTap: () => controller.toggleBury(card),
           ),
+          // Every card looks playable: following suit is the player's job.
           TrickPlayPhaseViewDto p when myTurn => CardWidget(
             card,
             width: width,
-            enabled: p.legalCards.contains(card),
-            onTap: () => controller.act(
-              PlayCardCommandDto(playerId: view.id, card: card),
-            ),
+            enabled: !controller.isIllegalDimmed || p.legalCards.contains(card),
+            isLifted: controller.showsLegalCards && p.legalCards.contains(card),
+            onTap: () => controller.play(card),
           ),
           _ => CardWidget(card, width: width),
         };
@@ -1916,8 +1928,14 @@ class _Hand extends StatelessWidget {
             children: [
               for (final c in view.hand)
                 Padding(
+                  key: ValueKey(c.label),
                   padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: card(c),
+                  child: Shake(
+                    count: controller.refusedCard == c
+                        ? controller.refusals
+                        : 0,
+                    child: card(c),
+                  ),
                 ),
             ],
           ),
@@ -1933,48 +1951,54 @@ class _BuryPile extends StatelessWidget {
   final List<Card> bury;
 
   @override
-  Widget build(BuildContext context) => Tooltip(
-    message: 'What you buried',
-    child: InkWell(
-      key: const Key('my-bury'),
-      onTap: () => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('You buried'),
-          content: Wrap(
-            spacing: 8,
-            children: [for (final card in bury) CardWidget(card)],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('OK'),
+  Widget build(BuildContext context) {
+    final isGuided = CardGuideScope.of(context);
+    return Tooltip(
+      message: 'What you buried',
+      child: InkWell(
+        key: const Key('my-bury'),
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('You buried'),
+            content: Wrap(
+              spacing: 8,
+              children: [
+                for (final card in bury)
+                  CardGuideScope(isOn: isGuided, child: CardWidget(card)),
+              ],
             ),
-          ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
         ),
-      ),
-      child: SizedBox(
-        width: 30,
-        height: 32,
-        child: Stack(
-          children: [
-            for (final dx in const [0.0, 8.0])
-              Positioned(
-                left: dx,
-                top: 2,
-                child: Container(
-                  width: 20,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0D47A1),
-                    borderRadius: BorderRadius.circular(3),
-                    border: Border.all(color: Colors.white, width: 1.5),
+        child: SizedBox(
+          width: 30,
+          height: 32,
+          child: Stack(
+            children: [
+              for (final dx in const [0.0, 8.0])
+                Positioned(
+                  left: dx,
+                  top: 2,
+                  child: Container(
+                    width: 20,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0D47A1),
+                      borderRadius: BorderRadius.circular(3),
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -148,9 +148,13 @@ void main() {
     );
   });
 
-  test('steal at 34', () {
+  test('the later the picker chose, the less it takes to steal: 35 from the '
+      'first seat, 34 from the second, 33 from the third', () {
     // Then
-    expect(counter.stealNeed(), 34);
+    expect(
+      [for (var seat = 0; seat < 3; seat++) counter.stealNeed(seat)],
+      [35, 34, 33],
+    );
   });
 
   test('the steal scale says the J♦ is an ordinary jack here', () {

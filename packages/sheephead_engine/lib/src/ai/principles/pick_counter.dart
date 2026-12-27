@@ -26,7 +26,7 @@ class PickCounter implements IPickCounter {
     this.alone = const [23, 24, 23, 15],
     this.timidThresholds = const [20, 20, 20, 20],
     this.timidAlone = const [23, 24, 23, 21],
-    this.stealThreshold = 34,
+    this.stealThresholds = const [35, 34, 33],
   });
 
   final GameConfig _config;
@@ -42,8 +42,9 @@ class PickCounter implements IPickCounter {
   final List<int> timidThresholds;
   final List<int> timidAlone;
 
-  /// The count to steal at, fitted to steal offers played out both ways.
-  final int stealThreshold;
+  /// The counts to steal at, by the seat that picked (v20): the later the
+  /// picker chose, the weaker the hand they may have picked with.
+  final List<int> stealThresholds;
 
   @override
   int value(Card card) => card == _config.partnerCard ? 0 : stealValue(card);
@@ -71,7 +72,7 @@ class PickCounter implements IPickCounter {
       (hand.contains(_config.partnerCard) ? timidAlone : timidThresholds)[seat];
 
   @override
-  int stealNeed() => stealThreshold;
+  int stealNeed(int pickerSeat) => stealThresholds[pickerSeat];
 
   @override
   String workings(List<Card> hand) {

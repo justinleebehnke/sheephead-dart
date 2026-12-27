@@ -138,4 +138,33 @@ void main() {
     // Then
     expect(find.text('You buried'), findsOneWidget);
   });
+
+  for (final isOn in [true, false]) {
+    testWidgets('the pop-ups show the trump star only with the card guide '
+        'on: ${isOn ? 'on' : 'off'}', (tester) async {
+      // Given
+      final controller = TableController(
+        _Client(picker(bury: const [Card(Suit.clubs, Rank.queen)])),
+        _NoAdvice(),
+      );
+      addTearDown(controller.dispose);
+      if (isOn) controller.toggleCardGuide();
+      await _show(tester, controller);
+      Finder starsIn(Type popUp) =>
+          find.descendant(of: find.byType(popUp), matching: find.text('★'));
+
+      // When
+      await tester.tap(find.byKey(const Key('my-bury')));
+      await tester.pumpAndSettle();
+      final inBury = starsIn(AlertDialog).evaluate().isNotEmpty;
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Tricks taken this hand'));
+      await tester.pumpAndSettle();
+      final inHistory = starsIn(BottomSheet).evaluate().isNotEmpty;
+
+      // Then
+      expect((inBury, inHistory), (isOn, isOn));
+    });
+  }
 }

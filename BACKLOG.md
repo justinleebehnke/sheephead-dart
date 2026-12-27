@@ -491,6 +491,12 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       played cards animate in, your own card shown on the table, the hand fits a phone
       screen, trick history sheet (history button).
 - [ ] **W.6** Further polish: sound, deal/collect animations, real card art.
+- [x] **W.7** Following suit is the player's job: every card in the hand looks playable.
+      One that isn't shakes and stays, with a one-line reason ("Q♥ is trump. You still
+      have a heart."); after a second wrong try the playable cards are lifted. Nobody
+      else sees it and it costs nothing. "Dim cards I can't play" (help settings, off by
+      default) brings back the dimming. The gold star on trump shows only with the card
+      guide on.
 
 
 ## Epic T — Around the table: sitting out, watching, teaching, pacing

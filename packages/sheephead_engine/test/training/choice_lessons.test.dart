@@ -33,6 +33,13 @@ List<ChoiceQuestion> _questions(
 List<String> _pair(ChoiceQuestion q, int index) =>
     q.options[index].split(' + ');
 
+const _pickerNames = ['first', 'second', 'third'];
+
+/// The seat a steal question says picked.
+int _pickerSeat(ChoiceQuestion q) => _pickerNames.indexWhere(
+  (n) => q.prompt.toLowerCase().startsWith('$n seat'),
+);
+
 int _sum(Iterable<Card> cards) =>
     cards.fold(0, (s, c) => s + _trump.cardPoints(c));
 
@@ -470,12 +477,35 @@ void main() {
             if ((q.answers.single == 0) != _rules.isAlone(hand) ||
                 (q.answers.single == 0) !=
                     (hand.fold(0, (s, c) => s + _counter.stealValue(c)) >=
-                        _counter.stealNeed()))
+                        _counter.stealNeed(_pickerSeat(q))))
               q.rows,
     ];
 
     // Then
     expect(wrong, isEmpty);
+  });
+
+  test('a steal question says who picked, and explains the AI\'s number for '
+      'that seat', () {
+    // Given
+    final questions = [
+      for (var seed = 0; seed < 5; seed++)
+        ..._questions(ChoiceLesson.steal, seed),
+    ];
+
+    // When
+    final wrong = [
+      for (final q in questions)
+        if (!q.why.contains(
+          'our AI steals at ${_counter.stealNeed(_pickerSeat(q))} '
+          'when ${_pickerNames[_pickerSeat(q)]} seat picked',
+        ))
+          q.why,
+    ];
+
+    // Then
+    expect(wrong, isEmpty);
+    expect({for (final q in questions) _pickerSeat(q)}, {0, 1, 2});
   });
 
   test('half the steal questions are steals, and the rest are tempting', () {
