@@ -3,7 +3,7 @@
 The server is `packages/sheephead_server`. It runs at **https://api.sheephead.club**:
 HTTP for opening and joining tables, and WebSockets (`wss://`) on the same host for
 play. Friends connect with the terminal client; later the web app at
-`play.sheephead.club` will use the same API.
+`sheephead.club` will use the same API.
 
 ## Before you start
 
@@ -123,24 +123,64 @@ curl -s "https://api.sheephead.club/scenarios/answers?token=<your-secret>" > ans
 Uploading again adds to what is there; a scenario already uploaded (same seed
 and decision) is replaced, keeping its answers.
 
-## The web app (play.sheephead.club)
+## The web app (sheephead.club)
 
 `apps/sheephead_web` is a Flutter web app: play the computer offline (the engine
 runs in the browser), or open and join online tables on `api.sheephead.club`.
 
-Either let Netlify build it from the repo — create a site from the GitHub repo;
-`apps/sheephead_web/netlify.toml` sets the base directory, build command and
-publish folder (the first build is slow while it downloads Flutter) — or build
-here and upload:
+It is hosted on Cloudflare (`apps/sheephead_web/wrangler.jsonc`): plain files on the
+free plan, with no badge on the page.
 
 ```bash
-npx netlify-cli login                     # once
-cd apps/sheephead_web && npx netlify-cli link && cd -   # once: pick or create the site
-./tool/deploy_web.sh                      # draft deploy with a preview URL
+npx wrangler@4 login                      # once
+./tool/deploy_web.sh                      # a preview URL
 ./tool/deploy_web.sh --prod               # live
 ```
 
-Then in Netlify: Domain management → add `play.sheephead.club`. Since the domain's
-DNS is already on Netlify, the record is created for you.
+The app keeps a copy of itself on the device and opens from it when there is no
+connection (`offline/offline.js`). `tool/build_web.sh` makes a build that can do this; a
+plain `flutter build web` cannot. `node tool/check_offline.mjs` proves it in a real
+Chrome with the server stopped; CI and `deploy_web.sh` both run it.
+
+### Moving the domain from Netlify to Cloudflare (once)
+
+Netlify runs the DNS for the whole domain, so the game server and the sign-in emails
+move too. Nothing changes for players until step 4.
+
+1. Run `./tool/deploy_web.sh --prod` and play a hand at the `workers.dev` address it
+   prints, offline and online.
+2. In Cloudflare, add the site `sheephead.club` (Free plan). Compare the records it
+   finds with Netlify's DNS page and add any that are missing. Set **every** record to
+   "DNS only" (grey cloud). Besides the website's own (`@`, `www`, `play`) there must be:
+
+   | Type  | Name                | Value                            |
+   |-------|---------------------|----------------------------------|
+   | A     | `api`               | 66.241.125.62                    |
+   | AAAA  | `api`               | 2a09:8280:1::227:b6dd:0          |
+   | CNAME | `send`              | send.forge.rmta.net              |
+   | TXT   | `_dmarc`            | v=DMARC1; p=none;                |
+   | TXT   | `resend._domainkey` | p=MIGf… (copy it from Netlify)   |
+
+3. At Namecheap, set the domain's nameservers to the two Cloudflare names. Wait until
+   Cloudflare says "Active", then check that the old site, an online table and a sign-in
+   email all still work. To undo, put Netlify's nameservers back
+   (`dns1`–`dns4.p03.nsone.net`).
+   *Done 2026-12-28.*
+4. Do the same for `sheephead.club`: delete its two A records, then add it to the
+   `sheephead` Worker under Settings → Domains & Routes → Custom domain. Turn on
+   "Always Use HTTPS" (SSL/TLS → Edge Certificates). *Added 2026-12-28.*
+5. Two days after step 3 (from the evening of 2026-12-30), when no network still asks
+   Netlify's DNS, move `play` over. In this order:
+   1. `./tool/deploy_web.sh --prod`. The build sends anyone who opens
+      `play.sheephead.club` to `sheephead.club` with their stars, settings and seats.
+      Until `play` is on Cloudflare this changes nothing.
+   2. Delete the two `play` A records and add `play.sheephead.club` as a second custom
+      domain. Open it in a browser with stars: they should arrive at `sheephead.club`.
+   3. Deploy the server (see above), so sign-in emails open `sheephead.club`.
+   4. Replace the `www` records with a redirect to `sheephead.club`.
+6. Leave the Netlify sites and DNS zone in place for a week before deleting them.
+   `app.sheephead.club`, an older client, is on Netlify too and goes with them.
+7. Keep `play` handing players over for a few months. A plain redirect would leave their
+   saved stars behind.
 
 To try it against a local server: `flutter run -d chrome --dart-define=API=http://localhost:8080`.

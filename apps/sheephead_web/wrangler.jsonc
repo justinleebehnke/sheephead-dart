@@ -1,0 +1,12 @@
+// The web app on Cloudflare: plain files, no server code.
+// Deploy with ./tool/deploy_web.sh; see DEPLOY.md.
+{
+  "name": "sheephead",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  "assets": {
+    "directory": "./build/web",
+    // One page app: every path serves the app.
+    "not_found_handling": "single-page-application"
+  }
+}

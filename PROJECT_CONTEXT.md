@@ -35,7 +35,8 @@ Core pillars:
   modeled on King 9's training experience). Because this must work with no
   network, the engine has to run **on-device** — which is why the engine is in
   Dart, shared by the Flutter app.
-- **Online multiplayer**, mobile-first (Flutter: web, iOS, Android). Voice/video
+- **Online multiplayer**, mobile-first (a Flutter web app that players
+  save to their home screen; no app stores). Voice/video
   is intentionally offloaded to external tools (phone call / Google Meet),
   optional, not built in.
 - **Highly configurable rules.** Sheephead is extremely customizable; each group

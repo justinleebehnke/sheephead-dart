@@ -68,7 +68,7 @@ void main() {
 
     // Then
     expect(lines.first, 'Sheephead daily 2026-12-04');
-    expect(lines.last, 'play.sheephead.club');
+    expect(lines.last, 'sheephead.club');
   });
 
   test('it gives the total and the place, never the cards', () {

@@ -37,7 +37,11 @@ class HomeScreen extends StatefulWidget {
     this.signIn,
     this.inviteCode,
     this.humanRankedCode,
+    this.tip,
   });
+
+  /// Something worth knowing, shown under the first screen's buttons.
+  final Widget? tip;
 
   /// The human ranked match a link names, if the page was opened from one:
   /// a signed-in player is seated there at once.
@@ -821,6 +825,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 16),
         Text(_error!, style: const TextStyle(color: Colors.red)),
       ],
+      ?widget.tip,
     ]);
   }
 

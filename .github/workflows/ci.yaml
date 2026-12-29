@@ -64,7 +64,12 @@ jobs:
           flutter-version: "3.44.2"
 
       - run: flutter pub get
-      - run: dart format --output none --set-exit-if-changed lib test
+      - run: dart format --output none --set-exit-if-changed lib test tool
       - run: flutter analyze --fatal-infos
       - run: flutter test
-      - run: flutter build web --release
+      - run: ../../tool/build_web.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open the built app without a connection
+        run: node ../../tool/check_offline.mjs

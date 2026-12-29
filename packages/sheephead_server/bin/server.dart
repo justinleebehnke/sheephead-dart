@@ -19,7 +19,7 @@ Environment:
                     sign in
   MAIL_FROM         The sender, e.g. "Sheephead <play@sheephead.club>"
   SIGN_IN_LINK      The web app's link with the code left open, e.g.
-                    "https://play.sheephead.club/?signIn="''';
+                    "https://sheephead.club/?signIn="''';
 
 /// Resend, when its key is set; otherwise nobody can sign in.
 ISignInMailer _mailer(Map<String, String> env) {
@@ -29,7 +29,7 @@ ISignInMailer _mailer(Map<String, String> env) {
     IoHttpPoster(HttpClient()),
     apiKey: key,
     from: env['MAIL_FROM'] ?? 'Sheephead <play@sheephead.club>',
-    linkBase: env['SIGN_IN_LINK'] ?? 'https://play.sheephead.club/?signIn=',
+    linkBase: env['SIGN_IN_LINK'] ?? 'https://sheephead.club/?signIn=',
   );
 }
 

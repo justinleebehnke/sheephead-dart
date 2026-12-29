@@ -4,6 +4,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:sheephead_engine/sheephead_engine.dart';
 
 import 'seat_tokens.dart';
+import 'symbol_fonts.dart';
 import 'table_controller.dart';
 import 'table_events.dart';
 
@@ -387,6 +388,7 @@ class _BuryPainter extends CustomPainter {
           color: const Color(0xFFC62828),
           fontSize: w * 0.5,
           fontWeight: FontWeight.w900,
+          fontFamilyFallback: symbolFonts,
           height: 1,
         ),
       ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart' hide Card;
 import 'package:sheephead_engine/sheephead_engine.dart';
 
+import 'symbol_fonts.dart';
+
 /// A token beside a player's name, like the objects in front of a player
 /// at a real table. Drawn, never written; tap one, or open the key, for
 /// what it means.
@@ -288,6 +290,7 @@ class _TokenPainter extends CustomPainter {
           color: _red,
           fontSize: w * 0.5,
           fontWeight: FontWeight.w900,
+          fontFamilyFallback: symbolFonts,
           height: 1,
         ),
       ),
@@ -490,6 +493,7 @@ void paintSplitJack(
         color: const Color(0xFFC62828),
         fontSize: width * 0.5,
         fontWeight: FontWeight.w900,
+        fontFamilyFallback: symbolFonts,
         height: 1,
       ),
     ),

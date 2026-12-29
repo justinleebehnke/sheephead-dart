@@ -5,7 +5,7 @@ import 'sign_in_mailer.interface.dart';
 
 /// Mails sign-in links through Resend (https://resend.com). [linkBase] is
 /// the web app's address with the code's parameter left open, e.g.
-/// `https://play.sheephead.club/?signIn=`.
+/// `https://sheephead.club/?signIn=`.
 class ResendMailer implements ISignInMailer {
   const ResendMailer(
     this._poster, {

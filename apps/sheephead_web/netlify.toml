@@ -11,7 +11,7 @@
     fi
     export PATH="$HOME/flutter/bin:$PATH"
     flutter config --no-analytics
-    flutter build web --release --dart-define=API=https://api.sheephead.club --dart-define=BUILD="${COMMIT_REF:0:7}"
+    ../../tool/build_web.sh --dart-define=API=https://api.sheephead.club --dart-define=BUILD="${COMMIT_REF:0:7}"
   """
 
 # One page app: every path serves the app.

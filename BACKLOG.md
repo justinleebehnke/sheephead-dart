@@ -479,14 +479,14 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       terminal, a button in the web app). Saved, so it survives restarts.
 - [ ] **S.15** Accounts and named, persistent players.
 
-## Epic W — Web app (Flutter, play.sheephead.club)
+## Epic W — Web app (Flutter, sheephead.club)
 
 - [x] **W.1** Offline play against the rules AI, entirely in the browser.
 - [x] **W.2** Online: open a table (with 0–3 AIs) or join by code; seat remembered in
       the browser; reconnects by itself.
 - [x] **W.3** Same pacing as the terminal (result frames held until Continue), legal
       cards highlighted, bury by tapping two cards, hints.
-- [ ] **W.4** Deploy to Netlify at play.sheephead.club.
+- [x] **W.4** Deployed at play.sheephead.club (moving: Epic V).
 - [x] **W.5** Polish: card faces (corner indices, centre pip, gold edge on trump),
       played cards animate in, your own card shown on the table, the hand fits a phone
       screen, trick history sheet (history button).
@@ -497,6 +497,39 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
       else sees it and it costs nothing. "Dim cards I can't play" (help settings, off by
       default) brings back the dimming. The gold star on trump shows only with the card
       guide on.
+
+
+## Epic V — Moving to sheephead.club
+
+The game replaces the "Coming Soon" page. Both addresses serve the same build.
+
+- [x] **V.1** *Handover.* `play.sheephead.club` passes what the browser keeps (stars,
+      settings, seats, sign-in) to the new address in the link's fragment, which never
+      reaches a server, then forwards; `?t=`, `?h=` and `?signIn=` carry on. Moves in
+      once; stars at both are merged. Off until built with
+      `--dart-define=NEW_HOME=https://sheephead.club`.
+- [ ] **V.2** About page: "Get Notified", "Message Me" and "Buy Me A Burger".
+- [ ] **V.3** *Host on Cloudflare,* because Netlify's badge can't be turned off. Done
+      2026-12-28: the domain's DNS and the game at sheephead.club. Left: `play` and `www`
+      (`DEPLOY.md`, from 2026-12-30). Then drop `netlify.toml`, the badge styling in
+      `index.html` and `badgeStrip`.
+- [ ] **V.4** The new address in the handover (`deploy_web.sh`), sign-in emails, shared
+      results and the docs. Written; goes live with `play` in V.3.
+
+
+## Epic N — On the phone's home screen
+
+Decided 2026-12-27: no App Store or Play Store. Players save a shortcut to the web app.
+
+- [x] **N.1** The shortcut has the game's own name and icon (Q♣) and opens full screen.
+- [x] **N.2** It opens with no connection, so playing the computer and training work
+      offline. It must be opened once with a connection first; with one, the newest
+      version is always used.
+- [x] **N.3** A short "Add to Home Screen" tip for phone players in a browser, on the first
+      screen until "Got it". Not shown at `play.sheephead.club`, the address being left.
+- [ ] **N.4** Known gap: an iPhone keeps the shortcut's storage apart from Safari's and
+      opens the emailed sign-in link in Safari, so signing in works in Safari but not
+      from the shortcut. Decided: sign in by link only, no code to type.
 
 
 ## Epic T — Around the table: sitting out, watching, teaching, pacing
@@ -609,7 +642,7 @@ which the sim may now use.
       Chosen while the maintainer was away (2026-12-03; easy to change):
       squares ⭐ matched the best, 🟩 at least the AI, 🟨 above random,
       🟥 not; the text is the date, the squares, total · place · 🔥streak
-      (past one day), and play.sheephead.club, copied by a Share button. A
+      (past one day), and sheephead.club, copied by a Share button. A
       streak is days in a row with every hand finished, alive through
       today until today ends.
 - [ ] **M.9** *A daily puzzle, not an exam* (from the first playtest,

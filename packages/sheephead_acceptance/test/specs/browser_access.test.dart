@@ -2,11 +2,11 @@ import 'package:test/test.dart';
 
 import '../support/harness.dart';
 
-/// The web app runs on another host (play.sheephead.club), so browsers ask
+/// The web app runs on another host (sheephead.club), so browsers ask
 /// the API for permission first (CORS).
 void main() {
   final game = useServer();
-  const origin = 'https://play.sheephead.club';
+  const origin = 'https://sheephead.club';
 
   test('a browser\'s preflight is allowed', () async {
     final response = await game().driver.preflight('/tables', origin: origin);

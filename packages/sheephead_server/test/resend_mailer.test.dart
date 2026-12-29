@@ -23,7 +23,7 @@ ResendMailer _mailer(IHttpPoster poster) => ResendMailer(
   poster,
   apiKey: 're_key',
   from: 'Sheephead <play@sheephead.club>',
-  linkBase: 'https://play.sheephead.club/?signIn=',
+  linkBase: 'https://sheephead.club/?signIn=',
 );
 
 void main() {
@@ -52,7 +52,7 @@ void main() {
     await _mailer(poster).sendSignInLink('ann@example.com', 'abc123');
 
     // Then
-    const link = 'https://play.sheephead.club/?signIn=abc123';
+    const link = 'https://sheephead.club/?signIn=abc123';
     expect(poster.body!['text'], contains(link));
     expect(poster.body!['html'], contains('href="$link"'));
   });

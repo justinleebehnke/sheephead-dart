@@ -23,7 +23,7 @@ class ShareText implements IShareText {
       'Sheephead daily ${match.date}',
       squares,
       summary,
-      'play.sheephead.club',
+      'sheephead.club',
     ].join('\n');
   }
 

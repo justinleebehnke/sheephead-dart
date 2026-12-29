@@ -27,6 +27,17 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Shipped, not fetched, so the app opens with no connection (fonts/README.md).
+  fonts:
+    - family: Roboto
+      fonts:
+        - asset: fonts/Roboto-Regular.woff2
+    - family: Symbols
+      fonts:
+        - asset: fonts/Symbols.woff2
+    - family: Emoji
+      fonts:
+        - asset: fonts/Emoji.woff2
 
 # Outside the pub workspace (Flutter would break the plain-Dart CI), so the
 # sibling packages' own `sheephead_engine: any` must also resolve to the path.

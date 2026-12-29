@@ -9,7 +9,8 @@ file wins. When a Sheephead rule is unclear, **ask — do not invent rules.** As
 ## What this project is
 
 A configurable **Sheephead** game: a pure-Dart engine, a Dart multiplayer
-server and a Flutter app (web now; iOS/Android later). The terminal client was
+server and a Flutter app (web only; phones save it
+to the home screen, no app stores). The terminal client was
 retired; seeded AI benchmarks live in `sheephead_sim`. The
 product goal is "chess.com for Sheephead" — learn, compete, belong — with a
 strong emphasis on **teaching the game** and on **offline solo play against a
@@ -32,7 +33,7 @@ packages/
   sheephead_sim/         # headless seeded AI benchmark simulations (bin/simulate.dart)
   sheephead_acceptance/  # end-to-end specs driving the real server over HTTP/WS
 apps/
-  sheephead_web/         # Flutter web app (play.sheephead.club): offline vs AI, or online.
+  sheephead_web/         # Flutter web app (sheephead.club): offline vs AI, or online.
                          # Outside the pub workspace; uses `flutter` commands, not `dart`.
 tool/                 # scripts: test_all.sh, mutation.sh, hooks/, install-hooks.sh
 .github/workflows/    # CI
@@ -72,6 +73,7 @@ dart pub get                                          # at repo root; resolves t
 dart format --output none --set-exit-if-changed .     # STRICT format check (no writes)
 dart analyze --fatal-infos --fatal-warnings           # static analysis; infos are fatal
 ./tool/mutation.sh path/a.dart,path/b.dart            # on-demand mutation testing (local only)
+./tool/build_web.sh && node tool/check_offline.mjs    # web build; checks it opens with no connection
 ./tool/install-hooks.sh                               # one-time: enable the pre-push gate
 ```
 
