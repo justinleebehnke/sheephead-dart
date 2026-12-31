@@ -15,7 +15,7 @@ abstract interface class IPickCounter {
   int need(int seat, List<Card> hand);
 
   /// [need] at a timid table, where all three others wait for about one more
-  /// trump than our AI. Advice for people: the AI never plays by it.
+  /// trump than our AI. The AI plays by it once the table shows it is timid.
   int timidNeed(int seat, List<Card> hand);
 
   /// The count a hand needs to steal the blind (with no blind seen) from a

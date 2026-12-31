@@ -2,6 +2,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:test/test.dart';
 
 import '../support/cards.dart';
+import '../support/trick_view.dart';
 
 const _me = PlayerId(0);
 const _left = PlayerId(1);
@@ -171,6 +172,28 @@ void main() {
 
       // Then
       expect(read.friends, isEmpty);
+    });
+
+    test('judges who is the partner by its suspects\' odds, and passes the '
+        'others on', () {
+      // Given
+      final reader = TableReader(
+        GameConfig.spitzer4(),
+        _values,
+        _FakePartners({_left: 60, _across: 40}),
+        suspects: _FakePartners({_left: 5, _across: 95}),
+      );
+
+      // When
+      final read = reader.read(
+        trickView(hand: 'AS 9S', picker: 3, trick: '9C AC KC'),
+        trickView(hand: 'AS 9S', picker: 3, trick: '9C AC KC').phase
+            as TrickPlayPhaseViewDto,
+      );
+
+      // Then
+      expect(read.friends, [_left]);
+      expect([for (final e in read.partnerEstimates) e.percent], [60, 40]);
     });
 
     test('a defender counts a player at 90% or more as no friend', () {

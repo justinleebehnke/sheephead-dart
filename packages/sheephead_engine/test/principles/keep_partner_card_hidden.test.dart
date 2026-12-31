@@ -30,6 +30,7 @@ PlayerViewDto _view({
   String hand = 'JD JS JH 8D AS',
   bool isPicker = true,
   bool isAlone = false,
+  bool isRobbed = false,
   List<PlayedCardDto> trick = const [],
   String played = '',
 }) => PlayerViewDto(
@@ -53,6 +54,7 @@ PlayerViewDto _view({
   isMyTurnToAct: true,
   isIPicker: isPicker,
   isIGoingAlone: isAlone,
+  isIRobbed: isRobbed,
   phase: TrickPlayPhaseViewDto(
     trick: trick,
     legalCards: cards(hand),
@@ -96,10 +98,36 @@ void main() {
     expect(_led(advice), card('JD'));
   });
 
-  test('leads the J♦ rather than a stronger jack while a card between '
-      'them is unseen', () {
+  test('on the first trick, leads another jack though a card between them '
+      'is unseen', () {
     // When
     final advice = _advise(_view(hand: 'JD JS 8D AS'));
+
+    // Then
+    expect(_led(advice), card('JS'));
+  });
+
+  test('on the first trick, leads the lowest of its other jacks', () {
+    // When
+    final advice = _advise(_view(hand: 'JD JS JC AS'));
+
+    // Then
+    expect(_led(advice), card('JS'));
+  });
+
+  test('after the first trick, leads the J♦ rather than a stronger jack '
+      'while a card between them is unseen', () {
+    // When
+    final advice = _advise(_view(hand: 'JD JS 8D AS', played: 'QC'));
+
+    // Then
+    expect(_led(advice), card('JD'));
+  });
+
+  test('a picker whose blind was stolen has nothing to hide on the first '
+      'trick', () {
+    // When
+    final advice = _advise(_view(hand: 'JD JS 8D AS', isRobbed: true));
 
     // Then
     expect(_led(advice), card('JD'));

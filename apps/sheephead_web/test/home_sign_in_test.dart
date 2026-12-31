@@ -7,6 +7,7 @@ import 'package:sheephead_web/src/account_keeper.interface.dart';
 import 'package:sheephead_web/src/game_factory.dart';
 import 'package:sheephead_web/src/home_screen.dart';
 import 'package:sheephead_web/src/seat_store.interface.dart';
+import 'package:sheephead_web/src/sign_in_outcome.dart';
 
 class _NoSeats implements ISeatStore {
   @override
@@ -27,6 +28,17 @@ class _FakeKeeper implements IAccountKeeper {
   _FakeKeeper(String? email) : email = ValueNotifier(email);
   @override
   final ValueNotifier<String?> email;
+
+  /// What following a link does, and the links followed.
+  var outcome = SignInOutcome.signedIn;
+  final followed = <String>[];
+  @override
+  Future<SignInOutcome> follow(String link) async {
+    followed.add(link);
+    if (outcome == SignInOutcome.signedIn) email.value = 'ann@example.com';
+    return outcome;
+  }
+
   @override
   Future<bool> requestLink(String email) async => true;
   @override
@@ -38,7 +50,7 @@ class _FakeKeeper implements IAccountKeeper {
 Future<void> _home(
   WidgetTester tester,
   IAccountKeeper keeper,
-  Future<bool>? signIn, {
+  String? signInLink, {
   String? humanRankedCode,
 }) async {
   tester.view.physicalSize = const Size(800, 1600);
@@ -49,7 +61,7 @@ Future<void> _home(
       home: HomeScreen(
         games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
         account: keeper,
-        signIn: signIn,
+        signInLink: signInLink,
         humanRankedCode: humanRankedCode,
       ),
     ),
@@ -57,23 +69,65 @@ Future<void> _home(
   await tester.pump();
 }
 
+const _link = 'https://sheephead.club/?signIn=abc';
+
+Future<void> _tapSignIn(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('a player who followed a sign-in link is told who they are '
-      'signed in as', (tester) async {
+  testWidgets('opening a sign-in link does not use it up: it waits for the '
+      'player to tap Sign in', (tester) async {
+    // Given
+    final keeper = _FakeKeeper(null);
+
     // When
-    await _home(tester, _FakeKeeper('ann@example.com'), Future.value(true));
+    await _home(tester, keeper, _link);
+    await tester.pumpAndSettle();
 
     // Then
+    expect(keeper.followed, isEmpty);
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+  });
+
+  testWidgets('a player who follows a sign-in link is told who they are '
+      'signed in as', (tester) async {
+    // Given
+    final keeper = _FakeKeeper(null)..name.value = 'Ann';
+
+    // When
+    await _home(tester, keeper, _link);
+    await _tapSignIn(tester);
+
+    // Then
+    expect(keeper.followed, [_link]);
     expect(find.text('Signed in as ann@example.com'), findsOneWidget);
     expect(find.byTooltip('ann@example.com'), findsOneWidget);
+  });
+
+  testWidgets('a player who declines leaves the link unused', (tester) async {
+    // Given
+    final keeper = _FakeKeeper(null);
+    await _home(tester, keeper, _link);
+    await tester.pumpAndSettle();
+
+    // When
+    await tester.tap(find.text('Not here'));
+    await tester.pumpAndSettle();
+
+    // Then
+    expect(keeper.followed, isEmpty);
+    expect(find.byType(AlertDialog), findsNothing);
   });
 
   testWidgets('a first sign-in asks what to call the player, any name they '
       'like', (tester) async {
     // Given
-    final keeper = _FakeKeeper('ann@example.com');
-    await _home(tester, keeper, Future.value(true));
-    await tester.pumpAndSettle();
+    final keeper = _FakeKeeper(null);
+    await _home(tester, keeper, _link);
+    await _tapSignIn(tester);
 
     // When
     await tester.enterText(find.byKey(const Key('name-field')), 'Grandma Ann');
@@ -89,23 +143,45 @@ void main() {
     tester,
   ) async {
     // Given
-    final keeper = _FakeKeeper('ann@example.com')..name.value = 'Ann';
+    final keeper = _FakeKeeper(null)..name.value = 'Ann';
 
     // When
-    await _home(tester, keeper, Future.value(true));
-    await tester.pumpAndSettle();
+    await _home(tester, keeper, _link);
+    await _tapSignIn(tester);
 
     // Then
     expect(find.byKey(const Key('name-field')), findsNothing);
   });
 
   testWidgets('a stale sign-in link says to ask for a new one', (tester) async {
+    // Given
+    final keeper = _FakeKeeper(null)..outcome = SignInOutcome.refused;
+
     // When
-    await _home(tester, _FakeKeeper(null), Future.value(false));
+    await _home(tester, keeper, _link);
+    await _tapSignIn(tester);
 
     // Then
     expect(find.textContaining('Ask for a new one'), findsOneWidget);
     expect(find.byTooltip('Sign in'), findsOneWidget);
+  });
+
+  testWidgets('when the server cannot be reached, the player can tap Sign in '
+      'again', (tester) async {
+    // Given
+    final keeper = _FakeKeeper(null)
+      ..name.value = 'Ann'
+      ..outcome = SignInOutcome.unreachable;
+    await _home(tester, keeper, _link);
+    await _tapSignIn(tester);
+    expect(find.textContaining('Couldn\'t reach'), findsOneWidget);
+
+    // When
+    keeper.outcome = SignInOutcome.signedIn;
+    await _tapSignIn(tester);
+
+    // Then
+    expect(find.text('Signed in as ann@example.com'), findsOneWidget);
   });
 
   testWidgets(
@@ -116,6 +192,7 @@ void main() {
 
       // Then
       expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(AlertDialog), findsNothing);
     },
   );
 
@@ -133,6 +210,28 @@ void main() {
 
     // Then
     expect(find.text('Ranked match'), findsNothing);
+  });
+
+  testWidgets('the smaller choices line up in two even columns, the odd one '
+      'out centred', (tester) async {
+    // Given: a phone, signed in, so every choice shows
+    await _home(tester, _FakeKeeper('ann@example.com'), null);
+    tester.view.physicalSize = const Size(393, 852);
+    await tester.pumpAndSettle();
+    Offset at(String text) =>
+        tester.getCenter(find.widgetWithText(TextButton, text));
+
+    // Then
+    for (final (left, right) in [
+      ("Today's match", 'Tournament'),
+      ('Ranked match', 'Ranked vs people'),
+    ]) {
+      expect(at(left).dy, at(right).dy);
+      expect(at(left).dx + at(right).dx, closeTo(393, 1));
+    }
+    expect(at("Today's match").dx, at('Ranked match').dx);
+    expect(at('Join with a code').dx, closeTo(393 / 2, 1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a signed-in player may enter the tournament', (tester) async {

@@ -1,5 +1,6 @@
 import 'card.dart';
 import 'partner_estimate.dto.dart';
+import 'passed_hand.dto.dart';
 import 'phase_view.dto.dart';
 import 'player_id.dart';
 import 'player_score.dart';
@@ -32,6 +33,8 @@ class PlayerViewDto {
     this.isISittingOut = false,
     this.isCountingAidAllowed = false,
     this.myBury = const [],
+    this.passOuts = 0,
+    this.passedHands = const [],
   });
 
   final PlayerId id;
@@ -92,4 +95,11 @@ class PlayerViewDto {
   /// The cards this player buried, once they have: only the picker who
   /// buried them, never a stealer (who never saw the blind).
   final List<Card> myBury;
+
+  /// How many hands this game everyone passed.
+  final int passOuts;
+
+  /// Every hand passed earlier this game and then played, oldest first. The
+  /// current hand is never among them: its cards are not all seen yet.
+  final List<PassedHandDto> passedHands;
 }

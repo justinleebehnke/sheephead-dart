@@ -5,6 +5,8 @@ import 'game_config.dart';
 import 'hand_scorer.interface.dart';
 import 'leaster_scorer.interface.dart';
 import 'master_game_state.dart';
+import 'passed_hand.dto.dart';
+import 'player_id.dart';
 import 'seat_order.interface.dart';
 import 'trick_play.dart';
 import 'trick_resolver.interface.dart';
@@ -83,6 +85,8 @@ class EventReducer implements IEventReducer {
       pendingDoubles: pendingDoubles,
       isDoublesHand: pendingDoubles > 0,
       isCutCardDoubles: isCutCardDoubles,
+      passOuts: state.passOuts,
+      passedHands: state.passedHands,
     );
   }
 
@@ -100,6 +104,7 @@ class EventReducer implements IEventReducer {
         state,
         phase: InternalPhase.trickPlay,
         passedIndices: passed,
+        passOuts: state.passOuts + 1,
         actingIndex: _leftOf(state, state.dealerIndex),
         isLeaster: true,
       );
@@ -109,6 +114,7 @@ class EventReducer implements IEventReducer {
         state,
         phase: InternalPhase.allPass,
         passedIndices: passed,
+        passOuts: state.passOuts + 1,
         clearActing: true,
       );
     }
@@ -120,6 +126,7 @@ class EventReducer implements IEventReducer {
       state,
       phase: isFinalHand ? InternalPhase.gameResult : InternalPhase.allPass,
       passedIndices: passed,
+      passOuts: state.passOuts + 1,
       clearActing: true,
       pendingDoubles: state.pendingDoubles + 1,
       isEndedOnPassedOutHand: isFinalHand,
@@ -283,6 +290,7 @@ class EventReducer implements IEventReducer {
           state.totals[seat] + outcome.points[seat],
       ]),
       handsPlayed: state.handsPlayed + 1,
+      passedHands: _withPassedHands(state),
       pendingDoubles:
           state.pendingDoubles -
           (state.isDoublesHand ? 1 : 0) +
@@ -304,9 +312,27 @@ class EventReducer implements IEventReducer {
           state.totals[seat] + outcome.points[seat],
       ]),
       handsPlayed: state.handsPlayed + 1,
+      passedHands: _withPassedHands(state),
       pendingDoubles: state.pendingDoubles - (state.isDoublesHand ? 1 : 0),
     );
   }
+
+  /// The hands passed so far, with those of the hand just played out. Those
+  /// who passed are noted in pick order.
+  List<PassedHandDto> _withPassedHands(MasterGameState state) =>
+      List.unmodifiable([
+        ...state.passedHands,
+        for (final (seat, player) in state.passedIndices.indexed)
+          PassedHandDto(
+            playerId: PlayerId(player),
+            seat: seat,
+            cards: List.unmodifiable([
+              for (final trick in state.completedTricks)
+                for (final play in trick.plays)
+                  if (play.playerIndex == player) play.card,
+            ]),
+          ),
+      ]);
 
   List<List<Card>> _withHand(MasterGameState state, int seat, List<Card> hand) {
     return List.unmodifiable([
@@ -344,6 +370,8 @@ class EventReducer implements IEventReducer {
     bool? isLeaster,
     int? leasterWinnerIndex,
     int? layingDownIndex,
+    int? passOuts,
+    List<PassedHandDto>? passedHands,
   }) {
     return MasterGameState(
       phase: phase ?? state.phase,
@@ -378,6 +406,8 @@ class EventReducer implements IEventReducer {
       isLeaster: isLeaster ?? state.isLeaster,
       leasterWinnerIndex: leasterWinnerIndex ?? state.leasterWinnerIndex,
       layingDownIndex: layingDownIndex ?? state.layingDownIndex,
+      passOuts: passOuts ?? state.passOuts,
+      passedHands: passedHands ?? state.passedHands,
     );
   }
 }

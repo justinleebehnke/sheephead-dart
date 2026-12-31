@@ -45,7 +45,7 @@ void main() {
   Future<String> signIn(String email) async {
     final account = HttpAccount(server.baseUri);
     await account.requestLink(email);
-    return (await account.verify(mailbox.code!))!;
+    return (await account.verify(mailbox.code!)).session!;
   }
 
   test('opening a match seats the player at its table', () async {

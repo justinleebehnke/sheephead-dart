@@ -11,6 +11,7 @@ List<Card> everyCardIn(PlayerViewDto view) {
   final phase = view.phase;
   return [
     ...view.hand,
+    for (final passed in view.passedHands) ...passed.cards,
     for (final opponent in view.opponents) ?opponent.cardPlayed,
     if (phase is BuryPhaseViewDto) ...phase.announcedBuryCards,
     if (phase is TrickResultPhaseViewDto) phase.cardPlayed,

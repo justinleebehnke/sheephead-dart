@@ -40,7 +40,7 @@ void main() {
   Future<String> signIn() async {
     final account = HttpAccount(server.baseUri);
     await account.requestLink('ann@example.com');
-    return (await account.verify(mailbox.code!))!;
+    return (await account.verify(mailbox.code!)).session!;
   }
 
   test('a new match has 20 hands and none played', () async {

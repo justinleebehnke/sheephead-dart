@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'account.interface.dart';
 import 'account_keeper.interface.dart';
 import 'settings_store.interface.dart';
+import 'sign_in_outcome.dart';
 
 /// Keeps the player's session on the device and knows whose it is.
 class AccountKeeper implements IAccountKeeper {
@@ -32,19 +33,33 @@ class AccountKeeper implements IAccountKeeper {
     return true;
   }
 
-  /// Follows a sign-in link's [code], if any, then signs in with the kept
-  /// session. True if the link signed the player in.
-  Future<bool> start(String? code) async {
-    final opened = code == null ? null : await _account.verify(code);
-    if (opened != null) _session.save(opened);
+  /// The code in a sign-in link, also when an email scanner has wrapped the
+  /// link in one of its own.
+  static final _code = RegExp('signIn(?:=|%3D)([0-9A-Za-z]+)');
+
+  /// Signs in with the kept session, if any.
+  Future<void> start() async {
     final session = _session.load() ?? '';
-    if (session.isNotEmpty) {
-      final answer = await _account.whoAmI(session);
-      _name.value = answer.name;
-      _email.value = answer.email;
-      if (answer.isReached && answer.email == null) _session.save('');
-    }
-    return opened != null;
+    if (session.isEmpty) return;
+    final answer = await _account.whoAmI(session);
+    // Signed in or out meanwhile: this answer is about an older session.
+    if (_session.load() != session) return;
+    _name.value = answer.name;
+    _email.value = answer.email;
+    if (answer.isReached && answer.email == null) _session.save('');
+  }
+
+  @override
+  Future<SignInOutcome> follow(String text) async {
+    final code = _code.firstMatch(text)?.group(1);
+    if (code == null) return SignInOutcome.notALink;
+    final opened = await _account.verify(code);
+    if (!opened.isReached) return SignInOutcome.unreachable;
+    final session = opened.session;
+    if (session == null) return SignInOutcome.refused;
+    _session.save(session);
+    await start();
+    return SignInOutcome.signedIn;
   }
 
   @override

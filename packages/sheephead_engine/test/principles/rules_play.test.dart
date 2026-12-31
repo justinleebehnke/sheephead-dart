@@ -2,6 +2,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:test/test.dart';
 
 import '../support/cards.dart';
+import '../support/trick_view.dart';
 
 const _me = PlayerId(0);
 const _left = PlayerId(1);
@@ -288,5 +289,35 @@ void main() {
 
     // Then
     expect((advice!.command as PlayCardCommandDto).card, card('JC'));
+  });
+
+  test('the rules AI, a defender last to a trick the picker lost, gives '
+      'nothing to the likelier partner', () {
+    // Given: across, 52% likely to be the partner against left's 18%, has it
+    // with the A♣
+    final view = trickView(
+      hand: 'AS 9S KS 10S 9H KH',
+      picker: 3,
+      trick: '9C AC KC',
+    );
+
+    // When
+    final advice = const AiFactory()
+        .createAdvisor(GameConfig.spitzer4())
+        .advise(view);
+
+    // Then
+    expect((advice!.command as PlayCardCommandDto).card.rank, Rank.nine);
+  });
+
+  test('the rules AI, as a picker secretly holding the J♦, opens with a '
+      'stronger jack', () {
+    // When
+    final advice = const AiFactory()
+        .createAdvisor(GameConfig.spitzer4())
+        .advise(trickView(hand: 'JD JS 8D AS KH 9C', picker: 0));
+
+    // Then
+    expect((advice!.command as PlayCardCommandDto).card, card('JS'));
   });
 }

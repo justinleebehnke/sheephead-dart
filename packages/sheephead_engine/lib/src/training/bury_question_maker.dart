@@ -110,6 +110,8 @@ class BuryQuestionMaker implements IChoiceQuestionMaker {
         'Every card left is trump, so a trump has to go.'
       else
         'Keep your trump: they win tricks.',
+      if (!_judge.weakest(buried, hand).every(buried.contains))
+        'Low trumps do nearly the same work, so bury the richest.',
       if (aces.isNotEmpty)
         'Keep the ${aces.join(' and ')}: an ace can win a trick of its own.',
       switch (suits.length) {

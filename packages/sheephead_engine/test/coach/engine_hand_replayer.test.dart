@@ -70,16 +70,16 @@ void main() {
 
   test('trying the AI\'s choice at one decision keeps the player\'s own '
       'later moves', () {
-    // Given: the AI's line is pick, bury, J♠ A♦ J♣ 10♦ Q♦ Q♠; the player
+    // Given: the AI's line is pick, bury, J♠ 8♦ J♣ 9♦ Q♦ Q♠; the player
     // left it at the first card and again at the third
     final moves = [
       aiLine.decisions[0].played,
       aiLine.decisions[1].played,
       play('QS'),
-      play('AD'),
+      play('8D'),
       play('QD'),
       play('JC'),
-      play('10D'),
+      play('9D'),
       play('JS'),
     ];
 
@@ -98,9 +98,9 @@ void main() {
       aiLine.decisions[0].played,
       aiLine.decisions[1].played,
       play('QS'),
-      play('AD'),
+      play('8D'),
       play('JC'),
-      play('10D'),
+      play('9D'),
       play('JS'),
       play('QD'),
     ];

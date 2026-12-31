@@ -18,6 +18,7 @@ class TableReader implements ITableReader {
     this._values,
     this._partners, {
     this.partnerOddsToTrust = 90,
+    this.suspects,
   });
 
   final GameConfig _config;
@@ -28,6 +29,12 @@ class TableReader implements ITableReader {
   /// [IPartnerReader]) reaches this percentage is treated as the partner.
   /// Chosen by simulation: trusting weaker reads cost points.
   final int partnerOddsToTrust;
+
+  /// Whose odds [partnerOddsToTrust] is judged by, when it is not the odds in
+  /// [TableReadDto.partnerEstimates]. The odds that predict people best are
+  /// not the ones that make the AI's own play strongest (2026-12-30; see
+  /// `AI_PRINCIPLES.md`).
+  final IPartnerReader? suspects;
 
   @override
   TableReadDto read(PlayerViewDto view, TrickPlayPhaseViewDto phase) {
@@ -66,7 +73,10 @@ class TableReader implements ITableReader {
     final estimates = isGoingAlone || revealedPartner != null
         ? const <PartnerEstimateDto>[]
         : _partners.estimate(view);
-    final suspected = estimates
+    final judged = suspects == null || estimates.isEmpty
+        ? estimates
+        : suspects!.estimate(view);
+    final suspected = judged
         .where((e) => e.percent >= partnerOddsToTrust)
         .firstOrNull
         ?.playerId;

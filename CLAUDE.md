@@ -422,6 +422,14 @@ crack/recrack doublers; bury-legality rules.
   the player knows from every card played): the first principle that applies
   decides. `AiKind.rules` is this principled AI; see `AI_PRINCIPLES.md` for each
   principle and the simulation evidence behind it.
+- What earlier hands of the game showed everyone (`passOuts`, `passedHands`)
+  is part of each `PlayerView`, so the AI stays stateless and hints know the
+  same. Since v21 the pick targets rise once a table has shown it is timid.
+- **"Think harder"** (`IThinkerFactory`, `src/ai/lookahead/`) is a second
+  opinion on card play: every card is played through the same imagined deals,
+  everyone playing as the hint would. It works from the `PlayerView` only, in
+  small steps (a browser has no second thread), and says how sure it is, never
+  why. It is offered wherever hints are, and does not change how the AI plays.
 - Provide a `RandomAi` baseline and a headless simulation runner (seeded) to
   benchmark any rules-based AI against random over large samples. AI changes
   should be validated by simulation, not vibes.

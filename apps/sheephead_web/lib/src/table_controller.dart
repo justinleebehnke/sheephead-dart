@@ -6,6 +6,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 import 'feedback_sender.interface.dart';
+import 'second_look.interface.dart';
 import 'game_client.interface.dart';
 import 'refusal_text.dart';
 import 'refusal_text.interface.dart';
@@ -29,6 +30,9 @@ class TableController extends ChangeNotifier {
     this.timeScale = 1,
     this.pace,
     this.feedback,
+    this.secondLook,
+    this.thinker,
+    this.thinkFor = const Duration(seconds: 5),
     this.codec = const ProtocolCodec(),
     this.refusalText = const RefusalText(TrumpEvaluator(TrumpOrders.spitzer)),
     bool areHelpsAllowed = true,
@@ -86,6 +90,7 @@ class TableController extends ChangeNotifier {
           m[key] is bool ? m[key]! as bool : fallback;
       isStealOffered = on('stealOffered', isStealOffered);
       isAutoHint = on('autoHint', isAutoHint);
+      isSecondLook = on('secondLook', isSecondLook);
       isCardGuide = on('cardGuide', isCardGuide);
       isIllegalDimmed = on('dimIllegal', isIllegalDimmed);
       _isCardTracker = on('cardTracker', _isCardTracker);
@@ -105,6 +110,7 @@ class TableController extends ChangeNotifier {
       'event': eventSeconds,
       'stealOffered': isStealOffered,
       'autoHint': isAutoHint,
+      'secondLook': isSecondLook,
       'cardGuide': isCardGuide,
       'dimIllegal': isIllegalDimmed,
       'cardTracker': _isCardTracker,
@@ -499,7 +505,52 @@ class TableController extends ChangeNotifier {
     message = null;
   }
 
+  /// Compares a move with the hint; without it, nothing is ever asked.
+  final ISecondLook? secondLook;
+
+  /// Ask "Are you sure?" before a move the hint would not make: a setting
+  /// for this player, off until asked for.
+  bool isSecondLook = false;
+
+  void toggleSecondLook() {
+    isSecondLook = !isSecondLook;
+    doubted = null;
+    _savePace();
+    notifyListeners();
+  }
+
+  /// The move held back until the player says they are sure of it.
+  CommandDto? doubted;
+
+  void thinkAgain() {
+    doubted = null;
+    message = null;
+    notifyListeners();
+  }
+
+  /// The player is sure: the move goes as it is.
+  Future<void> playDoubted() async {
+    final move = doubted;
+    if (move != null) await _send(move);
+  }
+
+  bool _isDoubtful(CommandDto move) =>
+      isSecondLook &&
+      !(move is PlayCardCommandDto && move.card == _thoughtCard) &&
+      areHelpsAllowed &&
+      !isAutopilot &&
+      (secondLook?.strays(move, _shown) ?? false);
+
   Future<void> act(CommandDto command) async {
+    if (!_isDoubtful(command)) return _send(command);
+    doubted = command;
+    message = null;
+    notifyListeners();
+  }
+
+  Future<void> _send(CommandDto command) async {
+    _stopThinking();
+    doubted = null;
     message = null;
     notifyListeners();
     // A move made during an animation waits for it to finish, then goes.
@@ -583,6 +634,7 @@ class TableController extends ChangeNotifier {
 
   void toggleBury(Card card) {
     if (!burySelection.remove(card)) burySelection.add(card);
+    doubted = null;
     message = null;
     notifyListeners();
   }
@@ -595,6 +647,86 @@ class TableController extends ChangeNotifier {
     }
     message =
         (isWatching ? null : _hintText()) ?? 'Nothing to decide right now.';
+    notifyListeners();
+  }
+
+  /// Plays a card decision out many ways, for a second opinion on the hint;
+  /// without it, none is offered.
+  final IThinker? thinker;
+
+  /// How long it may think. Slower phones try fewer ways in that time.
+  final Duration thinkFor;
+
+  /// Enough ways: more would rarely change the answer.
+  static const _enoughDeals = 100;
+
+  /// Longest it works before letting the screen draw and take taps.
+  static const _workSlice = Duration(milliseconds: 12);
+
+  bool isThinking = false;
+
+  /// Changes whenever the thinking under way is no longer wanted.
+  var _thinkingRound = 0;
+
+  /// The card it settled on, which needs no "Are you sure?".
+  Card? _thoughtCard;
+
+  /// The hint as last shown: "Think harder" is offered beside it.
+  String? _hint;
+
+  bool get canThinkHarder {
+    final phase = _shown.phase;
+    return thinker != null &&
+        areHelpsAllowed &&
+        !isWatching &&
+        !isAutopilot &&
+        !isThinking &&
+        message != null &&
+        message == _hint &&
+        _shown.isMyTurnToAct &&
+        !_shown.isLeaster &&
+        phase is TrickPlayPhaseViewDto &&
+        phase.legalCards.length > 1;
+  }
+
+  void _stopThinking() {
+    _thinkingRound++;
+    if (isThinking) message = null;
+    isThinking = false;
+    _thoughtCard = null;
+  }
+
+  Future<void> thinkHarder() async {
+    if (!canThinkHarder) return;
+    final thought = thinker!.begin(_shown);
+    if (thought == null) {
+      message = 'These cards are equal: any of them will do.';
+      notifyListeners();
+      return;
+    }
+    _stopThinking();
+    final round = _thinkingRound;
+    isThinking = true;
+    message = 'Thinking harder…';
+    notifyListeners();
+    final spent = Stopwatch()..start();
+    while (spent.elapsed < thinkFor && thought.dealsTried < _enoughDeals) {
+      // Lets the screen draw, and a tap or a new snapshot in.
+      await Future<void>.delayed(Duration.zero);
+      if (_isDisposed || round != _thinkingRound) return;
+      final slice = Stopwatch()..start();
+      do {
+        thought.step();
+      } while (slice.elapsed < _workSlice && thought.dealsTried < _enoughDeals);
+    }
+    isThinking = false;
+    final advice = thought.advice;
+    if (advice?.command case PlayCardCommandDto(:final card)) {
+      _thoughtCard = card;
+    }
+    message = advice == null
+        ? 'That took too long: no answer this time.'
+        : '${advice.summary}. ${advice.reasons.join(' ')}';
     notifyListeners();
   }
 
@@ -613,7 +745,7 @@ class TableController extends ChangeNotifier {
 
   String? _hintText() {
     final advice = _advisor.advise(_shown);
-    return advice == null
+    return _hint = advice == null
         ? null
         : 'Hint: ${advice.summary}. ${advice.reasons.join(' ')}';
   }
@@ -654,6 +786,7 @@ class TableController extends ChangeNotifier {
           'trickSeconds': trickSeconds,
           'isStealOffered': isStealOffered,
           'isAutoHint': isAutoHint,
+          'isSecondLook': isSecondLook,
           'isCardGuide': isCardGuide,
           'isIllegalDimmed': isIllegalDimmed,
           'isAutopilot': isAutopilot,
@@ -706,6 +839,8 @@ class TableController extends ChangeNotifier {
     _notePiles(view);
     if (view.phase is! BuryPhaseViewDto) burySelection.clear();
     _forgetRefusals();
+    doubted = null;
+    _stopThinking();
     _shown = view;
     _arm();
     _declineStealUnlessAsked(view);

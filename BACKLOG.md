@@ -420,6 +420,12 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 - [ ] **R.8** *Learn people's habits from archived games:* pick rates,
       leads, schmears; model the beginner opponent on them, and find hands
       where people beat the AI seats or ignored a hint and did better.
+- [x] **R.10** *Notice a timid table* (v21, 2026-12-30): after two signs that the
+      others pass good hands, the AI and the hints pick by the timid-table
+      targets. See `AI_PRINCIPLES.md`, "Noticing a timid table".
+- [x] **R.12** *Bury the richest low trump* (v23, 2026-12-31): from a hint the
+      maintainer questioned; the AI, hints and lessons share it. See
+      `AI_PRINCIPLES.md`, "Bury the richest low trump".
 - [ ] **R.9** *Triage after every version:* regenerate the review
       scenarios, run `tool/ml/triage.dart` over the flags, sort noise from
       patterns, duel the patterns.
@@ -527,9 +533,13 @@ Decided 2026-12-27: no App Store or Play Store. Players save a shortcut to the w
       version is always used.
 - [x] **N.3** A short "Add to Home Screen" tip for phone players in a browser, on the first
       screen until "Got it". Not shown at `play.sheephead.club`, the address being left.
-- [ ] **N.4** Known gap: an iPhone keeps the shortcut's storage apart from Safari's and
-      opens the emailed sign-in link in Safari, so signing in works in Safari but not
-      from the shortcut. Decided: sign in by link only, no code to type.
+- [x] **N.4** Signing in from the shortcut. An iPhone keeps the shortcut's storage apart
+      from Safari's and opens the emailed link in the browser, so the sign-in box takes
+      a pasted link. Opening a link asks before using it, so a preview, an email scanner
+      or the wrong browser no longer spends it. Still by link only, no code to type.
+      Live and checked on an iPhone 2026-12-29.
+- [x] **N.5** Opened from an iPhone's home screen, the app starts 20 points lower, clear
+      of the phone's blur under the status bar. To check on an iPhone after deploy.
 
 
 ## Epic T — Around the table: sitting out, watching, teaching, pacing
@@ -554,6 +564,21 @@ Decided 2026-12-27: no App Store or Play Store. Players save a shortcut to the w
 - [x] **T.6** *Turn timer* (table setting). Each decision has a countdown (15 s). One tap
       on "More time" extends it (to 60 s). At zero the AI acts for the player. It covers every
       decision: pick/pass, bury, steal and card play.
+- [x] **T.H1** *Ask if I stray from the hint* (2026-12-30): a player's own setting, off
+      by default. A move the hint would not make asks "Are you sure?" without
+      showing the hint. Never where hints are not allowed; an equal card never asks.
+- [x] **T.H2** *Think harder* (2026-12-30): a button beside a card-play hint plays the
+      hand out up to 100 ways in at most 5 seconds and says which card came out best, or
+      that it is a close call. Wherever hints are allowed; card play only, not picking,
+      burying or stealing. With 40 imagined deals it beat v22 by 5.7 ±1.7 a game over
+      630 games against three v22 (it imagines opponents who play as v22 does, so expect
+      less against people). In a browser engine on a laptop 100 deals took a median of
+      1.2 s on the first trick; phones not measured.
+- [ ] **T.H3** *Card play from player reports* (v22, built; awaiting the maintainer's decision,
+      as it loses 0.10 ±0.05 to beginners and gains 0.11 ±0.08 on v21):
+      schmearing by the maintainer's rules, checked by `schmear_conduct.test.dart`; a secretly lone picker opens with another
+      jack, not the J♦. See `AI_PRINCIPLES.md`. After the deploy, the daily days and
+      review scenarios must be made again as v22.
 
 ## Epic L — Learning from real players
 
@@ -566,6 +591,9 @@ Decided 2026-12-27: no App Store or Play Store. Players save a shortcut to the w
       menu: tags, a comment, and the game as the player saw it (view, the latest
       60 snapshots, settings, app version). Kept on the server
       (`POST /feedback`); the maintainer reads them with `ADMIN_TOKEN`.
+- [x] **L.1b** *Reports people remember to send* (2026-12-30): "Report this hand"
+      beside "Next hand" when a hand is over; the form opens by saying we will
+      see the hand as they did. In the table menu it is "Report a problem or idea".
 - [ ] **L.2** Feedback adds a screenshot, and the full game record (seed and
       commands) so a report replays to its exact moment.
 - [x] **L.3** *Archive finished online games* instead of discarding the
@@ -763,6 +791,10 @@ which the sim may now use.
       '{"id":"2027-01","name":"January tournament",
       "startsAt":"2027-01-09T00:00:00Z","endsAt":"2027-02-01T00:00:00Z"}'`.
       Players open "Tournament" on the home screen (signed in).
+      *Our AIs' entries* (2026-12-31): the standings always show "Our AI" and
+      "Our strongest AI", which play all 80 hands from the players' seats
+      (`TournamentAi`). Their scores are worked out once and kept, so a later
+      AI does not change them.
 
 - [ ] **K.7** *Human ranked match* (decided 2026-12-19): a separate
       ranking for play against people only. Exactly 80 hands, 4- or

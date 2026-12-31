@@ -60,7 +60,7 @@ void main() {
   Future<String> signIn() async {
     final account = HttpAccount(server.baseUri);
     await account.requestLink('ann@example.com');
-    return (await account.verify(mailbox.code!))!;
+    return (await account.verify(mailbox.code!)).session!;
   }
 
   Future<void> upload({
@@ -341,7 +341,7 @@ void main() {
       addTearDown(own.close);
       final account = HttpAccount(own.baseUri);
       await account.requestLink('ann@example.com');
-      final session = (await account.verify(mail.code!))!;
+      final session = (await account.verify(mail.code!)).session!;
       final ownDaily = HttpDailyMatch(own.baseUri);
       for (final date in ['2026-12-07', '2026-12-08', '2026-12-09']) {
         clock.time = DateTime.parse('${date}T18:00:00Z');

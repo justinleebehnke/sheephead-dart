@@ -182,6 +182,16 @@ class ProtocolCodec implements IProtocolCodec {
     'isISittingOut': view.isISittingOut,
     'isCountingAidAllowed': view.isCountingAidAllowed,
     if (view.myBury.isNotEmpty) 'myBury': _encodeCards(view.myBury),
+    if (view.passOuts > 0) 'passOuts': view.passOuts,
+    if (view.passedHands.isNotEmpty)
+      'passedHands': [
+        for (final p in view.passedHands)
+          {
+            'id': p.playerId.value,
+            'seat': p.seat,
+            'cards': _encodeCards(p.cards),
+          },
+      ],
     if (view.revealed case final r?)
       'revealed': {
         'hands': [
@@ -242,6 +252,15 @@ class ProtocolCodec implements IProtocolCodec {
           : _bool(map['isISittingOut']),
       // Absent from older servers, which had no such setting: allowed.
       myBury: map['myBury'] == null ? const [] : _cards(map['myBury']),
+      // Absent from older servers, and until there is something to tell.
+      passOuts: map['passOuts'] == null ? 0 : _int(map['passOuts']),
+      passedHands: [
+        for (final p
+            in map['passedHands'] == null
+                ? const <Object?>[]
+                : _list(map['passedHands']))
+          _decodePassedHand(p),
+      ],
       isCountingAidAllowed: map['isCountingAidAllowed'] == null
           ? true
           : _bool(map['isCountingAidAllowed']),
@@ -250,6 +269,15 @@ class ProtocolCodec implements IProtocolCodec {
           : _decodeRevealed(map['revealed']),
     );
   });
+
+  PassedHandDto _decodePassedHand(Object? json) {
+    final map = _map(json);
+    return PassedHandDto(
+      playerId: _player(map['id']),
+      seat: _int(map['seat']),
+      cards: _cards(map['cards']),
+    );
+  }
 
   RevealedCardsDto _decodeRevealed(Object? json) {
     final map = _map(json);

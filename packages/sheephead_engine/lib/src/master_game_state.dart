@@ -1,4 +1,5 @@
 import 'card.dart';
+import 'passed_hand.dto.dart';
 import 'trick_play.dart';
 import 'tricks_taken.dart';
 
@@ -60,6 +61,8 @@ class MasterGameState {
     this.isLeaster = false,
     this.leasterWinnerIndex,
     this.layingDownIndex,
+    this.passOuts = 0,
+    this.passedHands = const [],
   });
 
   final InternalPhase phase;
@@ -116,4 +119,10 @@ class MasterGameState {
   /// This seat laid down: it is certain to take every remaining trick, and
   /// the engine is playing the rest of the hand.
   final int? layingDownIndex;
+
+  /// Hands this game that everyone passed.
+  final int passOuts;
+
+  /// Every hand passed and then played out this game, oldest first.
+  final List<PassedHandDto> passedHands;
 }

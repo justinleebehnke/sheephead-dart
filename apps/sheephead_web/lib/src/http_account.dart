@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import 'account.interface.dart';
+import 'opened_session.dto.dart';
 import 'who_am_i.dto.dart';
 
 /// Signs in through the server's `/login`, `/login/verify` and `/me`.
@@ -17,12 +18,20 @@ class HttpAccount implements IAccount {
       (await _post('/login', {'email': email}))?.statusCode == 200;
 
   @override
-  Future<String?> verify(String code) async {
+  Future<OpenedSessionDto> verify(String code) async {
     final response = await _post('/login/verify', {'code': code});
-    if (response?.statusCode != 200) return null;
+    if (response?.statusCode == 403) {
+      return const OpenedSessionDto(isReached: true);
+    }
+    if (response?.statusCode != 200) {
+      return const OpenedSessionDto(isReached: false);
+    }
     return switch (jsonDecode(response!.body)) {
-      {'session': final String session} => session,
-      _ => null,
+      {'session': final String session} => OpenedSessionDto(
+        isReached: true,
+        session: session,
+      ),
+      _ => const OpenedSessionDto(isReached: false),
     };
   }
 

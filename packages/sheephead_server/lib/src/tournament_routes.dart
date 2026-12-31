@@ -82,7 +82,7 @@ class TournamentRoutes implements IRoutes {
             for (final row in _tables.standings(email))
               {
                 'place': row.place,
-                'name': _names.nameFor(row.email) ?? _unnamed,
+                'name': row.aiName ?? _names.nameFor(row.email) ?? _unnamed,
                 'played': row.played,
                 'points': row.points,
                 'isMe': row.isMe,

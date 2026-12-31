@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' hide Card;
 import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_web/src/account_keeper.interface.dart';
+import 'package:sheephead_web/src/sign_in_outcome.dart';
 import 'package:sheephead_web/src/daily_match.dto.dart';
 import 'package:sheephead_web/src/daily_match.interface.dart';
 import 'package:sheephead_web/src/costly_moment_tile.dart';
@@ -116,6 +117,8 @@ class _FakeKeeper implements IAccountKeeper {
   String? get session => email.value == null ? null : 's1';
   @override
   Future<bool> requestLink(String email) async => true;
+  @override
+  Future<SignInOutcome> follow(String link) async => SignInOutcome.refused;
   @override
   void signOut() {}
 }

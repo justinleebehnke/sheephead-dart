@@ -18,6 +18,8 @@ import 'tournament.interface.dart';
 import 'ranked_match.interface.dart';
 import 'learner_book.dart';
 import 'http_feedback_sender.dart';
+import 'second_look.dart';
+import 'second_look.interface.dart';
 import 'http_lobby.dart';
 import 'http_scenario_review.dart';
 import 'http_server_info.dart';
@@ -113,6 +115,8 @@ class GameFactory {
       ais.createAdvisor(config),
       pace: _pace,
       feedback: HttpFeedbackSender(server),
+      secondLook: _secondLook(config),
+      thinker: _thinker(config),
     );
     for (final opponent in opponents) {
       opponent.onChanged();
@@ -153,6 +157,8 @@ class GameFactory {
       ais.createAdvisor(config),
       pace: _pace,
       feedback: HttpFeedbackSender(server),
+      secondLook: _secondLook(config),
+      thinker: _thinker(config),
     );
     for (final opponent in opponents) {
       opponent.onChanged();
@@ -202,6 +208,15 @@ class GameFactory {
     return (controller: controller, decided: client.decided);
   }
 
+  static IThinker _thinker(GameConfig config) => const ThinkerFactory(
+    AiFactory(),
+  ).create(config, seed: Random().nextInt(1 << 31));
+
+  static ISecondLook _secondLook(GameConfig config) {
+    const ais = AiFactory();
+    return SecondLook(ais.createAdvisor(config), ais.createEqualCards(config));
+  }
+
   IScenarioReview scenarioReview() => HttpScenarioReview(server);
 
   IServerInfo serverInfo() => HttpServerInfo(server);
@@ -229,6 +244,8 @@ class GameFactory {
       tableCode: code.trim().toUpperCase(),
       pace: _pace,
       feedback: HttpFeedbackSender(server),
+      secondLook: _secondLook(GameConfig.spitzer4()),
+      thinker: _thinker(GameConfig.spitzer4()),
     );
   }
 

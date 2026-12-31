@@ -11,8 +11,12 @@ import 'card_values.interface.dart';
 /// others of being the partner and holds back their points. An equal card
 /// is a trump worth the same points with no unseen card ranked between it
 /// and the J♦ (e.g. the J♥ in the same hand), so the swap costs nothing.
-/// Swapping for a weaker or stronger trump lost to beginners and older AIs
-/// in duels (2026-12-08), so the J♦ is led then.
+/// Swapping for a weaker or stronger trump on any trick lost to beginners
+/// and older AIs in duels (2026-12-08), so the J♦ is led then.
+///
+/// On the first trick any other jack will do (v22): opening with the J♦ told
+/// the whole table the picker is alone, and players noticed. It costs next
+/// to nothing; see `AI_PRINCIPLES.md`.
 class KeepPartnerCardHidden implements IAdvisor {
   const KeepPartnerCardHidden(this._inner, this._values, this._partnerCard);
 
@@ -32,7 +36,7 @@ class KeepPartnerCardHidden implements IAdvisor {
     if (chosen is! PlayCardCommandDto || chosen.card != _partnerCard) {
       return advice;
     }
-    final card = _equalCard(view, phase);
+    final card = _equalCard(view, phase) ?? _openingJack(view, phase);
     if (card == null) return advice;
     return AdviceDto(
       command: PlayCardCommandDto(playerId: view.id, card: card),
@@ -41,9 +45,20 @@ class KeepPartnerCardHidden implements IAdvisor {
         'As picker, lead trump to pull the defenders\' trump.',
         'Keep the ${_partnerCard.label} hidden and lead the ${card.label} '
             'instead: while nobody has seen it, the defenders can\'t be sure '
-            'you are alone, so they hold back their points.',
+            'you are alone, and may hold back their points.',
       ],
     );
+  }
+
+  /// The lowest other jack to open the hand with; null after the first
+  /// trick, or once the blind was stolen (the picker is a defender then).
+  Card? _openingJack(PlayerViewDto view, TrickPlayPhaseViewDto phase) {
+    if (phase.history.isNotEmpty || view.isIRobbed) return null;
+    final jacks = [
+      for (final c in phase.legalCards)
+        if (c.rank == Rank.jack && c != _partnerCard) c,
+    ];
+    return jacks.isEmpty ? null : _values.weakest(jacks);
   }
 
   /// A legal trump equal to the partner card, the nearest in rank; or null.

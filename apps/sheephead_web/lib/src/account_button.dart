@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'account_keeper.interface.dart';
 import 'name_dialog.dart';
+import 'sign_in_outcome.dart';
+import 'sign_in_problem.dart';
+import 'signed_in_welcome.dart';
 
 /// The top bar's account icon: signs in by email link, or shows who is
 /// signed in and signs out.
@@ -9,6 +12,14 @@ class AccountButton extends StatelessWidget {
   const AccountButton(this._keeper, {super.key});
 
   final IAccountKeeper _keeper;
+
+  Future<void> _signIn(BuildContext context) async {
+    final signedIn = await showDialog<bool>(
+      context: context,
+      builder: (_) => _SignInDialog(_keeper),
+    );
+    if (signedIn == true && context.mounted) showSignedIn(context, _keeper);
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<String?>(
@@ -18,10 +29,7 @@ class AccountButton extends StatelessWidget {
             key: const Key('sign-in'),
             tooltip: 'Sign in',
             icon: const Icon(Icons.person_outline),
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => _SignInDialog(_keeper),
-            ),
+            onPressed: () => _signIn(context),
           )
         : PopupMenuButton<_Choice>(
             key: const Key('account'),
@@ -66,9 +74,16 @@ class _SignInDialogState extends State<_SignInDialog> {
   String? _sentTo;
   var _failed = false;
 
+  /// A link is pasted when the email opens in another browser than this one,
+  /// as it always does for the app on an iPhone's home screen.
+  final _link = TextEditingController();
+  var _isPasting = false;
+  String? _linkProblem;
+
   @override
   void dispose() {
     _email.dispose();
+    _link.dispose();
     super.dispose();
   }
 
@@ -84,24 +99,66 @@ class _SignInDialogState extends State<_SignInDialog> {
     });
   }
 
+  Future<void> _follow() async {
+    setState(() => _isSending = true);
+    final outcome = await widget._keeper.follow(_link.text);
+    if (!mounted) return;
+    if (outcome == SignInOutcome.signedIn) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() {
+      _isSending = false;
+      _linkProblem = signInProblem(outcome);
+    });
+  }
+
+  Widget _pasteLink(String? sentTo) => AlertDialog(
+    scrollable: true,
+    title: Text(sentTo == null ? 'Paste your link' : 'Check your email'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          sentTo == null
+              ? 'Copy the sign-in link from the email and paste it here.'
+              : 'We sent a sign-in link to $sentTo. It works once, for 15 '
+                    'minutes. Tap it, or copy it and paste it here.',
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const Key('pasted-link'),
+          controller: _link,
+          keyboardType: TextInputType.url,
+          autocorrect: false,
+          decoration: InputDecoration(
+            labelText: 'Sign-in link',
+            errorText: _linkProblem,
+            errorMaxLines: 3,
+          ),
+          onSubmitted: (_) => _isSending ? null : _follow(),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Close'),
+      ),
+      FilledButton(
+        onPressed: _isSending ? null : _follow,
+        child: const Text('Sign in'),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final sentTo = _sentTo;
-    if (sentTo != null) {
-      return AlertDialog(
-        title: const Text('Check your email'),
-        content: Text(
-          'We sent a sign-in link to $sentTo. It works once, for 15 minutes.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
-          ),
-        ],
-      );
-    }
+    if (sentTo != null || _isPasting) return _pasteLink(sentTo);
     return AlertDialog(
+      scrollable: true,
       title: const Text('Sign in'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -129,6 +186,10 @@ class _SignInDialogState extends State<_SignInDialog> {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => setState(() => _isPasting = true),
+          child: const Text('I have a link'),
         ),
         FilledButton(
           onPressed: _isSending ? null : _send,

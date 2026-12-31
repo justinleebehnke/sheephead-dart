@@ -59,7 +59,10 @@ import 'principles/picker_leads_high_trump.dart';
 import 'principles/picker_takes_a_trick.dart';
 import 'principles/principled_play_advisor.dart';
 import 'principles/safe_schmear.dart';
+import 'principles/schmear_to_likely_partner.dart';
 import 'principles/table_reader.dart';
+import 'principles/table_reader.interface.dart';
+import 'principles/timid_table_reader.dart';
 import 'principles/throw_cheapest.dart';
 import 'principles/win_cheaply.dart';
 import 'blundering_ai.dart';
@@ -132,8 +135,11 @@ class AiFactory implements IAiFactory {
     play: _play(config),
   );
 
-  IAdvisor _pick(GameConfig config) =>
-      CountPickAdvisor(_counter(config), config.partnerCard);
+  IAdvisor _pick(GameConfig config) => CountPickAdvisor(
+    _counter(config),
+    config.partnerCard,
+    TimidTableReader(_counter(config)),
+  );
 
   IPickCounter _counter(GameConfig config) =>
       PickCounter(config, TrumpEvaluator(config.trumpOrder));
@@ -148,9 +154,9 @@ class AiFactory implements IAiFactory {
   IAdvisor _learnedPlay(GameConfig config) {
     final trump = TrumpEvaluator(config.trumpOrder);
     final values = CardValues(trump, TrickResolver(trump));
-    final partners = PartnerReader(config, values);
+    final partners = PartnerReader.forNetwork(config, values);
     return LearnedPlayAdvisor(
-      TableReader(config, values, partners),
+      TableReader(config, values, partners, partnerOddsToTrust: 90),
       PlayEncoder(config, partners),
       _strongestNetwork,
     );
@@ -179,7 +185,7 @@ class AiFactory implements IAiFactory {
     // Trumping in for a friend, it uses a trump nothing out can beat when it
     // holds one (v18).
     // Finally the hint names every card equal to the one chosen.
-    final reader = TableReader(config, values, PartnerReader(config, values));
+    final reader = _tableReader(config, values);
     return NameEqualCards(
       TrumpInSure(
         KeepTopTrump(
@@ -209,40 +215,54 @@ class AiFactory implements IAiFactory {
     );
   }
 
+  /// Whom to schmear to is judged by the odds people are shown.
+  ITableReader _tableReader(GameConfig config, CardValues values) =>
+      TableReader(
+        config,
+        values,
+        PartnerReader(config, values),
+        suspects: PartnerReader.forNetwork(config, values),
+      );
+
   /// Order matters: the first principle that applies decides the card.
   IAdvisor _principled(GameConfig config, CardValues values, CardNames names) {
-    return PrincipledPlayAdvisor(
-      TableReader(config, values, PartnerReader(config, values)),
-      [
-        const OnlyCard(),
-        LeasterPlay(values),
-        // Leading.
-        PickerCashesAcesWhenEnemiesOut(values),
-        PickerCashesBoss(values),
-        PickerLeadsJack(values),
-        PickerLeadsHighTrump(values),
-        PartnerLeadsTrump(values),
-        LeadFriendsThrow(values),
-        DefenderLeadsLateTrump(values),
-        LeadAceIntoBarePicker(values),
-        LeadFailAce(values),
-        DefenderLeadsFail(values, names),
-        DefenderLeadsTrump(values),
-        LeadCheapest(values, names),
-        // Following.
-        // A picker with no trick yet takes a sure one, even from a friend.
-        PickerTakesATrick(values),
-        // Thou shalt not risk thine only schmear: a defender schmears only
-        // to a friend at most 30% likely to be the hidden partner.
-        SafeSchmear(values, names, isTrumpCounted: true, partnerDoubtLimit: 30),
-        TrumpInForFriend(values),
-        CoverFriend(values, isTrumpCounted: true),
-        GiveLittleToFriend(values, names),
-        DefenderTrumpsHigh(values),
-        WinCheaply(values),
-        ShedFewestTrumpPoints(values),
-        ThrowCheapest(values, names, isStopperKept: true),
-      ],
-    );
+    return PrincipledPlayAdvisor(_tableReader(config, values), [
+      const OnlyCard(),
+      LeasterPlay(values),
+      // Leading.
+      PickerCashesAcesWhenEnemiesOut(values),
+      PickerCashesBoss(values),
+      PickerLeadsJack(values),
+      PickerLeadsHighTrump(values),
+      PartnerLeadsTrump(values),
+      LeadFriendsThrow(values),
+      DefenderLeadsLateTrump(values),
+      LeadAceIntoBarePicker(values),
+      LeadFailAce(values),
+      DefenderLeadsFail(values, names),
+      DefenderLeadsTrump(values),
+      LeadCheapest(values, names),
+      // Following.
+      // A picker with no trick yet takes a sure one, even from a friend.
+      PickerTakesATrick(values),
+      // A defender never schmears to the player likelier to be the hidden
+      // partner, once the odds are 20 points apart, and trusts the other
+      // behind them up to 70% (v22).
+      SafeSchmear(
+        values,
+        names,
+        isTrumpCounted: true,
+        partnerDoubtLimit: 70,
+        likelierPartnerGap: 20,
+      ),
+      SchmearToLikelyPartner(values, names),
+      TrumpInForFriend(values),
+      CoverFriend(values, isTrumpCounted: true),
+      GiveLittleToFriend(values, names),
+      DefenderTrumpsHigh(values),
+      WinCheaply(values),
+      ShedFewestTrumpPoints(values),
+      ThrowCheapest(values, names, isStopperKept: true),
+    ]);
   }
 }

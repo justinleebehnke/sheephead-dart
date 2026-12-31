@@ -82,20 +82,32 @@ class _FakeClock implements IClock {
   DateTime now() => time;
 }
 
+class _FakeAi implements ITournamentAi {
+  const _FakeAi(this.name, this.scored);
+  @override
+  final String name;
+  final int scored;
+  @override
+  int points(TournamentDto tournament) => scored;
+}
+
 void main() {
   late _FakeRegistry registry;
   late MemoryRecordStore store;
   late _FakeDesk desk;
   late _FakeClock clock;
   late TournamentTables tables;
+  var ais = const [_FakeAi('AI', 3)];
 
-  TournamentTables build() => TournamentTables(registry, store, desk, clock);
+  TournamentTables build() =>
+      TournamentTables(registry, store, desk, clock, ais);
 
   setUp(() {
     registry = _FakeRegistry();
     store = MemoryRecordStore();
     desk = _FakeDesk();
     clock = _FakeClock();
+    ais = const [_FakeAi('AI', 3)];
     tables = build();
   });
 
@@ -276,7 +288,7 @@ void main() {
   group('the standings', () {
     List<(int, String, int, int, bool)> rowsOf(String email) => [
       for (final r in tables.standings(email))
-        (r.place, r.email, r.played, r.points, r.isMe),
+        (r.place, r.aiName ?? r.email, r.played, r.points, r.isMe),
     ];
 
     test('those who played every hand lead, each group by points, equal '
@@ -296,13 +308,14 @@ void main() {
       expect(rows, [
         (1, 'ann@example.com', 4, 4, false),
         (1, 'bob@example.com', 4, 4, false),
-        (3, 'cal@example.com', 1, 9, false),
-        (4, 'dee@example.com', 1, 2, true),
+        (3, 'AI', 4, 3, false),
+        (4, 'cal@example.com', 1, 9, false),
+        (5, 'dee@example.com', 1, 2, true),
       ]);
     });
 
     test('shows the top ten, and the player with those either side', () async {
-      // Given: 13 players, p00 best … p12 worst
+      // Given: 13 players, p00 best … p12 worst, all behind the AI
       for (var i = 0; i < 13; i++) {
         await finishHand('p${'$i'.padLeft(2, '0')}@example.com', 20 - i);
       }
@@ -311,7 +324,39 @@ void main() {
       final rows = rowsOf('p12@example.com');
 
       // Then
-      expect(rows.map((r) => r.$1), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13]);
+      expect(rows.map((r) => r.$1), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14]);
+    });
+
+    test('hold the AI, even before anyone has played', () {
+      // Then
+      expect(rowsOf('ann@example.com'), [(1, 'AI', 4, 3, false)]);
+    });
+
+    test('hold every AI, each by its own name and points', () {
+      // Given
+      ais = const [_FakeAi('AI', 3), _FakeAi('Strongest', 5)];
+      tables = build();
+
+      // Then
+      expect(rowsOf('ann@example.com'), [
+        (1, 'Strongest', 4, 5, false),
+        (2, 'AI', 4, 3, false),
+      ]);
+    });
+
+    test('show the AI however far down it is', () async {
+      // Given: twelve players finish ahead of the AI
+      desk.tournament = _FakeDesk.tournamentOf('jan', 1);
+      for (var i = 0; i < 12; i++) {
+        await finishHand('p${'$i'.padLeft(2, '0')}@example.com', 20 - i);
+      }
+
+      // When
+      final rows = rowsOf('p00@example.com');
+
+      // Then
+      expect(rows, hasLength(11));
+      expect(rows.last, (13, 'AI', 1, 3, false));
     });
   });
 }

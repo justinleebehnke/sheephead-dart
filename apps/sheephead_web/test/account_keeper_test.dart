@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sheephead_web/src/account.interface.dart';
 import 'package:sheephead_web/src/account_keeper.dart';
+import 'package:sheephead_web/src/opened_session.dto.dart';
 import 'package:sheephead_web/src/settings_store.interface.dart';
+import 'package:sheephead_web/src/sign_in_outcome.dart';
 import 'package:sheephead_web/src/who_am_i.dto.dart';
 
 class _FakeAccount implements IAccount {
@@ -16,7 +20,10 @@ class _FakeAccount implements IAccount {
   }
 
   @override
-  Future<String?> verify(String code) async => code == 'good' ? 's1' : null;
+  Future<OpenedSessionDto> verify(String code) async => OpenedSessionDto(
+    isReached: isReachable,
+    session: isReachable && code == 'good' ? 's1' : null,
+  );
 
   @override
   Future<WhoAmIDto> whoAmI(String session) async => WhoAmIDto(
@@ -42,13 +49,89 @@ class _FakeStore implements ISettingsStore {
   void save(String json) => saved = json;
 }
 
+const _good = 'https://sheephead.club/?signIn=good';
+
+/// Answers whose session it is only when told to.
+class _SlowAccount extends _FakeAccount {
+  final answer = Completer<WhoAmIDto>();
+
+  @override
+  Future<WhoAmIDto> whoAmI(String session) =>
+      session == 'old' ? answer.future : super.whoAmI(session);
+}
+
 void main() {
+  test('a link is found in whatever was copied around it, or wrapped by an '
+      'email scanner', () async {
+    for (final pasted in [
+      ' $_good\n',
+      'Follow this link to sign in to Sheephead:\n\n$_good\n\nIt works once',
+      'https://scan.example/?url=https%3A%2F%2Fsheephead.club%2F%3FsignIn%3Dgood&x=1',
+    ]) {
+      // When
+      final outcome = await AccountKeeper(
+        _FakeAccount(),
+        _FakeStore(),
+      ).follow(pasted);
+
+      // Then
+      expect(outcome, SignInOutcome.signedIn, reason: pasted);
+    }
+  });
+
+  test('text with no sign-in link in it is not one', () async {
+    // When
+    final outcome = await AccountKeeper(
+      _FakeAccount(),
+      _FakeStore(),
+    ).follow('https://sheephead.club/?t=ABCD');
+
+    // Then
+    expect(outcome, SignInOutcome.notALink);
+  });
+
+  test('a link followed while the server cannot be reached may be tried '
+      'again', () async {
+    // Given
+    final account = _FakeAccount()..isReachable = false;
+    final keeper = AccountKeeper(account, _FakeStore());
+    final first = await keeper.follow(_good);
+
+    // When
+    account.isReachable = true;
+    final second = await keeper.follow(_good);
+
+    // Then
+    expect(first, SignInOutcome.unreachable);
+    expect(second, SignInOutcome.signedIn);
+  });
+
+  test(
+    'a late answer about an older session does not undo a sign-in',
+    () async {
+      // Given
+      final account = _SlowAccount();
+      final store = _FakeStore('old');
+      final keeper = AccountKeeper(account, store);
+      final starting = keeper.start();
+      await keeper.follow(_good);
+
+      // When
+      account.answer.complete(const WhoAmIDto(isReached: true));
+      await starting;
+
+      // Then
+      expect(keeper.email.value, 'ann@example.com');
+      expect(store.saved, 's1');
+    },
+  );
+
   test('with nothing kept and no link, nobody is signed in', () async {
     // Given
     final keeper = AccountKeeper(_FakeAccount(), _FakeStore());
 
     // When
-    await keeper.start(null);
+    await keeper.start();
 
     // Then
     expect(keeper.email.value, isNull);
@@ -62,10 +145,10 @@ void main() {
       final keeper = AccountKeeper(_FakeAccount(), store);
 
       // When
-      final signedIn = await keeper.start('good');
+      final outcome = await keeper.follow(_good);
 
       // Then
-      expect(signedIn, isTrue);
+      expect(outcome, SignInOutcome.signedIn);
       expect(keeper.email.value, 'ann@example.com');
       expect(store.saved, 's1');
     },
@@ -79,7 +162,7 @@ void main() {
     );
 
     // When
-    await keeper.start(null);
+    await keeper.start();
 
     // Then
     expect(keeper.name.value, 'Ann');
@@ -89,7 +172,7 @@ void main() {
       'nothing', () async {
     // Given
     final keeper = AccountKeeper(_FakeAccount(), _FakeStore('s1'));
-    await keeper.start(null);
+    await keeper.start();
 
     // When
     final taken = await keeper.chooseName('Grandma Ann');
@@ -106,7 +189,7 @@ void main() {
       _FakeAccount()..name = 'Ann',
       _FakeStore('s1'),
     );
-    await keeper.start(null);
+    await keeper.start();
 
     // When
     keeper.signOut();
@@ -120,7 +203,7 @@ void main() {
     final keeper = AccountKeeper(_FakeAccount(), _FakeStore('s1'));
 
     // When
-    await keeper.start(null);
+    await keeper.start();
 
     // Then
     expect(keeper.email.value, 'ann@example.com');
@@ -134,10 +217,13 @@ void main() {
       final keeper = AccountKeeper(_FakeAccount(), store);
 
       // When
-      final signedIn = await keeper.start('stale');
+      await keeper.start();
+      final outcome = await keeper.follow(
+        'https://sheephead.club/?signIn=stale',
+      );
 
       // Then
-      expect(signedIn, isFalse);
+      expect(outcome, SignInOutcome.refused);
       expect(keeper.email.value, 'ann@example.com');
     },
   );
@@ -148,7 +234,7 @@ void main() {
     final keeper = AccountKeeper(_FakeAccount(), store);
 
     // When
-    await keeper.start(null);
+    await keeper.start();
 
     // Then
     expect(keeper.email.value, isNull);
@@ -172,7 +258,7 @@ void main() {
     // Given
     final store = _FakeStore();
     final keeper = AccountKeeper(_FakeAccount(), store);
-    await keeper.start('good');
+    await keeper.follow(_good);
 
     // When
     keeper.signOut();
@@ -189,7 +275,7 @@ void main() {
     final keeper = AccountKeeper(_FakeAccount()..isReachable = false, store);
 
     // When
-    await keeper.start(null);
+    await keeper.start();
 
     // Then
     expect(keeper.email.value, isNull);
@@ -204,7 +290,7 @@ void main() {
       final before = keeper.session;
 
       // When
-      await keeper.start('good');
+      await keeper.follow(_good);
 
       // Then
       expect(before, isNull);

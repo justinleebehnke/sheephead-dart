@@ -50,10 +50,16 @@ class TournamentStandingRowDto {
     required this.played,
     required this.points,
     required this.isMe,
+    this.aiName,
   });
   final int place;
+
+  /// Empty for an AI.
   final String email;
   final int played;
   final int points;
   final bool isMe;
+
+  /// The AI's name when this is one of our AIs' own entries, else null.
+  final String? aiName;
 }

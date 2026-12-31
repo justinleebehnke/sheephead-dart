@@ -109,7 +109,7 @@ class TableScreen extends StatelessWidget {
                   itemBuilder: (_) => [
                     PopupMenuItem(
                       value: () => _showFeedback(context, controller),
-                      child: const Text('Send feedback'),
+                      child: const Text('Report a problem or idea'),
                     ),
                     PopupMenuItem(
                       key: const Key('table-key'),
@@ -121,6 +121,12 @@ class TableScreen extends StatelessWidget {
                         value: controller.toggleAutoHint,
                         checked: controller.isAutoHint,
                         child: const Text('Hint automatically'),
+                      ),
+                    if (controller.areHelpsAllowed)
+                      CheckedPopupMenuItem(
+                        value: controller.toggleSecondLook,
+                        checked: controller.isSecondLook,
+                        child: const Text('Ask if I stray from the hint'),
                       ),
                     CheckedPopupMenuItem(
                       value: controller.toggleStealOffers,
@@ -259,7 +265,13 @@ class TableScreen extends StatelessWidget {
                           // Everything else keeps its size; the table
                           // takes what is left, and fits itself to it.
                           Expanded(child: table),
-                          _MessageBar(controller.message),
+                          _MessageBar(
+                            controller.message,
+                            isThinking: controller.isThinking,
+                            onThinkHarder: controller.canThinkHarder
+                                ? controller.thinkHarder
+                                : null,
+                          ),
                           _ActionPanel(controller: controller),
                           if (view.revealed case final revealed?)
                             _Revealed(
@@ -388,8 +400,16 @@ class _InfoLine extends StatelessWidget {
 /// A hint or refusal in one line of fixed height, so the table never jumps;
 /// tap it to read the whole thing.
 class _MessageBar extends StatelessWidget {
-  const _MessageBar(this.message);
+  const _MessageBar(
+    this.message, {
+    this.isThinking = false,
+    this.onThinkHarder,
+  });
   final String? message;
+  final bool isThinking;
+
+  /// Set beside a hint that a second opinion can be asked on.
+  final VoidCallback? onThinkHarder;
 
   @override
   Widget build(BuildContext context) {
@@ -429,7 +449,22 @@ class _MessageBar extends StatelessWidget {
                             style: const TextStyle(color: Colors.black87),
                           ),
                         ),
-                        const Icon(Icons.open_in_full, size: 16),
+                        if (isThinking)
+                          const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        else
+                          const Icon(Icons.open_in_full, size: 16),
+                        if (onThinkHarder != null)
+                          TextButton(
+                            onPressed: onThinkHarder,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.only(left: 10),
+                              minimumSize: const Size(0, 34),
+                            ),
+                            child: const Text('Think harder'),
+                          ),
                       ],
                     ),
                   ),
@@ -1325,7 +1360,15 @@ void _showFeedback(BuildContext context, TableController controller) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Send feedback', style: Theme.of(sheet).textTheme.titleMedium),
+            Text(
+              'Report a problem or idea',
+              style: Theme.of(sheet).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'We\'ll see this hand just as you did, so there\'s no need to '
+              'describe the cards. Just say what bothered you.',
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -1353,8 +1396,8 @@ void _showFeedback(BuildContext context, TableController controller) {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Sent with it: the game as you see it right now, the latest '
-              'moves, your settings and the app version.',
+              'Sent with it: your view of the game, the latest moves, your '
+              'settings and the app version.',
               style: TextStyle(fontSize: 12, color: Colors.black54),
             ),
             const SizedBox(height: 8),
@@ -1706,6 +1749,7 @@ class _ActionPanel extends StatelessWidget {
     final me = controller.isWatching ? null : id;
     final myTurn = view.isMyTurnToAct;
     final (String prompt, List<Widget> buttons) = switch (view.phase) {
+      _ when controller.doubted != null => _doubt(controller.doubted!),
       PickPhaseViewDto() when myTurn => (
         'Would you like to pick?',
         [
@@ -1751,15 +1795,18 @@ class _ActionPanel extends StatelessWidget {
       ),
       LeasterResultPhaseViewDto() => (
         '',
-        [_button('Next hand', controller.proceed)],
+        [_button('Next hand', controller.proceed), ..._report(context)],
       ),
       HandResultPhaseViewDto() => (
         '',
-        [_button('Next hand', controller.proceed)],
+        [_button('Next hand', controller.proceed), ..._report(context)],
       ),
       GameResultPhaseViewDto() => (
         'Thanks for playing!',
-        [_button('Back to the lobby', () => Navigator.of(context).maybePop())],
+        [
+          _button('Back to the lobby', () => Navigator.of(context).maybePop()),
+          ..._report(context),
+        ],
       ),
       // The glow on the seat says who the game waits on.
       _ => ('', <Widget>[]),
@@ -1776,11 +1823,48 @@ class _ActionPanel extends StatelessWidget {
               style: const TextStyle(color: Colors.white, fontSize: 16),
             ),
           const SizedBox(height: 6),
-          Wrap(spacing: 8, children: buttons),
+          Wrap(alignment: WrapAlignment.center, spacing: 8, children: buttons),
         ],
       ),
     );
   }
+
+  /// The hint would do something else. It isn't shown (the Hint button is
+  /// there for that), so the player can find it themselves.
+  (String, List<Widget>) _doubt(CommandDto move) {
+    final (String about, String go) = switch (move) {
+      PlayCardCommandDto(:final card) => ('about the ${card.label}', 'Play it'),
+      BuryCommandDto(chop: true) => ('about going alone', 'Go alone'),
+      BuryCommandDto() => ('about burying these two', 'Bury them'),
+      PickCommandDto() => ('you want to pick', 'Pick'),
+      PassCommandDto() => ('you want to pass', 'Pass'),
+      StealCommandDto() => ('you want to steal', 'Steal'),
+      DeclineStealCommandDto() => ('you want to decline', 'Decline'),
+    };
+    return (
+      'Are you sure $about? The hint differs.',
+      [
+        _button('Think again', controller.thinkAgain),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+          onPressed: controller.playDoubted,
+          child: Text(go),
+        ),
+      ],
+    );
+  }
+
+  /// Asked when the hand is over: an odd play is still fresh, and nothing
+  /// is waiting on the player.
+  List<Widget> _report(BuildContext context) => [
+    if (controller.feedback != null)
+      TextButton.icon(
+        style: TextButton.styleFrom(foregroundColor: Colors.white),
+        icon: const Icon(Icons.flag_outlined),
+        label: const Text('Report this hand'),
+        onPressed: () => _showFeedback(context, controller),
+      ),
+  ];
 
   (String, List<Widget>) _bury(BuryPhaseViewDto phase) {
     final selected = controller.burySelection.toList();

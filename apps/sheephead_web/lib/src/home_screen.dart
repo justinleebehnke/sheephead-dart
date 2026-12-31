@@ -5,7 +5,6 @@ import 'package:sheephead_engine/sheephead_engine.dart'
     show AiKind, AllPassRule, GameEndRule;
 
 import 'account_button.dart';
-import 'name_dialog.dart';
 import 'account_keeper.interface.dart';
 import 'badge_strip.dart';
 import 'daily_history_screen.dart';
@@ -17,6 +16,8 @@ import 'game_factory.dart';
 import 'lobby.interface.dart';
 import 'server_about.dto.dart';
 import 'settings_store.interface.dart';
+import 'sign_in_link_dialog.dart';
+import 'signed_in_welcome.dart';
 import 'table_controller.dart';
 import 'table_invite.dto.dart';
 import 'my_answers_screen.dart';
@@ -34,7 +35,7 @@ class HomeScreen extends StatefulWidget {
     this.learners,
     this.signInNote,
     this.account,
-    this.signIn,
+    this.signInLink,
     this.inviteCode,
     this.humanRankedCode,
     this.tip,
@@ -54,9 +55,9 @@ class HomeScreen extends StatefulWidget {
   /// Who is signed in; no account icon when null.
   final IAccountKeeper? account;
 
-  /// Following a sign-in link, if the page was opened from one: true once
-  /// it signed the player in.
-  final Future<bool>? signIn;
+  /// The sign-in link the page was opened from, if any: used only once the
+  /// player says so.
+  final String? signInLink;
 
   final GameFactory games;
 
@@ -123,7 +124,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    widget.signIn?.then(_toldSignIn);
+    if (widget.signInLink != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _offerSignIn(widget.signInLink!),
+      );
+    }
     if (widget.humanRankedCode != null) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _joinHumanRanked(widget.humanRankedCode!),
@@ -681,22 +686,11 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  void _toldSignIn(bool signedIn) {
-    if (!mounted) return;
+  Future<void> _offerSignIn(String link) async {
     final account = widget.account;
-    final email = account?.email.value;
-    if (signedIn && account != null && account.name.value == null) {
-      showNameDialog(context, account, isFirst: true);
-    }
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          signedIn
-              ? 'Signed in as $email'
-              : 'That sign-in link has expired or was used. Ask for a new one.',
-        ),
-      ),
-    );
+    if (account == null) return;
+    final signedIn = await showSignInLinkDialog(context, account, link);
+    if (signedIn && mounted) showSignedIn(context, account);
   }
 
   /// The app and server versions, for a bug report.
@@ -783,44 +777,21 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ],
       const SizedBox(height: 24),
-      Wrap(
-        alignment: WrapAlignment.center,
-        spacing: 8,
-        children: [
-          if (account != null) ...[
-            TextButton(
-              onPressed: () => _go(_Page.daily),
-              child: const Text("Today's match"),
-            ),
-            ValueListenableBuilder(
-              valueListenable: account.email,
-              builder: (_, email, _) => email == null
-                  ? const SizedBox.shrink()
-                  : Wrap(
-                      alignment: WrapAlignment.center,
-                      children: [
-                        TextButton(
-                          onPressed: () => _ranked(account),
-                          child: const Text('Ranked match'),
-                        ),
-                        TextButton(
-                          onPressed: () => _tournament(account),
-                          child: const Text('Tournament'),
-                        ),
-                        TextButton(
-                          onPressed: () => _chooseHumanRanked(account),
-                          child: const Text('Ranked vs people'),
-                        ),
-                      ],
-                    ),
-            ),
-          ],
-          TextButton(
-            onPressed: () => _go(_Page.friends),
-            child: const Text('Join with a code'),
-          ),
-        ],
-      ),
+      if (account == null)
+        _links([_joinLink])
+      else
+        ValueListenableBuilder(
+          valueListenable: account.email,
+          builder: (_, email, _) => _links([
+            _link("Today's match", () => _go(_Page.daily)),
+            if (email != null) ...[
+              _link('Tournament', () => _tournament(account)),
+              _link('Ranked match', () => _ranked(account)),
+              _link('Ranked vs people', () => _chooseHumanRanked(account)),
+            ],
+            _joinLink,
+          ]),
+        ),
       if (_error != null) ...[
         const SizedBox(height: 16),
         Text(_error!, style: const TextStyle(color: Colors.red)),
@@ -828,6 +799,27 @@ class _HomeScreenState extends State<HomeScreen> {
       ?widget.tip,
     ]);
   }
+
+  Widget get _joinLink => _link('Join with a code', () => _go(_Page.friends));
+
+  Widget _link(String text, VoidCallback onPressed) => TextButton(
+    onPressed: onPressed,
+    child: Text(text, textAlign: TextAlign.center),
+  );
+
+  /// The smaller choices, two to a row so they line up; an odd one out is
+  /// centred below.
+  Widget _links(List<Widget> links) => Column(
+    children: [
+      for (var i = 0; i < links.length; i += 2)
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: i + 1 < links.length
+              ? [Expanded(child: links[i]), Expanded(child: links[i + 1])]
+              : [links[i]],
+        ),
+    ],
+  );
 
   /// Playing with people: open a table to share, or join one by its code.
   Widget _friendsView(BuildContext context) => _pageOf([

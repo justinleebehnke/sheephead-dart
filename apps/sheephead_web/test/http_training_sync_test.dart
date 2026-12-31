@@ -28,7 +28,7 @@ void main() {
   Future<String> signIn() async {
     final account = HttpAccount(server.baseUri);
     await account.requestLink('ann@example.com');
-    return (await account.verify(mailbox.code!))!;
+    return (await account.verify(mailbox.code!)).session!;
   }
 
   test('a player with nothing saved gets empty progress', () async {

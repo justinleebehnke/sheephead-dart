@@ -244,11 +244,14 @@ void main() {
     // When
     await tester.tap(find.byTooltip('Help settings'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Send feedback'));
+    await tester.tap(find.text('Report a problem or idea'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Computer played oddly'));
     await tester.enterText(find.byType(TextField), 'Why the J♦?');
-    expect(find.textContaining('the game as you see it'), findsOneWidget);
+    expect(
+      find.textContaining('We\'ll see this hand just as you did'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
 

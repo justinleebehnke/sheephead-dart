@@ -16,28 +16,51 @@ class PartnerReader implements IPartnerReader {
   const PartnerReader(
     this._config,
     this._values, {
-    this.trumpLeadWeight = 20,
-    this.schmearWeight = 1.2,
-    this.beatPickerWeight = 5,
+    this.trumpLeadWeight = 7,
+    this.schmearWeight = 2.2,
+    this.beatPickerWeight = 2.5,
     this.feedDefenderWeight = 3,
-    this.trumpInWeight = 1.5,
-    this.failLeadWeight = 3,
+    this.trumpInWeight = 1,
+    this.failLeadWeight = 4,
+    this.failLeadThroughWeight = 4,
+    this.unshownWeight = 1.4,
     this.pickerHoldsPartnerCardWeight = 3.4,
   });
+
+  /// The odds `AiKind.strongest`'s network was trained on, so it must keep
+  /// seeing these. The rules AI also treats a player as the partner by them:
+  /// they predict people worse than the defaults, but duel better there.
+  const PartnerReader.forNetwork(this._config, this._values)
+    : trumpLeadWeight = 20,
+      schmearWeight = 1.2,
+      beatPickerWeight = 5,
+      feedDefenderWeight = 3,
+      trumpInWeight = 1.5,
+      failLeadWeight = 3,
+      failLeadThroughWeight = 1,
+      unshownWeight = 1,
+      pickerHoldsPartnerCardWeight = 3.4;
 
   final GameConfig _config;
   final ICardValues _values;
 
   /// How many times likelier each sign makes (or, for a defender's sign,
-  /// less likely) a player to be the partner. Fitted to who really held the
-  /// J♦ in 12,000 simulated games, then softened where the fit only learned
-  /// the AI's own habits (see `AI_PRINCIPLES.md`).
+  /// less likely) a player to be the partner. Taken from archived games by
+  /// people, mostly one player's; they predict the AI and a careless beginner
+  /// better than before, people not provably (see `AI_PRINCIPLES.md`).
   final double trumpLeadWeight;
   final double schmearWeight;
   final double beatPickerWeight;
   final double feedDefenderWeight;
   final double trumpInWeight;
   final double failLeadWeight;
+
+  /// The same, when the picker plays last to the trick.
+  final double failLeadThroughWeight;
+
+  /// Less likely the partner, each time the J♦ could have been played and
+  /// something else was that says nothing by itself.
+  final double unshownWeight;
 
   /// How likely the picker is to be secretly holding the J♦ at the start of
   /// trick play, against [GameConfig.handSize] for each other player.
@@ -230,12 +253,10 @@ class PartnerReader implements IPartnerReader {
         seats[(seats.indexOf(lead.playerId) + seats.length - 1) %
                 seats.length] ==
             picker) {
-      // A partner long in a suit leads it through to the picker, who
-      // plays last and can trump in or take it.
+      weights[lead.playerId] = weights[lead.playerId]! / failLeadThroughWeight;
       evidence[lead.playerId]!.add(
-        'Led a fail suit (the ${lead.card.label}) in trick $number with the '
-        'picker playing last: a partner long in that suit may lead it '
-        'through to the picker, so this says little.',
+        'Led a fail suit (the ${lead.card.label}) in trick $number: the '
+        'partner usually leads trump instead.',
       );
     } else if (weights.containsKey(lead.playerId)) {
       weights[lead.playerId] = weights[lead.playerId]! / failLeadWeight;
@@ -252,23 +273,29 @@ class PartnerReader implements IPartnerReader {
       final points = _values.points(play.card);
       if (weights.containsKey(id)) {
         final isTrumpLead = _values.isTrump(lead.card);
+        var isTelling = false;
         if (!isTrumpLead &&
             _values.isTrump(play.card) &&
             winning.playerId != picker &&
             beats) {
+          isTelling = trumpInWeight != 1;
           weights[id] = weights[id]! * trumpInWeight;
-          evidence[id]!.add(
-            'Trumped in (the ${play.card.label}) on a fail lead in trick '
-            '$number, taking it from someone other than the picker.',
-          );
+          if (isTelling) {
+            evidence[id]!.add(
+              'Trumped in (the ${play.card.label}) on a fail lead in trick '
+              '$number, taking it from someone other than the picker.',
+            );
+          }
         }
         if (winning.playerId == picker && beats) {
+          isTelling = true;
           weights[id] = weights[id]! / beatPickerWeight;
           evidence[id]!.add(
             "Beat the picker's ${winning.card.label} with the "
             '${play.card.label} in trick $number: acting like a defender.',
           );
         } else if (winning.playerId == picker && points >= 10) {
+          isTelling = true;
           weights[id] = weights[id]! * schmearWeight;
           evidence[id]!.add(
             'Put $points points (the ${play.card.label}) on the picker\'s '
@@ -278,11 +305,25 @@ class PartnerReader implements IPartnerReader {
             winning.playerId != picker &&
             !beats &&
             points >= 10) {
+          isTelling = true;
           weights[id] = weights[id]! / feedDefenderWeight;
           evidence[id]!.add(
             'Put $points points (the ${play.card.label}) on a trick the '
             'picker was losing in trick $number: helping the defense.',
           );
+        }
+        final couldShow = isTrumpLead
+            ? _values.isTrump(play.card)
+            : _values.isTrump(play.card) || play.card.suit != lead.card.suit;
+        if (couldShow && !isTelling) {
+          weights[id] = weights[id]! / unshownWeight;
+          if (unshownWeight != 1) {
+            evidence[id]!.add(
+              'Could have played the J♦ in trick $number and played the '
+              '${play.card.label} instead: a small sign of a defender, as '
+              'partners often show it early.',
+            );
+          }
         }
       }
       if (beats) winning = play;

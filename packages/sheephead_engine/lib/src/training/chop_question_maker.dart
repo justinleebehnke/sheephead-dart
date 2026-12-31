@@ -43,8 +43,13 @@ class ChopQuestionMaker implements IChoiceQuestionMaker {
       final dealt = cards.sublist(0, 6);
       final picked = dealt.fold(0, (s, c) => s + _counter.value(c));
       if (picked < _counter.need(seat, dealt)) continue;
-      final kept = _keep(hand);
+      final buried = _bury(hand);
+      final kept = _without(buried, hand);
       final total = _judge.chopCount(kept);
+      // The AI counts as if the lowest trump had gone; ask only when the
+      // cards on screen count the same.
+      final judged = _without(_judge.weakest(buried, hand), hand);
+      if (_judge.chopCount(judged) != total) continue;
       final need = _judge.chopNeed(seat);
       if ((total - need).abs() > _near) continue;
       final isChop = total >= need;
@@ -69,7 +74,7 @@ class ChopQuestionMaker implements IChoiceQuestionMaker {
     return _shuffler.shuffle(questions);
   }
 
-  List<Card> _keep(List<Card> hand) {
+  List<Card> _bury(List<Card> hand) {
     List<Card>? best;
     var bestScore = 0;
     for (var i = 0; i < hand.length; i++) {
@@ -81,9 +86,11 @@ class ChopQuestionMaker implements IChoiceQuestionMaker {
         }
       }
     }
-    return [
-      for (final c in hand)
-        if (!best!.contains(c)) c,
-    ];
+    return best!;
   }
+
+  List<Card> _without(List<Card> gone, List<Card> cards) => [
+    for (final c in cards)
+      if (!gone.contains(c)) c,
+  ];
 }

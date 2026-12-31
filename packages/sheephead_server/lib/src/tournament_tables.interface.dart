@@ -50,7 +50,7 @@ abstract interface class ITournamentTables {
   TournamentProgressDto? progress(String email);
 
   /// Everyone who has entered the current tournament: those who played
-  /// every hand first, each group by points. The top ten, and [email]
-  /// with those either side.
+  /// every hand first, each group by points. The top ten, [email]
+  /// with those either side, and always our AIs, which play every hand.
   List<TournamentStandingRowDto> standings(String email);
 }

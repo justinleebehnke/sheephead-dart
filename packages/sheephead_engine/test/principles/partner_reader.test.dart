@@ -29,9 +29,10 @@ Map<PlayerId, PartnerEstimateDto> _estimate({
   bool isLeaster = false,
   bool isPicker = false,
   PhaseViewDto? phase,
+  PartnerReader? reader,
 }) {
   final picker = isPicker ? _me : _right;
-  final estimates = _reader.estimate(
+  final estimates = (reader ?? _reader).estimate(
     PlayerViewDto(
       id: _me,
       hand: cards(hand),
@@ -88,8 +89,8 @@ void main() {
     final odds = _estimate(trick: [_p(_across, '9D')]);
 
     // Then
-    expect(odds[_across]!.percent, 92);
-    expect(odds[_left]!.percent, 5);
+    expect(odds[_across]!.percent, 81);
+    expect(odds[_left]!.percent, 12);
     expect(
       odds[_across]!.evidence.first,
       contains('Led trump (the 9♦) in trick 1'),
@@ -110,23 +111,46 @@ void main() {
     );
 
     // Then
-    expect(odds[_left]!.percent, 44);
+    expect(odds[_left]!.percent, 58);
     expect(odds[_left]!.evidence.first, contains('Put 10 points (the 10♠)'));
   });
 
-  test('trumping in on a fail lead looks like the partner', () {
-    // When
+  test('playing something else when the J♦ could have been played is a small '
+      'sign of a defender', () {
+    // When: left is out of spades, so could have trumped with the J♦
     final odds = _estimate(trick: [_p(_me, 'AS'), _p(_left, '9D')], hand: '9H');
 
     // Then
-    expect(odds[_left]!.percent, greaterThan(odds[_across]!.percent));
+    expect(odds[_left]!.percent, lessThan(odds[_across]!.percent));
     expect(
       odds[_left]!.evidence.first,
-      contains('Trumped in (the 9♦) on a fail lead in trick 1'),
+      startsWith('Could have played the J♦ in trick 1'),
     );
   });
 
-  test('leading a fail suit looks a little like a defender', () {
+  test('following a fail suit says nothing: the J♦ could not be played', () {
+    // When
+    final odds = _estimate(trick: [_p(_me, 'AS'), _p(_left, 'KS')], hand: '9H');
+
+    // Then
+    expect(odds[_left]!.percent, odds[_across]!.percent);
+  });
+
+  test('the network\'s own odds stay as it learned them', () {
+    // Given
+    final reader = PartnerReader.forNetwork(
+      GameConfig.spitzer4(),
+      const CardValues(_trump, TrickResolver(_trump)),
+    );
+
+    // When: a trump lead, 92% by the odds it was trained on
+    final odds = _estimate(trick: [_p(_across, 'QS')], reader: reader);
+
+    // Then
+    expect(odds[_across]!.percent, 92);
+  });
+
+  test('leading a fail suit looks like a defender', () {
     // When
     final odds = _estimate(trick: [_p(_left, 'AH')]);
 
@@ -138,13 +162,14 @@ void main() {
     );
   });
 
-  test('leading a fail suit with the picker last is no sign either way', () {
+  test('leading a fail suit looks like a defender with the picker last '
+      'too', () {
     // When: the player on the picker's left leads, so the picker plays last.
     final odds = _estimate(isPicker: true, trick: [_p(_left, 'AH')]);
 
     // Then
-    expect(odds[_left]!.percent, closeTo(odds[_across]!.percent, 1));
-    expect(odds[_left]!.evidence.first, contains('picker playing last'));
+    expect(odds[_left]!.percent, lessThan(odds[_across]!.percent));
+    expect(odds[_left]!.evidence.first, contains('usually leads trump'));
   });
 
   test('beating the picker looks like a defender', () {
@@ -154,7 +179,7 @@ void main() {
     );
 
     // Then
-    expect(odds[_left]!.percent, 11);
+    expect(odds[_left]!.percent, 20);
     expect(odds[_left]!.evidence.first, contains('acting like a defender'));
   });
 
@@ -210,7 +235,7 @@ void main() {
     // Then: the J♦ is with the player on the left (6 cards) or the picker (who holds it about 22% of the time).
     expect(odds[_across]!.percent, 0);
     expect(odds[_across]!.evidence.first, contains("can't hold the J♦"));
-    expect(odds[_left]!.percent, 64);
+    expect(odds[_left]!.percent, 56);
     expect(
       odds[_left]!.evidence,
       contains(

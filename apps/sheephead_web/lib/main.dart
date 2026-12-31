@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'src/account_keeper.dart';
-
+import 'src/below_status_fade.dart';
 import 'src/browser_page.dart';
 import 'src/browser_seat_store.dart';
 import 'src/browser_settings_store.dart';
@@ -11,6 +13,7 @@ import 'src/home_screen.dart';
 import 'src/home_screen_tip.dart';
 import 'src/http_account.dart';
 import 'src/learner_merge.dart';
+import 'src/phone.dart';
 import 'src/symbol_fonts.dart';
 
 /// The API server. Override at build time:
@@ -44,8 +47,9 @@ void main() {
   }
   final link = handover.arrive(opened);
   if (link != opened) page.showAddress(link);
-  // A sign-in link opens the app with ?signIn=<code>; take the code and
-  // clear it from the address bar so it isn't bookmarked or shared.
+  // A sign-in link opens the app with ?signIn=<code>; clear the code from
+  // the address bar so it isn't bookmarked or shared. The home screen asks
+  // before using it.
   final code = link.queryParameters['signIn'];
   if (code != null) {
     final rest = {...link.queryParameters}..remove('signIn');
@@ -57,11 +61,12 @@ void main() {
     HttpAccount(Uri.parse(_api)),
     const BrowserSettingsStore('sheephead.session'),
   );
-  final signIn = account.start(code);
+  unawaited(account.start());
   const learners = BrowserSettingsStore('sheephead.learners');
   // Not at the address the app is leaving: a shortcut saved there would keep
   // opening it.
   final phone = opened.authority == _oldHost ? null : page.phoneWithoutShortcut;
+  final isTopFaded = page.isFromHomeScreen && page.phone == Phone.iPhone;
   runApp(
     MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -71,6 +76,8 @@ void main() {
         useMaterial3: true,
         fontFamilyFallback: symbolFonts,
       ),
+      builder: (_, child) =>
+          BelowStatusFade(isFaded: isTopFaded, child: child!),
       home: HomeScreen(
         games: GameFactory(
           Uri.parse(_api),
@@ -82,7 +89,7 @@ void main() {
         learners: learners,
         signInNote: const BrowserSettingsStore('sheephead.trainingNote'),
         account: account,
-        signIn: code == null ? null : signIn,
+        signInLink: code == null ? null : link.toString(),
         // An invite link: sheephead.club/?t=<table code>.
         inviteCode: link.queryParameters['t'],
         // A human ranked match: sheephead.club/?h=<table code>.

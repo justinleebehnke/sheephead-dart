@@ -40,6 +40,8 @@ import 'replay_ai_scorer.dart';
 import 'system_clock.dart';
 import 'tournament_tables.dart';
 import 'tournament_routes.dart';
+import 'seated_ai_scorer.dart';
+import 'tournament_ai.dart';
 import 'tournament_desk.dart';
 import 'grace_leave_watch.dart';
 import 'dart_turn_timers.dart';
@@ -192,6 +194,24 @@ Future<IRunningServer> startServer({
           records('tournament_tables', 'code'),
           tournaments,
           clock,
+          [
+            TournamentAi(
+              'Our AI',
+              const ReplayAiScorer(
+                EngineHandReplayer(EngineFactory(), AiFactory()),
+              ),
+              records('tournament_ai', 'id'),
+            ),
+            TournamentAi(
+              'Our strongest AI',
+              const SeatedAiScorer(
+                EngineFactory(),
+                AiFactory(),
+                AiKind.strongest,
+              ),
+              records('tournament_strongest_ai', 'id'),
+            ),
+          ],
         ),
         names,
       ),

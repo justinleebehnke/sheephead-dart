@@ -91,7 +91,8 @@ void main() {
       expect((await game().myTournament(ann))!.played, 1);
     });
 
-    test('the standings show everyone who has entered, by name', () async {
+    test('the standings show everyone who has entered, by name, and our '
+        'AIs, which have played every hand', () async {
       // Given
       await createJanuary();
       final ann = await signIn('ann@example.com', 'Ann');
@@ -106,6 +107,8 @@ void main() {
       expect(rows.map((r) => (r.$2, r.$3, r.$5)).toSet(), {
         ('Ann', 1, true),
         ('Bob', 1, false),
+        ('Our AI', 80, false),
+        ('Our strongest AI', 80, false),
       });
     });
 

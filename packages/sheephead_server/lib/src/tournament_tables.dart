@@ -6,13 +6,23 @@ import 'game_table.interface.dart';
 import 'record_store.interface.dart';
 import 'table_registry.interface.dart';
 import 'tournament.dto.dart';
+import 'tournament_ai.interface.dart';
 import 'tournament_desk.interface.dart';
 import 'tournament_tables.interface.dart';
+
+/// One line of the standings before it has a place.
+typedef _Placed = ({String email, String? aiName, int played, int points});
 
 /// Opens a private table for each of a player's tournament hands, dealt
 /// from the tournament's seeds, with the computer in the other seats.
 class TournamentTables implements ITournamentTables {
-  TournamentTables(this._tables, this._store, this._desk, this._clock) {
+  TournamentTables(
+    this._tables,
+    this._store,
+    this._desk,
+    this._clock,
+    this._ais,
+  ) {
     // Hands left unfinished before a restart: keep their scores when they
     // end, like any other.
     final entries = {
@@ -35,6 +45,7 @@ class TournamentTables implements ITournamentTables {
   final IRecordStore _store;
   final ITournamentDesk _desk;
   final IClock _clock;
+  final List<ITournamentAi> _ais;
 
   /// How many lead the standings, shown to everyone.
   static const _top = 10;
@@ -183,34 +194,47 @@ class TournamentTables implements ITournamentTables {
         } when id == tournament.id)
           e,
     };
-    final placed = [
+    final placed = <_Placed>[
       for (final player in players)
         if (_scores(player, tournament.id) case final scores
             when scores.isNotEmpty)
-          (player, scores.length, scores.fold(0, (a, b) => a + b)),
+          (
+            email: player,
+            aiName: null,
+            played: scores.length,
+            points: scores.fold(0, (a, b) => a + b),
+          ),
+      for (final ai in _ais)
+        (
+          email: '',
+          aiName: ai.name,
+          played: length,
+          points: ai.points(tournament),
+        ),
     ];
     // Ahead of [b]: finished when [b] is not, or as far and more points.
-    bool isAhead((String, int, int) a, (String, int, int) b) {
-      final aDone = a.$2 >= length;
-      final bDone = b.$2 >= length;
-      return aDone != bDone ? aDone : a.$3 > b.$3;
+    bool isAhead(_Placed a, _Placed b) {
+      final aDone = a.played >= length;
+      final bDone = b.played >= length;
+      return aDone != bDone ? aDone : a.points > b.points;
     }
 
     placed.sort((a, b) {
       if (isAhead(a, b)) return -1;
       if (isAhead(b, a)) return 1;
-      return a.$1.compareTo(b.$1);
+      return a.email.compareTo(b.email);
     });
-    final me = placed.indexWhere((p) => p.$1 == email);
+    final me = placed.indexWhere((p) => p.email == email);
     return [
       for (final (i, p) in placed.indexed)
-        if (i < _top || (me >= 0 && (i - me).abs() <= 1))
+        if (i < _top || p.aiName != null || (me >= 0 && (i - me).abs() <= 1))
           TournamentStandingRowDto(
             place: 1 + placed.where((q) => isAhead(q, p)).length,
-            email: p.$1,
-            played: p.$2,
-            points: p.$3,
-            isMe: p.$1 == email,
+            email: p.email,
+            played: p.played,
+            points: p.points,
+            isMe: p.email == email,
+            aiName: p.aiName,
           ),
     ];
   }

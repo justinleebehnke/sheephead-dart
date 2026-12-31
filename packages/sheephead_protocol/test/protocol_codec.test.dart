@@ -366,6 +366,36 @@ void main() {
       expect(roundTrip(base).myBury, isEmpty);
     });
 
+    test('the hands passed so far survive the wire', () {
+      final base = viewIn(const PickPhaseViewDto());
+      final later = PlayerViewDto(
+        id: base.id,
+        hand: base.hand,
+        opponents: base.opponents,
+        isMyTurnToAct: false,
+        phase: base.phase,
+        passOuts: 2,
+        passedHands: const [
+          PassedHandDto(
+            playerId: PlayerId(3),
+            seat: 1,
+            cards: [Card(Suit.clubs, Rank.queen), Card(Suit.spades, Rank.ten)],
+          ),
+        ],
+      );
+      final read = roundTrip(later);
+      expect(read.passOuts, 2);
+      expect(read.passedHands.single.playerId, const PlayerId(3));
+      expect(read.passedHands.single.seat, 1);
+      expect(read.passedHands.single.cards, later.passedHands.single.cards);
+    });
+
+    test('a view from a server that remembers no passed hands has none', () {
+      final read = roundTrip(viewIn(const PickPhaseViewDto()));
+      expect(read.passOuts, 0);
+      expect(read.passedHands, isEmpty);
+    });
+
     test('a player\'s view carries nothing revealed', () {
       expect(roundTrip(viewIn(const PickPhaseViewDto())).revealed, isNull);
     });

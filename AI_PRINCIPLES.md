@@ -10,7 +10,7 @@ near-tie, the maintainer's rules decide.
 Burying and stealing are still `guide`'s throughout. Picking is `guide`'s
 plus the one J♦ filter below (principle 0).
 
-## The current standard: v20 (`AiKind.rules`, 2026-12-27)
+## The current standard: v21 (`AiKind.rules`, 2026-12-30); v22 in progress
 
 Each version is the last plus changes that won a 12,000-game duel. **From
 2026-12-08 the duel is a duplicate-deal duel with a 95% confidence
@@ -36,6 +36,9 @@ one-seat method:
 | v18 | **Trump in for sure** (`TrumpInSure`): trumping a friend's fail card with an enemy still to play, a defender or partner uses its lowest trump that no trump still out can beat, when it holds one; see "Trump in for sure" below | +0.36 ±0.05 vs `cur` (v17); +0.24 to +0.37 against the rest of the panel; loses to none |
 | v19 | **The count follows the trump order** (`PickCounter`): red queens 6, K♦/9♦/8♦ 4, needed counts refitted, and the J♦ is an ordinary jack toward stealing; see "The count follows the trump order" below | +0.80 ±0.14 vs `cur` (v18); +0.51 to +0.80 against the rest of the panel; loses to none |
 | v20 | **Steal by who picked** (`PickCounter.stealThresholds`): steal at 35 from a first-seat picker, 34 from second, 33 from third; see "Steal by who picked" below | +0.030 ±0.012 vs `cur` (v19); +0.027 to +0.041 against the rest of the panel; loses to none |
+| v21 | **Tighten up at a timid table** (`TimidTableReader`): after two signs that the others pass good hands, pick by the timid-table targets (20 from every seat); see "Noticing a timid table" below | 0.00 vs `cur` (v20); +0.43 ±0.34 against three needing 5 more, +3.84 ±0.61 needing 7 more; loses to none |
+| v22 (not shipped) | **Schmear by the maintainer's rules** and **open with another jack**: see "Two fixes from player reports" below | +0.11 ±0.08 vs v21, +0.12 ±0.08 vs noisy; **−0.10 ±0.05 vs beginners**, so it fails the panel; the maintainer's call |
+| v23 (built on v22) | **Bury the richest low trump** (`BuryJudge`): when a trump has to be buried, bury the one worth the most among those that do nearly the same work; see "Bury the richest low trump" below | +0.30 ±0.12 vs `cur`; +0.07 to +0.31 against the rest of the panel; loses to none |
 
 v8 and v9 came from the **daily-match oracle**
 (`packages/sheephead_sim/tool/daily_oracle.dart`): brute-force every line
@@ -573,6 +576,8 @@ still play cards without it; add `+payvoid` to match v9.
 
 ## Thou shalt not risk thine only schmear (v9.1, shipped for teaching)
 
+*The limit is 70% since v22; see "Two fixes from player reports".*
+
 Found in play (2026-12-03): a hint told a defender to schmear onto a
 "friend" whom the partner gauge showed as almost surely the picker's
 partner. A defender counted everyone but the picker and a player at 90%+
@@ -914,7 +919,7 @@ loses 0.88 ±0.20 a game (4,200 fresh deals), so v19 is stable against it.
 Level with this one held out (chop +0.107 ±0.025) and in the chop duel
 (+0.34 ±0.14), so the scale closer to the old one ships: easier to learn.
 
-### Targets at a timid table (advice for people; the AI is unchanged)
+### Targets at a timid table (the AI uses them since v21)
 
 The late targets (14, and 15 beside the J♦ as the dealer) lean on what the
 passes say. When all three passed by this count, the dealer with 15 beside
@@ -980,8 +985,207 @@ The rest of V5 was tested one rule at a time against v19 and **not** kept
 | Chop at 32 in first seat | +0.084 ±0.051 | beginner **−0.99 ±0.05**, noisy −0.07 ±0.05, v7 −0.13 ±0.05 |
 | V5 card values toward chopping, v19's numbers | +0.017 ±0.020 (100,000 deals) | too small; +0.15 ±0.04 vs beginner |
 
-Its burying matches ours. Its numbers for tight passers were not tested.
+Its burying matched ours then (before v23). Its numbers for tight passers were not tested.
 Rules, seeds and results: `~/ml/v5/PLAN.md`.
+
+## Noticing a timid table (v21, 2026-12-30)
+
+The maintainer's in-person table passes out about 8 hands in 50. Four of our
+AI pass out 1 in 500; four players needing 5 more on the count, 15%. In 184
+pick decisions from archived full games online, people needed about 2.5 more
+than the AI (95% interval 1 to 3.5). Against timid players v20 only broke
+even: its low late targets assume a pass means a weak hand.
+
+**The rule.** Two signs in a game make the table timid, and from then on the
+AI picks by the timid-table targets. A sign is a hand everyone passed, or a
+hand another player passed that counted 3 or more over what their seat needs,
+judged once they have played it face up. The engine keeps both facts for every
+player (`PlayerView.passOuts`, `passedHands`), so hints follow the same rule
+and say why. One-hand games (daily, tournament, ranked against the computer)
+have no earlier hand, so nothing changes there.
+
+Points a game against v20, duplicate deals, two independent runs together
+(8,400 games a table, 95% intervals):
+
+| The other three | v21 − v20 |
+|---|---|
+| v20 | 0.00 ±0.00 |
+| need 3 more | −0.02 ±0.06 |
+| need 5 more | **+0.43 ±0.34** |
+| need 7 more | **+3.84 ±0.61** |
+| need 2.5 more, wavering | −0.02 ±0.16 |
+| need 5 more, wavering | **+1.73 ±0.43** |
+| v20, +5 and +7 | **+0.37 ±0.26** |
+| two v20, one +7 | +0.02 ±0.12 |
+| beginners | −0.07 ±0.10 |
+| "queen plus 3" | −0.04 ±0.18 |
+
+In one of the two runs beginners came out at −0.13 ±0.12; together the
+interval reaches zero.
+
+**Tried and not kept:** switching at the first sign (one timid player sets it
+off: −0.37 ±0.30 with two v20 and one +7); estimating each player's timidity
+and sliding the target (−0.18 ±0.16 against v20, no better at timid tables);
+one pass-out or two different players, and counting each player once (level
+with two signs everywhere). Scripts and results: `~/ml/timid/`.
+
+## Bury the richest low trump (v23, 2026-12-31)
+
+From the maintainer: holding A♦ K♦ 9♦ 8♦ and a lone K♣, the hint buried 8♦ + K♣.
+With the 9♦ and 8♦ in hand too, the K♦ is no stronger than the 8♦, so burying it
+costs nothing and banks 4 points. The old rule always buried the lowest trump.
+
+Duplicate deals, 1,500 an opponent (seeds 900000 to 901499), 95% intervals.
+`cur` here is the duel tool's rebuild of the AI, not v22's card play:
+
+| When a trump is buried, swap it for the richest... | cur | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|---|
+| truly equal one (none missing between) | +0.15 ±0.06 | +0.13 ±0.06 | +0.04 ±0.03 | +0.15 ±0.06 | +0.11 ±0.05 |
+| or one missing between | +0.28 ±0.10 | +0.27 ±0.09 | +0.05 ±0.04 | +0.28 ±0.10 | +0.20 ±0.08 |
+| **any diamond below the jacks** | **+0.30 ±0.12** | **+0.31 ±0.10** | **+0.07 ±0.04** | **+0.30 ±0.12** | **+0.25 ±0.10** |
+
+Confirmed with the built code, all of v22 included, against the same AI with the
+old bury (1,020 fresh deals each): +0.27 ±0.12 at its own table, +0.07 ±0.05
+against beginners.
+
+The last two are nearly level (the difference is clear only against beginners,
++0.02 ±0.02); the last is the easiest to teach. So with that hand the AI
+buries A♦ + K♣. Jacks and queens are swapped only for truly equal ones, and
+the J♦ never. Whether to bury trump at all is unchanged.
+
+**The chop count** is taken as if the lowest of them had been buried. Counting
+the cards really kept (the K♦, 9♦ and 8♦ count 1 less than the A♦ and 10♦)
+never helped, and cost 0.06 ±0.03 against beginners.
+
+**Tested after it and not kept** (2026-12-31, from tournament hand 34, where the
+AI chopped, buried A♦ + K♣, then lost a rich trick it had trumped with the K♦).
+The picker, about to win a trick of 10+ points with the K♦, 9♦ or 8♦ with
+someone still to play, uses a higher trump. Against v23, 3,000 deals an
+opponent (seeds 21000000 to 21002999), 95% intervals:
+
+| Instead of the low diamond | v23 | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|---|
+| Lowest queen or better, going alone | −0.07 ±0.18 | −0.11 ±0.17 | **−0.38 ±0.08** | −0.07 ±0.18 | **−0.34 ±0.17** |
+| Lowest jack or better, going alone | +0.16 ±0.16 | +0.13 ±0.15 | **−0.27 ±0.06** | +0.16 ±0.16 | −0.08 ±0.15 |
+| Lowest queen or better, only when no A♦ or 10♦ is out | +0.04 ±0.07 | +0.06 ±0.07 | **−0.07 ±0.03** | +0.05 ±0.07 | −0.03 ±0.07 |
+
+## Two fixes from player reports (v22, 2026-12-30)
+
+**Schmear to a likely friend.** A tournament player found the bots schmear
+poorly to friends who are winning. Until now a defender gave points only to a
+friend at most 30% likely to be the hidden partner; but before anything has
+been shown each of the other two is at 39%, so early tricks often got nothing.
+Points a game against v21 by limit (1,050 deals, four seats each, 95%
+intervals; `know` is defenders told who their friends are):
+
+| Limit | v21 | noisy | beginner | v7 | know |
+|---|---|---|---|---|---|
+| 50% | +0.02 ±0.02 | +0.02 ±0.02 | +0.01 ±0.02 | 0.00 ±0.01 | +0.02 ±0.01 |
+| 60% | +0.06 ±0.04 | +0.05 ±0.04 | +0.02 ±0.03 | +0.01 ±0.03 | +0.06 ±0.04 |
+| **70%** | **+0.09 ±0.05** | **+0.09 ±0.05** | +0.03 ±0.03 | +0.01 ±0.04 | **+0.10 ±0.05** |
+| none | +0.10 ±0.05 | +0.11 ±0.05 | +0.10 ±0.05 | +0.01 ±0.04 | +0.12 ±0.05 |
+
+70% keeps nearly all of it, and still refuses the case that started the rule:
+points to someone 85% likely to be the partner. When a friend it relies on is
+over 30%, a defender keeps its queens and better back (without that the build
+gave the Q♣ away), and the hint says the friend might be the partner.
+
+**Open with another jack.** Players dislike a picker who is secretly alone
+opening with the J♦: it tells the table. The AI did so in 34% of such first
+leads, two thirds of them holding another jack. Now, on the first trick only,
+it leads its lowest other jack. Alone this is level (−0.02 ±0.06 against v21);
+doing it on every trick, or with a low trump, loses about 0.45 to beginners
+and v7, as in v15.
+
+That build (70% limit) gained +0.12 ±0.08 against v21 and lost to nobody, but
+it gave aces and tens to the *likelier* partner in 47% of such sure tricks.
+
+**The maintainer's rules (2026-12-30).** A defender never schmears to the
+picker, a known partner, or the likelier partner once the guess is reasonable
+(20 points of percent likelier than the other); the secret partner always
+schmears to the picker's sure trick; a picker who can't win schmears to a
+likely partner (60%+). `test/schmear_conduct.test.dart` checks them on 1,200
+whole hands; another 20,000 were clean. One exception is allowed: when every
+cheaper card is a jack or the K♦, the AI may keep the trump and lose the ace or
+ten. That is 0.5% of a defender's choices while the picker is winning (132 of
+27,584). Always giving up the trump instead cost beginners' tables 0.14 ±0.07.
+
+The version in the code, against v21 (2,100 fresh deals, 95% intervals):
+
+| Version | v21 | noisy | beginner | v7 | know |
+|---|---|---|---|---|---|
+| the rules | −0.01 ±0.04 | +0.03 ±0.04 | **−0.07 ±0.04** | −0.02 ±0.02 | −0.01 ±0.04 |
+| **the rules, opening with another jack (built)** | **+0.11 ±0.08** | **+0.12 ±0.08** | **−0.10 ±0.05** | 0.00 ±0.08 | +0.06 ±0.07 |
+
+It loses to beginners, so by the panel rule it does not ship unless the
+maintainer decides the conduct is worth it. In smaller duels, refusing the
+likelier partner on any difference at all (51% against 49%) was most of the
+loss; the 20-point gap won back some.
+
+**How people show the partner.** 690 archived hands, but only 239 different deals
+gave a usable guess, and one player, often replaying the same one-hand deal,
+made most of the plays. So these are one person's habits more than people's. How many times likelier each sign is from the
+partner than from a defender: leads trump ×7 (we assumed 20); leads fail ×0.15;
+beats the picker ×0.5 to 0.6; schmears the picker ×1.7 to 2.7. `PartnerReader`'s
+new defaults come from these. Prediction error (log loss, old to new): our AI
+0.315 to 0.301, beginners 0.826 to 0.672. For people it is not proven: 0.470 to
+0.445, a change of −0.025 (95% interval −0.065 to +0.014 by deal), and −0.008
+(−0.056 to +0.044) without the busiest player's own games.
+
+*Corrected 2026-12-31:* an earlier note said people who pick secretly hold the
+J♦ in 40% of hands. That left out chops and hands where the partner showed the
+J♦ first, and counted replays. Of all 411 human picks it is 22% ±4%; without the
+busiest player, 10 of 67 (15%). Our AI: 13% of 4,000 hands.
+
+Better odds did not make better play everywhere, so the AI uses both: the new
+odds decide whom to schmear to and are the ones people see; the old ones
+(`PartnerReader.forNetwork`) still decide when a player is treated as the
+partner (90%), and feed `AiKind.strongest`, whose network was trained on them.
+`AiKind.strongest` does not follow these schmearing rules.
+
+**What a schmear is worth.** 28,000 hands, 124,417 choices between an ace or
+ten and a cheaper card, each played out both ways with the real cards
+(`schmine.dart`), when the trick is sure:
+
+| Giving to | Points a hand |
+|---|---|
+| defender → the picker | −0.34 ±0.02 |
+| defender → the known partner | −0.20 ±0.03 |
+| defender → a known friend | **+0.84 ±0.05** |
+| defender → the likelier partner (81% really were) | +0.15 ±0.07 |
+| partner → the picker | +0.16 ±0.02 |
+| partner → a defender | −0.37 ±0.03 |
+| picker → a 60%+ partner | +0.16 ±0.12 |
+
+A wrong guess costs 0.20 and a missed friend 0.84, so giving pays from about
+one chance in five of a friend. (Measured with the old partner odds, which at
+50–69% were right 77% of the time and at 80–89% only 63%.)
+
+Scripts and results: `~/ml/timid/`.
+
+## Borderline chops, checked again (2026-12-31; no change)
+
+A player's report (2026-12-30): dealt Q♠ Q♥ J♥ 9♦ A♣ 9♥ in first seat, they
+picked, buried A♣ and 9♥, chopped at 31 with Q♠ Q♥ J♥ A♦ 9♦ 8♦, and lost. The
+AI would have done the same. Over 28,000 random deals with our AI in every seat,
+picking was right (+1.35 against +0.20 for passing) and that chop was wrong
+(−1.59 against +1.49). Against three beginner bots it is the other way round:
++16.36 against +2.08, over 15,000 deals.
+
+70,000 chop choices at counts 27 to 36, played both ways with the same bury:
+
+- **The cutoffs are right.** With our AI in every seat the gain from chopping
+  crosses zero about where each seat's cutoff is (first seat: −2.70 at 30,
+  −0.54 ±0.91 at 31, +2.89 at 32). Against beginner bots chopping gains 4 to 17
+  at every count.
+- **So are the card values.** Refitted to the chops, they come out close to the
+  count's. On held-out choices the best refit gained +0.10 ±0.07 a choice with
+  our AI and lost 0.54 ±0.03 with beginner bots.
+- Hands at the cutoff without the Q♣ or 7♦ are no worse as a group (+0.36
+  ±1.25).
+
+The beginner bot almost never beats a lone picker here, which a real beginner
+surely sometimes does, so it may overstate what a bold chop earns.
 
 ## Fast rules for people (2026-12-26; the AI is unchanged)
 

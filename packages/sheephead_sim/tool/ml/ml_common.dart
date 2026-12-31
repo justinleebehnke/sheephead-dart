@@ -15,13 +15,21 @@ final Map<Card, int> cardIndex = {
 
 final IPartnerReader partnerReader = () {
   final trump = TrumpEvaluator(config.trumpOrder);
-  return PartnerReader(config, CardValues(trump, TrickResolver(trump)));
+  return PartnerReader.forNetwork(
+    config,
+    CardValues(trump, TrickResolver(trump)),
+  );
 }();
 
 ITableReader tableReader() {
   final trump = TrumpEvaluator(config.trumpOrder);
   final values = CardValues(trump, TrickResolver(trump));
-  return TableReader(config, values, PartnerReader(config, values));
+  return TableReader(
+    config,
+    values,
+    PartnerReader.forNetwork(config, values),
+    partnerOddsToTrust: 90,
+  );
 }
 
 /// Relative seat index: me 0, left 1, across 2, right 3.

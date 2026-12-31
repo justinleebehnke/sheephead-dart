@@ -28,6 +28,20 @@ PlayerViewDto _view(String hand, {bool isChopAllowed = true, int passes = 0}) =>
       ),
     );
 
+/// Likes burying the J♦ best, which the real judge never does.
+class _FakeJudge implements IBuryJudge {
+  const _FakeJudge();
+  @override
+  int score(List<Card> pair, List<Card> hand) =>
+      pair.contains(card('JD')) ? 1 : 0;
+  @override
+  List<Card> weakest(List<Card> pair, List<Card> hand) => pair;
+  @override
+  int chopCount(List<Card> kept) => 40;
+  @override
+  int chopNeed(int seat) => 31;
+}
+
 void main() {
   final config = GameConfig.spitzer4();
   const trump = TrumpEvaluator(TrumpOrders.spitzer);
@@ -164,6 +178,159 @@ void main() {
 
       // Then
       expect(why.join(' '), contains('cannot chop'));
+    });
+  });
+
+  group('when a trump has to be buried', () {
+    test('buries the richest diamond below the jacks, not the lowest', () {
+      // Given
+      const hand = 'QC QS JC AD KD 9D 8D KC';
+
+      // When
+      final command = bury(hand);
+
+      // Then
+      expect(command.cards.toSet(), cards('AD KC').toSet());
+    });
+
+    test('buries the two richest when both cards are trump', () {
+      // Given
+      const hand = 'QC QS JC AD 10D KD 9D 8D';
+
+      // When
+      final command = bury(hand);
+
+      // Then
+      expect(command.cards.toSet(), cards('AD 10D').toSet());
+    });
+
+    test('buries a queen before a jack that ranks the same', () {
+      // Given: nobody else holds a trump between the Q♦ and the J♥
+      const hand = 'QC 7D QS QD JC JS JH KC';
+
+      // When
+      final command = bury(hand);
+
+      // Then
+      expect(command.cards.toSet(), cards('QD KC').toSet());
+    });
+
+    test('keeps a queen that outranks a jack someone else holds', () {
+      // Given: the J♣ is out, between the Q♦ and the J♠
+      const hand = 'QC 7D QS QH QD JS JH KC';
+
+      // When
+      final command = bury(hand);
+
+      // Then
+      expect(command.cards.where((c) => c.rank == Rank.queen), isEmpty);
+    });
+
+    test('never swaps in the J♦', () {
+      // Given: the J♦ is worth more than the 9♦
+      const hand = 'QC 7D QS JC JH JD 9D KC';
+
+      // When
+      final command = bury(hand, isChopAllowed: false);
+
+      // Then
+      expect(command.cards.toSet(), cards('9D KC').toSet());
+    });
+
+    test('counts toward chopping as if the lowest trump were buried', () {
+      // Given: keeping the A♦ 10♦ K♦ would count 31, keeping K♦ 9♦ 8♦ counts 29
+      const hand = '7D JC JS AD 10D KD 9D 8D';
+
+      // When
+      final advice = advisor.advise(_view(hand));
+
+      // Then
+      expect((advice.command as BuryCommandDto).chop, isTrue);
+      expect(
+        advice.reasons.last,
+        contains('count 31 (as if you had buried the 9♦ and 8♦)'),
+      );
+    });
+
+    test('explains burying the richer trump', () {
+      // Given
+      const hand = 'QC QS JC AD KD 9D 8D KC';
+
+      // When
+      final why = advisor.advise(_view(hand)).reasons;
+
+      // Then
+      expect(
+        why,
+        contains(
+          'Bury the A♦ rather than the 8♦: a trump has to go, they do nearly '
+          'the same work, and the points are safe in the bury.',
+        ),
+      );
+    });
+  });
+
+  test('chops, and says so, when the count is above the one needed', () {
+    // Given: the six kept count 33, two more than needed
+    // When
+    final advice = advisor.advise(_view('QC QS QH QD JS 9S 9C 9H'));
+
+    // Then
+    expect((advice.command as BuryCommandDto).chop, isTrue);
+    expect(advice.summary, endsWith(' and chop'));
+  });
+
+  test('the summary names only the bury when there is no chop', () {
+    // When
+    final advice = advisor.advise(_view('QC QS QH KD 9D 9S KC KH'));
+
+    // Then
+    expect(advice.summary, 'Bury K♣ and K♥');
+  });
+
+  test('burying the J♦ is announced, but is not called a chop', () {
+    // When
+    final advice = const GuideBuryAdvisor(
+      trump,
+      _FakeJudge(),
+    ).advise(_view('JD QC QS QH KD 9D 9S 9C'));
+
+    // Then
+    expect((advice.command as BuryCommandDto).chop, isTrue);
+    expect(advice.summary, isNot(contains('chop')));
+  });
+
+  group('explaining what is kept', () {
+    String why(String hand) => advisor.advise(_view(hand)).reasons.join(' ');
+
+    test('says when nothing but trump is left', () {
+      // Then
+      expect(
+        why('QC 7D QS JH 9D 8D KS 9C'),
+        contains('You keep nothing but trump.'),
+      );
+    });
+
+    test('counts the fail suits when more than one is left', () {
+      // Then
+      expect(
+        why('QC 7D QS 10H 9H KS 9S 9C'),
+        contains('You keep 2 fail suits.'),
+      );
+    });
+
+    test('does not call the A♦ an ace to keep', () {
+      // Then
+      expect(why('QC 7D QS JH AD KD KS 9C'), isNot(contains('Keep the')));
+    });
+
+    test('names only the trump that were swapped', () {
+      // Given: two of A♦ 9♦ 8♦ go, and the 9♦ goes either way
+      // Then
+      expect(
+        why('QC 7D QS QH JC AD 9D 8D'),
+        contains('Bury the A♦ rather than the 8♦:'),
+      );
     });
   });
 }

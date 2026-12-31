@@ -70,6 +70,14 @@ class _FakeTables implements ITournamentTables {
       points: -4,
       isMe: true,
     ),
+    TournamentStandingRowDto(
+      place: 3,
+      email: '',
+      played: 80,
+      points: -9,
+      isMe: false,
+      aiName: 'Our AI',
+    ),
   ];
 }
 
@@ -160,13 +168,14 @@ void main() {
     );
   });
 
-  test('the standings show players by name', () async {
+  test('the standings show players by name, and an AI by its own', () async {
     // Then
     expect(await _send(_get('tournament/standings?session=s1')), (
       200,
       '{"rows":[{"place":1,"name":"Bo","played":80,"points":31,'
           '"isMe":false},{"place":2,"name":"A player","played":6,'
-          '"points":-4,"isMe":true}]}',
+          '"points":-4,"isMe":true},{"place":3,"name":"Our AI",'
+          '"played":80,"points":-9,"isMe":false}]}',
     ));
   });
 

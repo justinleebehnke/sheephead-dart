@@ -34,7 +34,7 @@ void main() {
   Future<String> signIn() async {
     final account = HttpAccount(server.baseUri);
     await account.requestLink('ann@example.com');
-    return (await account.verify(mailbox.code!))!;
+    return (await account.verify(mailbox.code!)).session!;
   }
 
   Future<void> upload() => http.post(

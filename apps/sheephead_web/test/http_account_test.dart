@@ -31,8 +31,8 @@ void main() {
 
     // When
     final sent = await account.requestLink('ann@example.com');
-    final session = await account.verify(mailbox.code!);
-    final who = await account.whoAmI(session!);
+    final session = (await account.verify(mailbox.code!)).session!;
+    final who = await account.whoAmI(session);
 
     // Then
     expect(sent, isTrue);
@@ -45,7 +45,7 @@ void main() {
     // Given
     final account = HttpAccount(server.baseUri);
     await account.requestLink('ann@example.com');
-    final session = (await account.verify(mailbox.code!))!;
+    final session = (await account.verify(mailbox.code!)).session!;
     final before = await account.whoAmI(session);
 
     // When
@@ -65,7 +65,9 @@ void main() {
 
     // Then
     expect(await account.requestLink('not an email'), isFalse);
-    expect(await account.verify('made-up'), isNull);
+    final opened = await account.verify('made-up');
+    expect(opened.isReached, isTrue);
+    expect(opened.session, isNull);
     final who = await account.whoAmI('made-up');
     expect([who.isReached, who.email], [true, null]);
   });
@@ -78,7 +80,7 @@ void main() {
 
       // Then
       expect(await account.requestLink('ann@example.com'), isFalse);
-      expect(await account.verify('x'), isNull);
+      expect((await account.verify('x')).isReached, isFalse);
       expect((await account.whoAmI('x')).isReached, isFalse);
     },
   );

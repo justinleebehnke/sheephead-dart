@@ -803,6 +803,70 @@ void main() {
       expect(advice, isNull);
     });
 
+    test('says why a friend who might be the partner still gets them', () {
+      // Given
+      TableReadDto read(int odds) => _read(
+        hand: 'AS 9S',
+        trick: [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')],
+        friends: const [_across],
+        partnerOdds: {_across: odds},
+      );
+      const lenient = SafeSchmear(
+        _values,
+        CardNames(_values),
+        partnerDoubtLimit: 70,
+      );
+
+      // When
+      final reasons = [
+        for (final odds in [30, 31]) lenient.advise(read(odds))!.reasons.join(),
+      ];
+
+      // Then
+      expect(reasons[0], isNot(contains('might be the picker\'s partner')));
+      expect(reasons[1], contains('might be the picker\'s partner'));
+    });
+
+    group('while a "friend" behind might be the partner', () {
+      const lenient = SafeSchmear(
+        _values,
+        CardNames(_values),
+        partnerDoubtLimit: 70,
+      );
+      TableReadDto read(String hand) => _read(
+        hand: hand,
+        trick: [_p(_across, 'JS'), _p(_right, 'QS')],
+        playersAfter: const [_left],
+        friends: const [_left, _right],
+        partnerOdds: {_left: 57, _right: 11},
+      );
+
+      test('gives a jack rather than a queen', () {
+        // When
+        final advice = lenient.advise(read('QH JH'));
+
+        // Then
+        expect(_played(advice), card('JH'));
+      });
+
+      test('leaves it to the other principles with only queens and better', () {
+        // When
+        final advice = lenient.advise(read('QC 7D'));
+
+        // Then
+        expect(advice, isNull);
+      });
+
+      test('does not call them a friend, and says what it risks', () {
+        // When
+        final reasons = lenient.advise(read('QH JH'))!.reasons.join(' ');
+
+        // Then
+        expect(reasons, isNot(contains('only friends play after you')));
+        expect(reasons, contains('might be the picker\'s partner'));
+      });
+    });
+
     test('once the partner is revealed, there is no doubt left', () {
       // Given
       final read = _read(
@@ -836,6 +900,89 @@ void main() {
 
       // Then
       expect(_played(advice), card('AS'));
+    });
+  });
+
+  group('SafeSchmear: never to the likelier partner', () {
+    const principle = SafeSchmear(
+      _values,
+      CardNames(_values),
+      partnerDoubtLimit: 70,
+      likelierPartnerGap: 20,
+    );
+    AdviceDto? schmearTo(int across, int left) => principle.advise(
+      _read(
+        hand: 'AS 9S',
+        trick: [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')],
+        friends: const [_across, _left],
+        partnerOdds: {_across: across, _left: left},
+      ),
+    );
+
+    test('holds back from one clearly likelier than the other', () {
+      // When
+      final advice = schmearTo(50, 30);
+
+      // Then
+      expect(advice, isNull);
+    });
+
+    test('gives to the less likely, and when there is little to tell them '
+        'apart', () {
+      // When
+      final given = [schmearTo(30, 50), schmearTo(50, 31)];
+
+      // Then
+      expect([for (final a in given) _played(a)], cards('AS AS'));
+    });
+  });
+
+  group('SchmearToLikelyPartner', () {
+    const principle = SchmearToLikelyPartner(_values, CardNames(_values));
+    TableReadDto picker({
+      String hand = 'AS 9S',
+      int odds = 60,
+      List<PlayerId> playersAfter = const [],
+      PlayRole role = PlayRole.picker,
+    }) => _read(
+      hand: hand,
+      role: role,
+      trick: [_p(_left, 'KS'), _p(_across, 'QC'), _p(_right, '10S')],
+      playersAfter: playersAfter,
+      friends: const [],
+      partnerOdds: {_across: odds, _left: 100 - odds},
+    );
+
+    test('a picker gives their points to a probable partner', () {
+      // When
+      final advice = principle.advise(picker());
+
+      // Then
+      expect(_played(advice), card('AS'));
+    });
+
+    test('not on a weaker guess', () {
+      // When
+      final advice = principle.advise(picker(odds: 59));
+
+      // Then
+      expect(advice, isNull);
+    });
+
+    test('keeps queens and better', () {
+      // When
+      final advice = principle.advise(picker(hand: 'QH 9D'));
+
+      // Then
+      expect(_played(advice), card('9D'));
+    });
+
+    test('is only for the picker', () {
+      // When
+      final advice = principle.advise(picker(role: PlayRole.defender));
+
+      // Then
+      expect(advice, isNull);
     });
   });
 

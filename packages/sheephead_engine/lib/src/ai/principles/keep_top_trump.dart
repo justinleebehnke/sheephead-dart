@@ -1,6 +1,7 @@
 import '../../card.dart';
 import '../../command.dto.dart';
 import '../../phase_view.dto.dart';
+import '../../player_id.dart';
 import '../../player_view.dto.dart';
 import '../advice.dto.dart';
 import '../advisor.interface.dart';
@@ -15,7 +16,16 @@ import 'table_reader.interface.dart';
 /// picker. Found from a player's report; duels +0.27 to +0.54 a game
 /// against every opponent type (v17, 2026-12-19).
 class KeepTopTrump implements IAdvisor {
-  const KeepTopTrump(this._inner, this._reader, this._values);
+  const KeepTopTrump(
+    this._inner,
+    this._reader,
+    this._values, {
+    this.likelierPartnerGap = 20,
+  });
+
+  /// As in `SafeSchmear`: how much likelier than the other player to be the
+  /// hidden partner a "friend" must be to get no points.
+  final int likelierPartnerGap;
 
   final IAdvisor _inner;
   final ITableReader _reader;
@@ -54,12 +64,28 @@ class KeepTopTrump implements IAdvisor {
     if (!read.friends.contains(winning.playerId) || !read.isWinnerSafe) {
       return null;
     }
+    if (_isLikelierPartner(read, winning.playerId)) return null;
     if (!_isQueenOrBetter(chosen)) return null;
     final lower = [
       for (final c in read.legalCards)
         if (!_isQueenOrBetter(c)) c,
     ];
     return lower.isEmpty ? null : _values.richest(lower);
+  }
+
+  /// The "friend" winning is clearly likelier than the other player to be the
+  /// hidden partner: no points for them.
+  bool _isLikelierPartner(TableReadDto read, PlayerId friend) {
+    if (read.role != PlayRole.defender || read.isPartnerRevealed) return false;
+    final odds = read.partnerEstimates
+        .where((e) => e.playerId == friend)
+        .firstOrNull;
+    return odds != null &&
+        read.partnerEstimates.any(
+          (e) =>
+              e.playerId != friend &&
+              odds.percent - e.percent >= likelierPartnerGap,
+        );
   }
 
   /// The trump rank of the lowest queen.

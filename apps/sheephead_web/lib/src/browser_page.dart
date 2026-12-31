@@ -17,13 +17,17 @@ class BrowserPage {
   }
 
   /// The phone this is on, unless the app was opened from its home screen.
-  Phone? get phoneWithoutShortcut {
-    if (web.window.matchMedia('(display-mode: standalone)').matches) {
-      return null;
-    }
+  Phone? get phoneWithoutShortcut => isFromHomeScreen ? null : phone;
+
+  /// The phone this is on, if any.
+  Phone? get phone {
     final browser = web.window.navigator;
     return phoneOf(browser.userAgent, touchPoints: browser.maxTouchPoints);
   }
+
+  /// Whether the app was opened from its home screen shortcut.
+  bool get isFromHomeScreen =>
+      web.window.matchMedia('(display-mode: standalone)').matches;
 
   /// Leaves for [address]. The old page drops out of the history, so Back
   /// doesn't return to it.

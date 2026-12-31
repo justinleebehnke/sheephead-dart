@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'sign_in_outcome.dart';
+
 /// Who is signed in on this device.
 abstract interface class IAccountKeeper {
   /// The signed-in player's email, or null.
@@ -16,6 +18,9 @@ abstract interface class IAccountKeeper {
 
   /// Mails a sign-in link to [email]; false if it could not be sent.
   Future<bool> requestLink(String email);
+
+  /// Signs in with the sign-in link found in [text], using the link up.
+  Future<SignInOutcome> follow(String text);
 
   void signOut();
 }

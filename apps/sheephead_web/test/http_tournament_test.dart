@@ -42,7 +42,7 @@ void main() {
   Future<String> signIn() async {
     final account = HttpAccount(server.baseUri);
     await account.requestLink('ann@example.com');
-    return (await account.verify(mailbox.code!))!;
+    return (await account.verify(mailbox.code!)).session!;
   }
 
   Future<void> createOne() async {
@@ -99,9 +99,15 @@ void main() {
     // Then
     final rows = (await tournament.standings(session))!;
     expect(
-      [for (final r in rows) (r.place, r.name, r.played, r.points, r.isMe)],
-      [(1, 'A player', 1, progress!.points, true)],
+      [
+        for (final r in rows)
+          if (r.isMe) (r.place, r.name, r.played, r.points),
+      ],
+      [(3, 'A player', 1, progress!.points)],
     );
+    expect([
+      for (final r in rows) (r.name, r.played),
+    ], containsAll([('Our AI', 80), ('Our strongest AI', 80)]));
   });
 
   test('someone not signed in gets nothing', () async {

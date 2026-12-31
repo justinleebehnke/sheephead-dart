@@ -40,4 +40,39 @@ void main() {
       34,
     );
   });
+
+  group('the weakest cards that do nearly the same work', () {
+    test('are only ever cards in the hand', () {
+      // Given: the 9♦ and 8♦ are lower than the K♦, but someone else's
+      final hand = cards('QC QS QH JC AD 10D KD KC');
+
+      // When
+      final weakest = judge.weakest(cards('AD KC'), hand);
+
+      // Then
+      expect(weakest, cards('KD KC'));
+    });
+
+    test('are two different cards when both come from one run', () {
+      // Given
+      final hand = cards('QC 7D QS QH QD JC JS JH');
+
+      // When
+      final weakest = judge.weakest(cards('QD JH'), hand);
+
+      // Then
+      expect(weakest, cards('JS JH'));
+    });
+
+    test('never include the J♦', () {
+      // Given
+      final hand = cards('QC 7D QS QD JC JS JH JD');
+
+      // When
+      final weakest = judge.weakest(cards('QD'), hand);
+
+      // Then
+      expect(weakest, cards('JH'));
+    });
+  });
 }
