@@ -423,13 +423,18 @@ with a terminal-playable game (King 9 style) for the **4-player Spitzer** varian
 - [x] **R.10** *Notice a timid table* (v21, 2026-12-30): after two signs that the
       others pass good hands, the AI and the hints pick by the timid-table
       targets. See `AI_PRINCIPLES.md`, "Noticing a timid table".
+- [x] **R.13** *Defenders work together* (v24, 2026-12-31): from Jesse's
+      "the AI is selfish". A defender keeps their queens and 7♦ off a trick
+      the side already has, gives points to a friend winning with a queen or
+      better, and doesn't lead an ace into a picker who plays last. Giving a
+      play to a whole side at once gains no more than one player at a time.
 - [x] **R.12** *Bury the richest low trump* (v23, 2026-12-31): from a hint the
       maintainer questioned; the AI, hints and lessons share it. See
       `AI_PRINCIPLES.md`, "Bury the richest low trump".
 - [ ] **R.9** *Triage after every version:* regenerate the review
       scenarios, run `tool/ml/triage.dart` over the flags, sort noise from
       patterns, duel the patterns.
-- [ ] **R.10** *Check feedback 2026-12-07 #4:* does a defender overtake a
+- [x] **R.10** *(answered by v24, R.13)* *Check feedback 2026-12-07 #4:* does a defender overtake a
       winning friend against a lone picker with no enemy behind?
 - [ ] **R.11** *Invariant fuzzing:* millions of random games asserting
       every hand's points sum to 120, every play is legal, scores balance.

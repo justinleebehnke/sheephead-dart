@@ -14,7 +14,8 @@ import 'table_reader.interface.dart';
 /// the richest card below the queens instead and keep the queen to win a
 /// trick later. Applies to the defenders and the picker's partner, not the
 /// picker. Found from a player's report; duels +0.27 to +0.54 a game
-/// against every opponent type (v17, 2026-12-19).
+/// against every opponent type (v17, 2026-12-19). Since v24 it also covers a
+/// trick only friends, or nobody, are still to play to.
 class KeepTopTrump implements IAdvisor {
   const KeepTopTrump(
     this._inner,
@@ -49,8 +50,11 @@ class KeepTopTrump implements IAdvisor {
       command: PlayCardCommandDto(playerId: view.id, card: lower),
       summary: 'Play the ${lower.label}',
       reasons: [
-        'The trick is already your side\'s: nobody still to play can take '
-            'it.',
+        read.isWinnerSafe || read.playersAfter.isEmpty
+            ? 'The trick is already your side\'s: nobody still to play can '
+                  'take it.'
+            : 'The trick is already your side\'s: only friends play after '
+                  'you.',
         'Keep your ${chosen.card.label}: it can still win a trick later, '
             'which is worth far more than its ${_values.points(chosen.card)} '
             'points now. Give the ${lower.label} instead.',
@@ -61,9 +65,11 @@ class KeepTopTrump implements IAdvisor {
   Card? _lowerCard(TableReadDto read, Card chosen) {
     final winning = read.winning;
     if (read.role == PlayRole.picker || winning == null) return null;
-    if (!read.friends.contains(winning.playerId) || !read.isWinnerSafe) {
-      return null;
-    }
+    if (!read.friends.contains(winning.playerId)) return null;
+    // Nobody can beat the friend, or only friends (or no one) are left to.
+    final isSure =
+        read.isWinnerSafe || read.playersAfter.every(read.friends.contains);
+    if (!isSure) return null;
     if (_isLikelierPartner(read, winning.playerId)) return null;
     if (!_isQueenOrBetter(chosen)) return null;
     final lower = [

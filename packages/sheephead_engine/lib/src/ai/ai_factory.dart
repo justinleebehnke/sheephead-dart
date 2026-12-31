@@ -24,7 +24,9 @@ import 'principles/bank_sure_points.dart';
 import 'principles/equal_cards.dart';
 import 'principles/equal_cards.interface.dart';
 import 'principles/name_equal_cards.dart';
+import 'principles/no_ace_into_picker.dart';
 import 'principles/picker_second_queen.dart';
+import 'principles/points_to_strong_friend.dart';
 import 'principles/second_hand_low.dart';
 import 'principles/card_names.dart';
 import 'principles/count_pick_advisor.dart';
@@ -180,23 +182,33 @@ class AiFactory implements IAiFactory {
     // Playing last to a trick it wins, it banks the richest winning card.
     // Second to a trick: the picker takes 10+ points with a queen, not the
     // A♦ or 10♦; a defender plays second hand low on a cheap one.
-    // A defender or partner keeps a queen or better off a trick its side
-    // already has for sure (v17).
     // Trumping in for a friend, it uses a trump nothing out can beat when it
     // holds one (v18).
+    // A defender gives an ace or ten to a friend winning with a queen or
+    // better, and doesn't lead a fail ace into a picker who plays last (v24).
+    // A defender or partner keeps a queen or better off a trick its side
+    // already has for sure (v17, v24).
     // Finally the hint names every card equal to the one chosen.
     final reader = _tableReader(config, values);
     return NameEqualCards(
-      TrumpInSure(
-        KeepTopTrump(
-          SecondHandLow(
-            PickerSecondQueen(
-              BankSurePoints(
-                KeepPartnerCardHidden(
-                  MakeThemPay(_principled(config, values, names), trump),
+      KeepTopTrump(
+        NoAceIntoPicker(
+          PointsToStrongFriend(
+            TrumpInSure(
+              SecondHandLow(
+                PickerSecondQueen(
+                  BankSurePoints(
+                    KeepPartnerCardHidden(
+                      MakeThemPay(_principled(config, values, names), trump),
+                      values,
+                      config.partnerCard,
+                    ),
+                    values,
+                  ),
+                  reader,
                   values,
-                  config.partnerCard,
                 ),
+                reader,
                 values,
               ),
               reader,

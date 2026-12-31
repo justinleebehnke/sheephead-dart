@@ -2,6 +2,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:test/test.dart';
 
 import '../support/cards.dart';
+import '../support/trick_view.dart';
 
 const _me = PlayerId(0);
 const _left = PlayerId(1);
@@ -85,6 +86,40 @@ void main() {
     // Then
     expect(_played(advice), card('JC'));
     expect(advice!.reasons.join(' '), contains('Q♣'));
+  });
+
+  test('nor onto a friend\'s winner that only friends could still beat', () {
+    // Given: the picker led and a friend's J♠ beat it; a friend plays last
+    final view = _view(trick: 'JD JS', hand: 'QC 9D');
+
+    // When
+    final advice = _advise(view);
+
+    // Then
+    expect(_played(advice), card('9D'));
+    expect(advice!.reasons.join(' '), contains('only friends'));
+  });
+
+  test('nor, playing last, onto a friend\'s winning fail card', () {
+    // Given: the picker led a heart and a friend's A♥ is winning
+    final view = _view(trick: 'KH AH 9H', hand: 'QS 9S');
+
+    // Then
+    expect(_played(_advise(view, chosen: 'QS')), card('9S'));
+  });
+
+  test('with an enemy still to play who could beat it, the queen is '
+      'played', () {
+    // Given: a friend across led the J♠; the picker, on the left, plays last
+    final view = trickView(
+      hand: 'QC 9D',
+      trick: 'JS 8D',
+      picker: 1,
+      isAlone: true,
+    );
+
+    // Then
+    expect(_played(_advise(view)), card('QC'));
   });
 
   test('with nothing below the queens to play, the queen is played', () {

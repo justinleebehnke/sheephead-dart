@@ -10,7 +10,7 @@ near-tie, the maintainer's rules decide.
 Burying and stealing are still `guide`'s throughout. Picking is `guide`'s
 plus the one J♦ filter below (principle 0).
 
-## The current standard: v21 (`AiKind.rules`, 2026-12-30); v22 in progress
+## The current standard: v24 (`AiKind.rules`, 2026-12-31)
 
 Each version is the last plus changes that won a 12,000-game duel. **From
 2026-12-08 the duel is a duplicate-deal duel with a 95% confidence
@@ -39,6 +39,7 @@ one-seat method:
 | v21 | **Tighten up at a timid table** (`TimidTableReader`): after two signs that the others pass good hands, pick by the timid-table targets (20 from every seat); see "Noticing a timid table" below | 0.00 vs `cur` (v20); +0.43 ±0.34 against three needing 5 more, +3.84 ±0.61 needing 7 more; loses to none |
 | v22 (not shipped) | **Schmear by the maintainer's rules** and **open with another jack**: see "Two fixes from player reports" below | +0.11 ±0.08 vs v21, +0.12 ±0.08 vs noisy; **−0.10 ±0.05 vs beginners**, so it fails the panel; the maintainer's call |
 | v23 (built on v22) | **Bury the richest low trump** (`BuryJudge`): when a trump has to be buried, bury the one worth the most among those that do nearly the same work; see "Bury the richest low trump" below | +0.30 ±0.12 vs `cur`; +0.07 to +0.31 against the rest of the panel; loses to none |
+| v24 | **Don't waste a top trump on a friend's trick** (`KeepTopTrump`, fixed), **points to a strong friend** (`PointsToStrongFriend`) and **no ace into the picker** (`NoAceIntoPicker`); see "Do defenders work together?" below | +0.155 ±0.053 vs `cur` (v23); +0.158 (noisy), +0.031 (beginner, no clear effect), +0.157 (cur@70), +0.279 (v7) against the rest of the panel; loses to none |
 
 v8 and v9 came from the **daily-match oracle**
 (`packages/sheephead_sim/tool/daily_oracle.dart`): brute-force every line
@@ -1069,7 +1070,7 @@ opponent (seeds 21000000 to 21002999), 95% intervals:
 | Lowest jack or better, going alone | +0.16 ±0.16 | +0.13 ±0.15 | **−0.27 ±0.06** | +0.16 ±0.16 | −0.08 ±0.15 |
 | Lowest queen or better, only when no A♦ or 10♦ is out | +0.04 ±0.07 | +0.06 ±0.07 | **−0.07 ±0.03** | +0.05 ±0.07 | −0.03 ±0.07 |
 
-## Do defenders work together? (2026-12-31; candidates for v24, not built)
+## Do defenders work together? (v24, 2026-12-31)
 
 From players: "the AI is selfish". Measured in 48,000 stand-alone hands, a
 play given to the whole defending (or picking) side against the same play
@@ -1088,6 +1089,17 @@ defender still throws a queen or the 7♦ on a trick their side already has.
 | On top of it: a defender gives 10+ points to a friend winning with a queen or better, sure or not (3,000) | +0.05 ±0.02 | +0.06 ±0.02 | +0.08 ±0.03 | +0.06 ±0.02 | −0.00 ±0.01 |
 | On top of it: a defender doesn't lead a fail ace when the picker is last (3,000) | +0.03 ±0.05 | +0.03 ±0.04 | +0.00 ±0.04 | +0.03 ±0.05 | +0.12 ±0.04 |
 | Both, on top of it (3,000) | +0.08 ±0.05 | +0.09 ±0.05 | +0.08 ±0.05 | +0.09 ±0.05 | +0.12 ±0.05 |
+
+Points to a strong friend was found without v22's guard, so it could go to
+the likelier hidden partner. Built with it (never over 70%, nor 20 points
+likelier than the other), and all three duelled together as built, against
+v23 (3,000 fresh deals an opponent; the duel's player and the built AI chose
+every card alike in 1,500 games):
+
+| | cur | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|---|
+| v24 without the ace rule | +0.085 ±0.026 | +0.095 ±0.028 | +0.002 ±0.017 | +0.079 ±0.026 | +0.113 ±0.031 |
+| **v24** | +0.155 ±0.053 | +0.158 ±0.054 | +0.031 ±0.045 | +0.157 ±0.052 | +0.279 ±0.054 |
 
 ## Two fixes from player reports (v22, 2026-12-30)
 
