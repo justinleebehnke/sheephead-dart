@@ -37,12 +37,26 @@ class TournamentDesk implements ITournamentDesk {
         'name': name,
         'startsAt': starts.toIso8601String(),
         'endsAt': ends.toIso8601String(),
-        'seeds': [for (var i = 0; i < _hands; i++) _seeds.next()],
+        'seeds':
+            _seedsOf(id) ?? [for (var i = 0; i < _hands; i++) _seeds.next()],
         'createdAt': _clock.now().toUtc().toIso8601String(),
       });
       return true;
     }
     return false;
+  }
+
+  /// The hands already dealt to tournament [id], or null if it is new.
+  List<int>? _seedsOf(String id) {
+    for (final r in _store.all()) {
+      if (r case {
+        'id': final String known,
+        'seeds': final List<Object?> seeds,
+      } when known == id) {
+        return seeds.cast<int>().toList();
+      }
+    }
+    return null;
   }
 
   @override

@@ -55,6 +55,19 @@ void main() {
     expect(t.seeds, [for (var i = 1; i <= 80; i++) i]);
   });
 
+  test('taking one again changes its name and times but keeps its hands', () {
+    // Given
+    desk.create('admin', _tournament());
+
+    // When
+    desk.create('admin', _tournament(endsAt: '2027-01-30T23:59:00Z'));
+
+    // Then
+    final t = desk.current()!;
+    expect(t.endsAt, '2027-01-30T23:59:00.000Z');
+    expect(t.seeds, [for (var i = 1; i <= 80; i++) i]);
+  });
+
   test('no one else can create one', () {
     // When
     final taken = desk.create('guess', _tournament());

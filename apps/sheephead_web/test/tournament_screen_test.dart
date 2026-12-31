@@ -26,7 +26,7 @@ class _FakeTournament implements ITournament {
       ? null
       : TournamentProgressDto(
           name: 'January tournament',
-          endsAt: '2027-02-01T00:00:00.000Z',
+          endsAt: DateTime(2027, 1, 3, 23, 59).toUtc().toIso8601String(),
           isOpen: isOpen,
           length: 80,
           played: played,
@@ -83,7 +83,10 @@ void main() {
     // Then
     expect(find.text('January tournament'), findsOneWidget);
     expect(
-      find.text('Closes 1 Feb · 20 rounds, the same deals for everyone'),
+      find.text(
+        'Closes Sun, Jan 3 at 11:59 PM · 20 rounds, the same deals for '
+        'everyone',
+      ),
       findsOneWidget,
     );
     expect(find.text('6 of 80 hands · −4 points'), findsOneWidget);

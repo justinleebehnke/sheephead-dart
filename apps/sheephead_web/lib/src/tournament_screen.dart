@@ -31,6 +31,8 @@ class _TournamentScreenState extends State<TournamentScreen> {
   TournamentProgressDto? _progress;
   List<TournamentStandingRowDto> _rows = const [];
 
+  static const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
   static const _months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
     'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -132,8 +134,12 @@ class _TournamentScreenState extends State<TournamentScreen> {
   }
 
   /// "1 Feb" for an ISO-8601 UTC time.
+  /// The day and time in the player's own time zone: "Sun, Jan 3 at 11:59 PM".
   String _dateOf(String iso) {
-    final date = DateTime.parse(iso).toUtc();
-    return '${date.day} ${_months[date.month - 1]}';
+    final date = DateTime.parse(iso).toLocal();
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final minute = '${date.minute}'.padLeft(2, '0');
+    return '${_days[date.weekday - 1]}, ${_months[date.month - 1]} '
+        '${date.day} at $hour:$minute ${date.hour < 12 ? 'AM' : 'PM'}';
   }
 }
