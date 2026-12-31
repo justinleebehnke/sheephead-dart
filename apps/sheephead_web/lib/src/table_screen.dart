@@ -6,6 +6,8 @@ import 'card_guide.dart';
 import 'badge_strip.dart';
 import 'card_widget.dart';
 import 'event_overlay.dart';
+import 'feedback_sheet.dart';
+import 'hand_review_screen.dart';
 import 'counting.dart';
 
 import 'shake.dart';
@@ -107,8 +109,16 @@ class TableScreen extends StatelessWidget {
                   tooltip: 'Help settings',
                   onSelected: (toggle) => toggle(),
                   itemBuilder: (_) => [
+                    if (controller.canReviewHand)
+                      PopupMenuItem(
+                        value: () => _reviewHand(context, controller),
+                        child: const Text('Review the last hand'),
+                      ),
                     PopupMenuItem(
-                      value: () => _showFeedback(context, controller),
+                      value: () => showFeedbackSheet(
+                        context,
+                        send: controller.sendFeedback,
+                      ),
                       child: const Text('Report a problem or idea'),
                     ),
                     PopupMenuItem(
@@ -1334,100 +1344,38 @@ void _showEvidence(
 
 /// Tells the maintainer what a player thinks, with the game attached: a few
 /// tags to tap, a comment, and one line saying what goes with it.
-void _showFeedback(BuildContext context, TableController controller) {
-  const tags = [
-    'Computer played oddly',
-    'Something broke',
-    'Rules look wrong',
-    'Confusing screen',
-    'Idea',
-  ];
-  final chosen = <String>{};
-  final comment = TextEditingController();
+/// The last finished hand, gone through from the deal.
+Future<void> _reviewHand(
+  BuildContext context,
+  TableController controller,
+) async {
+  final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (sheet) => StatefulBuilder(
-      builder: (sheet, setState) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          16 + MediaQuery.viewInsetsOf(sheet).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Report a problem or idea',
-              style: Theme.of(sheet).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'We\'ll see this hand just as you did, so there\'s no need to '
-              'describe the cards. Just say what bothered you.',
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final tag in tags)
-                  FilterChip(
-                    label: Text(tag),
-                    selected: chosen.contains(tag),
-                    onSelected: (on) => setState(
-                      () => on ? chosen.add(tag) : chosen.remove(tag),
+  final review = await controller.reviewHand();
+  if (review == null) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Could not open that hand. Try again.')),
+    );
+    return;
+  }
+  await navigator.push(
+    MaterialPageRoute<void>(
+      builder: (context) => HandReviewScreen(
+        review: review,
+        me: controller.view.id,
+        nameOf: controller.nameOf,
+        onComment: controller.feedback == null
+            ? null
+            : (step) => showFeedbackSheet(
+                context,
+                send: ({required tags, required comment}) =>
+                    controller.sendFeedback(
+                      tags: tags,
+                      comment: comment,
+                      review: review,
+                      step: step,
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: comment,
-              minLines: 2,
-              maxLines: 5,
-              decoration: const InputDecoration(
-                hintText: 'What happened, or what would be better?',
-                border: OutlineInputBorder(),
               ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Sent with it: your view of the game, the latest moves, your '
-              'settings and the app version.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: () async {
-                  Navigator.of(sheet).pop();
-                  final id = await controller.sendFeedback(
-                    tags: [
-                      for (final t in tags)
-                        if (chosen.contains(t)) t,
-                    ],
-                    comment: comment.text.trim(),
-                  );
-                  messenger.showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        id == null
-                            ? 'Could not send it. Please try again.'
-                            : 'Thanks! It has been sent.',
-                      ),
-                    ),
-                  );
-                },
-                child: const Text('Send'),
-              ),
-            ),
-          ],
-        ),
       ),
     ),
   );
@@ -1795,17 +1743,17 @@ class _ActionPanel extends StatelessWidget {
       ),
       LeasterResultPhaseViewDto() => (
         '',
-        [_button('Next hand', controller.proceed), ..._report(context)],
+        [_button('Next hand', controller.proceed), ..._afterHand(context)],
       ),
       HandResultPhaseViewDto() => (
         '',
-        [_button('Next hand', controller.proceed), ..._report(context)],
+        [_button('Next hand', controller.proceed), ..._afterHand(context)],
       ),
       GameResultPhaseViewDto() => (
         'Thanks for playing!',
         [
           _button('Back to the lobby', () => Navigator.of(context).maybePop()),
-          ..._report(context),
+          ..._afterHand(context),
         ],
       ),
       // The glow on the seat says who the game waits on.
@@ -1854,15 +1802,23 @@ class _ActionPanel extends StatelessWidget {
     );
   }
 
-  /// Asked when the hand is over: an odd play is still fresh, and nothing
-  /// is waiting on the player.
-  List<Widget> _report(BuildContext context) => [
+  /// Offered when the hand is over: a look back through it, and a report
+  /// while an odd play is still fresh. Nothing is waiting on the player.
+  List<Widget> _afterHand(BuildContext context) => [
+    if (controller.canReviewHand)
+      TextButton.icon(
+        style: TextButton.styleFrom(foregroundColor: Colors.white),
+        icon: const Icon(Icons.replay),
+        label: const Text('Review hand'),
+        onPressed: () => _reviewHand(context, controller),
+      ),
     if (controller.feedback != null)
       TextButton.icon(
         style: TextButton.styleFrom(foregroundColor: Colors.white),
         icon: const Icon(Icons.flag_outlined),
         label: const Text('Report this hand'),
-        onPressed: () => _showFeedback(context, controller),
+        onPressed: () =>
+            showFeedbackSheet(context, send: controller.sendFeedback),
       ),
   ];
 

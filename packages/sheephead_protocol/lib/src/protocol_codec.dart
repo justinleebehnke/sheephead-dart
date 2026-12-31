@@ -182,6 +182,7 @@ class ProtocolCodec implements IProtocolCodec {
     'isISittingOut': view.isISittingOut,
     'isCountingAidAllowed': view.isCountingAidAllowed,
     if (view.myBury.isNotEmpty) 'myBury': _encodeCards(view.myBury),
+    'dealNumber': view.dealNumber,
     if (view.passOuts > 0) 'passOuts': view.passOuts,
     if (view.passedHands.isNotEmpty)
       'passedHands': [
@@ -253,6 +254,7 @@ class ProtocolCodec implements IProtocolCodec {
       // Absent from older servers, which had no such setting: allowed.
       myBury: map['myBury'] == null ? const [] : _cards(map['myBury']),
       // Absent from older servers, and until there is something to tell.
+      dealNumber: map['dealNumber'] == null ? 0 : _int(map['dealNumber']),
       passOuts: map['passOuts'] == null ? 0 : _int(map['passOuts']),
       passedHands: [
         for (final p

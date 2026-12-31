@@ -2,6 +2,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 import '../drivers/server_driver.dart';
+import 'hand_reviews.dart';
 import 'player.dart';
 import 'table.dart';
 
@@ -28,6 +29,14 @@ class Game {
         r as Map<String, Object?>,
     ];
   }
+
+  /// The finished hand from deal [number] at table [code], as shown to the
+  /// holder of [token]; null if the server refuses.
+  Future<HandReviewDto?> reviewHand(
+    String code,
+    int number, {
+    required String token,
+  }) => HandReviews(driver).at(code, number, token);
 
   /// The maintainer uploads a day of the daily match; whether it was taken.
   Future<bool> uploadDay(String adminToken, Map<String, Object?> day) async =>
@@ -79,6 +88,7 @@ class Game {
       await driver.connect(code, token),
       codec,
       () => driver.connect(code, token),
+      (number) => reviewHand(code, number, token: token),
     );
     await player.sees((_) => true, what: 'any view');
     return DailyHand(code, response.body['hand']! as int, player);
@@ -303,6 +313,7 @@ class Game {
       await driver.connect(code, token),
       codec,
       () => driver.connect(code, token),
+      (number) => reviewHand(code, number, token: token),
     );
     await player.sees((_) => true, what: 'any view');
     return DailyHand(code, response.body['hand']! as int, player);
@@ -385,6 +396,7 @@ class Game {
       await driver.connect(code, token),
       codec,
       () => driver.connect(code, token),
+      (number) => reviewHand(code, number, token: token),
     );
     await player.sees((_) => true, what: 'any view');
     return player;
@@ -465,6 +477,7 @@ class Game {
       await driver.connect(code, token),
       codec,
       () => driver.connect(code, token),
+      (number) => reviewHand(code, number, token: token),
     );
     await player.sees((_) => true, what: 'any view');
     return DailyHand(code, response.body['hand']! as int, player);

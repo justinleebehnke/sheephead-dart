@@ -31,10 +31,14 @@ class GameTable implements IGameTable, IGameObserver {
     bool isHumanOnly = false,
     IStallReport? stalls,
     IMoveLog? moves,
+    IHandLog? hands,
+    IHandReviewer? reviewer,
   }) : _isKeptUntilOver = isKeptUntilOver,
        _isHumanOnly = isHumanOnly,
        _stalls = stalls,
        _moves = moves,
+       _hands = hands,
+       _reviewer = reviewer,
        _seats = List.of(seats),
        _seatByToken = Map.of(seatByToken),
        _isObservingAllowed = isObservingAllowed;
@@ -81,6 +85,16 @@ class GameTable implements IGameTable, IGameObserver {
     for (final move in _moves?.moves ?? const <Map<String, Object?>>[])
       if (move['seat'] == seat) move['command'],
   ];
+
+  /// The finished hands, if they are being kept, and who reviews them.
+  final IHandLog? _hands;
+  final IHandReviewer? _reviewer;
+
+  @override
+  HandReviewDto? reviewHand(int number) {
+    final hand = _hands?.finishedHand(number);
+    return hand == null ? null : _reviewer?.review(hand);
+  }
 
   @override
   Future<void> get finished {

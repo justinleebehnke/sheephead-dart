@@ -40,6 +40,9 @@ class _FakeTable implements IGameTable {
   Future<void> get finished => Completer<void>().future;
 
   @override
+  HandReviewDto? reviewHand(int number) => null;
+
+  @override
   List<Object?> movesOf(int seat) => const [];
 
   @override

@@ -6,12 +6,25 @@ import 'waiting.dart';
 
 /// A seat the spec controls, spoken to in game terms.
 class Player {
-  Player(this.name, this.seat, this.connection, this._codec, this._reconnect);
+  Player(
+    this.name,
+    this.seat,
+    this.connection,
+    this._codec,
+    this._reconnect, [
+    this._review,
+  ]);
 
   final String name;
   final int seat;
   PlayerConnection connection;
   final Future<PlayerConnection> Function() _reconnect;
+
+  final Future<HandReviewDto?> Function(int number)? _review;
+
+  /// Looks back through the finished hand from deal [number]; null if the
+  /// server won't show it.
+  Future<HandReviewDto?> reviewsHand(int number) => _review!(number);
 
   /// The connection drops (closed from this side, like a closed laptop).
   Future<void> dropsConnection() => connection.close();

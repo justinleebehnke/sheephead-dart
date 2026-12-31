@@ -40,6 +40,10 @@ class TableFactory implements ITableFactory {
        _clock = clock,
        _archive = archive;
 
+  /// How many finished hands a table keeps to be reviewed. A player's screen
+  /// may run a hand or two behind the game; more would only fill the memory.
+  static const _handsKept = 3;
+
   /// Where finished (and abandoned) games are kept for study.
   final IGameArchive _archive;
 
@@ -118,13 +122,14 @@ class TableFactory implements ITableFactory {
     final deal = request.deal;
     // Everyone plays through the recorder, so every move is noted for the
     // archive: people's, the computer players' and the autopilot's.
-    final session = MoveRecordingSession(
+    final hands = RecordingSession(
       _engines.createSession(
         config,
         deal == null ? shuffled : StatedDealShuffler(deal, shuffled),
       ),
-      _codec,
+      keep: _handsKept,
     );
+    final session = MoveRecordingSession(hands, _codec);
 
     final players = [
       for (final MapEntry(key: seat, value: kind) in request.aiSeats.entries)
@@ -220,6 +225,8 @@ class TableFactory implements ITableFactory {
       isHumanOnly: request.isHumanOnly,
       stalls: stalls,
       moves: session,
+      hands: hands,
+      reviewer: HandReviewerFactory(_ais).create(config),
     );
     for (final MapEntry(key: seat, value: isOn) in autopilotSeats.entries) {
       if (isOn) autopilots.resume(seat);

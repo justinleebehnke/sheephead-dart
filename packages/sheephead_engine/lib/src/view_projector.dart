@@ -108,6 +108,7 @@ class ViewProjector implements IViewProjector {
     isISittingOut: isSittingOut,
     isCountingAidAllowed: view.isCountingAidAllowed,
     myBury: view.myBury,
+    dealNumber: view.dealNumber,
     passOuts: view.passOuts,
     passedHands: view.passedHands,
     revealed: RevealedCardsDto(
@@ -164,6 +165,7 @@ class ViewProjector implements IViewProjector {
       handsRemaining: _handsRemaining(state),
       isCountingAidAllowed: _config.isCountingAidAllowed,
       myBury: me == state.pickerIndex ? state.buriedCards : const [],
+      dealNumber: state.dealNumber,
       passOuts: state.passOuts,
       passedHands: state.passedHands,
       sittingOutId: _config.seatCount > _config.playerCount

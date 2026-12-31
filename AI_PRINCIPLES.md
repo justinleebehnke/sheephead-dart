@@ -1069,6 +1069,26 @@ opponent (seeds 21000000 to 21002999), 95% intervals:
 | Lowest jack or better, going alone | +0.16 ±0.16 | +0.13 ±0.15 | **−0.27 ±0.06** | +0.16 ±0.16 | −0.08 ±0.15 |
 | Lowest queen or better, only when no A♦ or 10♦ is out | +0.04 ±0.07 | +0.06 ±0.07 | **−0.07 ±0.03** | +0.05 ±0.07 | −0.03 ±0.07 |
 
+## Do defenders work together? (2026-12-31; candidates for v24, not built)
+
+From players: "the AI is selfish". Measured in 48,000 stand-alone hands, a
+play given to the whole defending (or picking) side against the same play
+given to each member alone. The whole side using a play was worth no more
+than its members' gains added up, for all 11 plays tried, so one-seat duels
+do not hide teamwork. Never taking a friend's trick costs defenders 11.2
+±1.1 points a player per 80 hands.
+
+One bug found: `KeepTopTrump` asks `isWinnerSafe`, which is false when only
+friends are left to play, or nobody is and the winner is a fail card, so a
+defender still throws a queen or the 7♦ on a trick their side already has.
+
+| Candidate (points a game) | cur | noisy | beginner | cur@70 | v7 |
+|---|---|---|---|---|---|
+| Keep the top trump then too (2,400 deals) | +0.09 ±0.03 | +0.07 ±0.03 | +0.01 ±0.01 | +0.09 ±0.03 | +0.12 ±0.03 |
+| On top of it: a defender gives 10+ points to a friend winning with a queen or better, sure or not (3,000) | +0.05 ±0.02 | +0.06 ±0.02 | +0.08 ±0.03 | +0.06 ±0.02 | −0.00 ±0.01 |
+| On top of it: a defender doesn't lead a fail ace when the picker is last (3,000) | +0.03 ±0.05 | +0.03 ±0.04 | +0.00 ±0.04 | +0.03 ±0.05 | +0.12 ±0.04 |
+| Both, on top of it (3,000) | +0.08 ±0.05 | +0.09 ±0.05 | +0.08 ±0.05 | +0.09 ±0.05 | +0.12 ±0.05 |
+
 ## Two fixes from player reports (v22, 2026-12-30)
 
 **Schmear to a likely friend.** A tournament player found the bots schmear

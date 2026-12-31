@@ -10,6 +10,8 @@ import 'clipboard.interface.dart';
 import 'daily_match.dto.dart';
 import 'daily_match.interface.dart';
 import 'http_daily_match.dart';
+import 'hand_reviews.interface.dart';
+import 'http_hand_reviews.dart';
 import 'http_human_ranked.dart';
 import 'http_ranked_match.dart';
 import 'human_ranked.interface.dart';
@@ -28,6 +30,7 @@ import 'learner_merge.dart';
 import 'synced_settings_store.dart';
 import 'training_gate.dart';
 import 'local_game_client.dart';
+import 'local_hand_reviews.dart';
 import 'lobby.interface.dart';
 import 'review_game_client.dart';
 import 'scenario_review.dto.dart';
@@ -92,7 +95,9 @@ class GameFactory {
     const engines = EngineFactory();
     const ais = AiFactory();
     final seed = Random().nextInt(1 << 31);
-    final session = engines.createSession(config, engines.createShuffler(seed));
+    final session = RecordingSession(
+      engines.createSession(config, engines.createShuffler(seed)),
+    );
     final opponents = [
       for (var seat = 1; seat < seatCount; seat++)
         ais.createPlayer(
@@ -117,6 +122,10 @@ class GameFactory {
       feedback: HttpFeedbackSender(server),
       secondLook: _secondLook(config),
       thinker: _thinker(config),
+      handReviews: LocalHandReviews(
+        session,
+        const HandReviewerFactory(ais).create(config),
+      ),
     );
     for (final opponent in opponents) {
       opponent.onChanged();
@@ -132,7 +141,9 @@ class GameFactory {
     final config = GameConfig.daily();
     const engines = EngineFactory();
     const ais = AiFactory();
-    final session = engines.createSession(config, engines.createShuffler(seed));
+    final session = RecordingSession(
+      engines.createSession(config, engines.createShuffler(seed)),
+    );
     final me = PlayerId(seat);
     final opponents = [
       for (var i = 0; i < config.seatCount; i++)
@@ -159,6 +170,10 @@ class GameFactory {
       feedback: HttpFeedbackSender(server),
       secondLook: _secondLook(config),
       thinker: _thinker(config),
+      handReviews: LocalHandReviews(
+        session,
+        const HandReviewerFactory(ais).create(config),
+      ),
     );
     for (final opponent in opponents) {
       opponent.onChanged();
@@ -246,8 +261,20 @@ class GameFactory {
       feedback: HttpFeedbackSender(server),
       secondLook: _secondLook(GameConfig.spitzer4()),
       thinker: _thinker(GameConfig.spitzer4()),
+      handReviews: _handReviews(code.trim().toUpperCase()),
     );
   }
+
+  /// The finished hands at a table this device has a seat at.
+  IHandReviews? _handReviews(String code) => switch (_seats.tokenFor(code)) {
+    final token? => HttpHandReviews(
+      server,
+      const HandReviewCodec(ProtocolCodec()),
+      code,
+      token,
+    ),
+    null => null,
+  };
 
   IDailyMatch dailyMatch() => HttpDailyMatch(server);
 
@@ -575,6 +602,7 @@ class GameFactory {
       pace: _pace,
       feedback: HttpFeedbackSender(server),
       areHelpsAllowed: false,
+      handReviews: _handReviews(ticket.code),
     );
   }
 
@@ -591,6 +619,7 @@ class GameFactory {
       pace: _pace,
       feedback: HttpFeedbackSender(server),
       areHelpsAllowed: false,
+      handReviews: _handReviews(ticket.code),
     );
   }
 }

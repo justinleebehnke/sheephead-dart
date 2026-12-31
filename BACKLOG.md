@@ -594,6 +594,21 @@ Decided 2026-12-27: no App Store or Play Store. Players save a shortcut to the w
 - [x] **L.1b** *Reports people remember to send* (2026-12-30): "Report this hand"
       beside "Next hand" when a hand is over; the form opens by saying we will
       see the hand as they did. In the table menu it is "Report a problem or idea".
+- [x] **L.1c** *Review a finished hand* (2026-12-31): "Review hand" beside
+      "Next hand", and "Review the last hand" in the table menu, in every kind
+      of game (casual, online, daily, ranked, tournament; the maintainer
+      decided against locking tournament hands). It opens at the deal, every
+      card face up, and steps back and forward through every decision with
+      the rules AI's choice and reasons. "Comment" sends the whole hand, the
+      step and what the AI said. The engine records hands as they are played
+      (`RecordingSession`, `HandReviewer`); a server table keeps its last 3
+      (`GET /tables/{code}/hands/{deal}/review`).
+- [ ] **L.1d** Review older hands too: past daily and tournament hands from
+      their history, and hands watched as an observer.
+- [ ] **L.1e** *Experts against a chopping AI:* three people defend 40 chosen
+      deals where the AI's hand only just meets its chop standard; the AI
+      defends the same deals for comparison, and where they differ the expert
+      says why.
 - [ ] **L.2** Feedback adds a screenshot, and the full game record (seed and
       commands) so a report replays to its exact moment.
 - [x] **L.3** *Archive finished online games* instead of discarding the

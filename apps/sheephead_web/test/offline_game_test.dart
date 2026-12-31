@@ -37,6 +37,56 @@ void main() {
     expect(find.text('Next hand'), findsOneWidget);
   });
 
+  testWidgets('a finished hand is reviewed from the deal to its result, and '
+      'the last one again while the next is played', (tester) async {
+    // Given
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          games: GameFactory(Uri.parse('http://unused.invalid'), _NoSeats()),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Play now'));
+    await tester.pumpAndSettle();
+    for (var step = 0; step < 300; step++) {
+      if (find.text('Hand result').evaluate().isNotEmpty) break;
+      await _takeATurn(tester);
+    }
+
+    // When
+    await tester.tap(find.text('Review hand'));
+    await tester.pumpAndSettle();
+
+    // Then: from the deal on, with the AI's word on each decision
+    expect(find.textContaining('dealt.'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Our AI'), findsOneWidget);
+    for (var i = 0; i < 60 && find.text('Done').evaluate().isEmpty; i++) {
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+    }
+    expect(find.text('The hand is over.'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    // And: back where they were, and once more from the menu
+    await tester.tap(find.text('Next hand'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Help settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Review the last hand'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('dealt.'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 30));
+  });
+
   testWidgets('a whole hand can be played against the strongest computer', (
     tester,
   ) async {

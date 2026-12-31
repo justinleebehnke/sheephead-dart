@@ -61,6 +61,7 @@ class MasterGameState {
     this.isLeaster = false,
     this.leasterWinnerIndex,
     this.layingDownIndex,
+    this.dealNumber = 0,
     this.passOuts = 0,
     this.passedHands = const [],
   });
@@ -119,6 +120,9 @@ class MasterGameState {
   /// This seat laid down: it is certain to take every remaining trick, and
   /// the engine is playing the rest of the hand.
   final int? layingDownIndex;
+
+  /// Which deal of the game this is, from 1; a redeal is a deal of its own.
+  final int dealNumber;
 
   /// Hands this game that everyone passed.
   final int passOuts;

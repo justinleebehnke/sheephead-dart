@@ -33,6 +33,7 @@ class PlayerViewDto {
     this.isISittingOut = false,
     this.isCountingAidAllowed = false,
     this.myBury = const [],
+    this.dealNumber = 0,
     this.passOuts = 0,
     this.passedHands = const [],
   });
@@ -95,6 +96,10 @@ class PlayerViewDto {
   /// The cards this player buried, once they have: only the picker who
   /// buried them, never a stealer (who never saw the blind).
   final List<Card> myBury;
+
+  /// Which deal of the game this is, from 1: a hand everyone passed and its
+  /// redeal are two. Names a finished hand to review.
+  final int dealNumber;
 
   /// How many hands this game everyone passed.
   final int passOuts;

@@ -4,6 +4,7 @@ import 'package:sheephead_engine/sheephead_engine.dart';
 import 'package:sheephead_protocol/sheephead_protocol.dart';
 
 import '../drivers/server_driver.dart';
+import 'hand_reviews.dart';
 import 'player.dart';
 import 'waiting.dart';
 
@@ -30,6 +31,7 @@ class Table {
       connection,
       _codec,
       () => _driver.connect(code, token),
+      (number) => HandReviews(_driver).at(code, number, token),
     );
     players.add(player);
     // Every player is shown the table as it stands the moment they connect.
@@ -53,6 +55,7 @@ class Table {
       await _driver.connect(code, token),
       _codec,
       () => _driver.connect(code, token),
+      (number) => HandReviews(_driver).at(code, number, token),
     );
     await observer.sees((_) => true, what: 'any view');
     return observer;

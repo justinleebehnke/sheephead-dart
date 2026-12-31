@@ -32,6 +32,7 @@ import 'clock.interface.dart';
 import 'random_seed_source.dart';
 import 'elo_rater.dart';
 import 'grace_away_watch.dart';
+import 'hand_review_routes.dart';
 import 'human_ranked_routes.dart';
 import 'human_ranked_tables.dart';
 import 'ranked_routes.dart';
@@ -158,6 +159,7 @@ Future<IRunningServer> startServer({
     archive,
     days,
     [
+      HandReviewRoutes(registry, const HandReviewCodec(codec)),
       SignInRoutes(accounts, names),
       TrainingRoutes(accounts, training),
       ScenarioRoutes(accounts, scenarios, codec),

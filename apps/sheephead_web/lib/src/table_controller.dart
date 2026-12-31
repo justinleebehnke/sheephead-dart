@@ -8,6 +8,7 @@ import 'package:sheephead_protocol/sheephead_protocol.dart';
 import 'feedback_sender.interface.dart';
 import 'second_look.interface.dart';
 import 'game_client.interface.dart';
+import 'hand_reviews.interface.dart';
 import 'refusal_text.dart';
 import 'refusal_text.interface.dart';
 import 'settings_store.interface.dart';
@@ -31,6 +32,7 @@ class TableController extends ChangeNotifier {
     this.pace,
     this.feedback,
     this.secondLook,
+    this.handReviews,
     this.thinker,
     this.thinkFor = const Duration(seconds: 5),
     this.codec = const ProtocolCodec(),
@@ -60,6 +62,31 @@ class TableController extends ChangeNotifier {
     });
     _clockWatch = _client.turnClock.listen(_clockArrived);
   }
+
+  /// Where finished hands can be looked back through, if anywhere.
+  final IHandReviews? handReviews;
+
+  /// The game on screen has finished a hand that can be reviewed.
+  bool get canReviewHand =>
+      handReviews != null && !isReview && _lastFinishedDeal > 0;
+
+  /// The last deal played out on screen, which runs behind the game; 0 when
+  /// none is.
+  int get _lastFinishedDeal => switch (_shown.phase) {
+    AllPassPhaseViewDto() ||
+    HandResultPhaseViewDto() ||
+    LeasterResultPhaseViewDto() ||
+    GameResultPhaseViewDto() => _shown.dealNumber,
+    PickPhaseViewDto() ||
+    BuryPhaseViewDto() ||
+    StealPhaseViewDto() ||
+    TrickPlayPhaseViewDto() ||
+    TrickResultPhaseViewDto() => _shown.dealNumber - 1,
+  };
+
+  /// The last hand finished on screen; null if it can't be had.
+  Future<HandReviewDto?> reviewHand() async =>
+      handReviews?.review(_lastFinishedDeal);
 
   /// Scales every pause; tests make it tiny.
   final double timeScale;
@@ -770,6 +797,8 @@ class TableController extends ChangeNotifier {
   Future<String?> sendFeedback({
     required List<String> tags,
     required String comment,
+    HandReviewDto? review,
+    int step = 0,
   }) async {
     final sender = feedback;
     if (sender == null) return null;
@@ -779,6 +808,7 @@ class TableController extends ChangeNotifier {
       'state': {
         'view': codec.encodeView(_shown),
         'recent': [for (final v in _recent) codec.encodeView(v)],
+        if (review != null) 'reviewed': _reviewed(review, step),
         'tableCode': tableCode,
         'isObserving': isObserving,
         'settings': {
@@ -799,6 +829,44 @@ class TableController extends ChangeNotifier {
       },
     });
   }
+
+  /// The hand a comment is about: every card dealt, every move, and the
+  /// step on screen with what the AI said there.
+  Map<String, Object?> _reviewed(HandReviewDto review, int step) {
+    Object? moved(CommandDto? move) =>
+        move == null ? null : codec.encodeCommand(move);
+    final at = review.steps[step];
+    return {
+      'step': step,
+      'dealt': [
+        for (final hand in review.steps.first.hands)
+          {
+            'seat': hand.playerId.value,
+            'cards': [for (final c in hand.cards) codec.encodeCard(c)],
+          },
+      ],
+      'blind': [for (final c in review.steps.first.blind) codec.encodeCard(c)],
+      'dealer': review.steps.first.dealerId?.value,
+      'moves': [
+        for (final (i, s) in review.steps.indexed)
+          if (s.move case final move?)
+            {'step': i, 'seat': _actor(move).value, 'command': moved(move)},
+      ],
+      'ai': moved(at.aiChoice),
+      'isAsAi': at.isAsAi,
+      'summary': at.summary,
+      'reasons': at.reasons,
+    };
+  }
+
+  static PlayerId _actor(CommandDto move) => switch (move) {
+    PassCommandDto(:final playerId) ||
+    PickCommandDto(:final playerId) ||
+    BuryCommandDto(:final playerId) ||
+    StealCommandDto(:final playerId) ||
+    DeclineStealCommandDto(:final playerId) ||
+    PlayCardCommandDto(:final playerId) => playerId,
+  };
 
   void _arrived(PlayerViewDto view) {
     _remember(view);

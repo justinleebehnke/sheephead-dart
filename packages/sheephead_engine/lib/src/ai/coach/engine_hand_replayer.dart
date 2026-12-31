@@ -5,7 +5,8 @@ import '../../phase_view.dto.dart';
 import '../../player_id.dart';
 import '../../player_view.dto.dart';
 import '../advisor.interface.dart';
-import '../principles/equal_cards.interface.dart';
+import '../../review/move_matcher.dart';
+import '../../review/move_matcher.interface.dart';
 import '../ai_factory.interface.dart';
 import '../ai_kind.dart';
 import '../sheephead_ai.interface.dart';
@@ -39,7 +40,7 @@ class EngineHandReplayer implements IHandReplayer {
     final watched = _Watched(
       aiFor(seat),
       _ais.createAdvisor(config),
-      _ais.createEqualCards(config),
+      MoveMatcher(_ais.createEqualCards(config)),
       moves,
       switchAt,
       onlyAt,
@@ -67,7 +68,7 @@ class _Watched implements ISheepheadAi {
   _Watched(
     this._ai,
     this._advisor,
-    this._equal,
+    this._matcher,
     this._moves,
     this._switchAt,
     this._onlyAt,
@@ -75,7 +76,7 @@ class _Watched implements ISheepheadAi {
 
   final ISheepheadAi _ai;
   final IAdvisor _advisor;
-  final IEqualCards _equal;
+  final IMoveMatcher _matcher;
   final List<CommandDto> _moves;
   final int? _switchAt;
   final int? _onlyAt;
@@ -100,12 +101,13 @@ class _Watched implements ISheepheadAi {
       _ => isOwn ? _moves[i] : aiChoice,
     };
     final advice = _advisor.advise(view);
-    final explains = advice != null && _same(advice.command, aiChoice);
+    final explains =
+        advice != null && _matcher.isSame(advice.command, aiChoice);
     decisions.add(
       ReplayedDecisionDto(
         played: played,
         aiChoice: aiChoice,
-        isAsAi: _same(played, aiChoice) || _isEqual(played, aiChoice, view),
+        isAsAi: _matcher.isAsGood(played, aiChoice, view),
         summary: explains ? advice.summary : '',
         reasons: explains ? advice.reasons : const [],
         options: options,
@@ -133,7 +135,7 @@ class _Watched implements ISheepheadAi {
     CommandDto aiChoice,
     List<CommandDto> options,
   ) {
-    bool isLegal(CommandDto c) => options.any((o) => _same(o, c));
+    bool isLegal(CommandDto c) => options.any((o) => _matcher.isSame(o, c));
     if (isLegal(move)) return move;
     if (move is PlayCardCommandDto &&
         swapped is PlayCardCommandDto &&
@@ -142,32 +144,6 @@ class _Watched implements ISheepheadAi {
     }
     return aiChoice;
   }
-
-  /// A card equal to the AI's (see [IEqualCards]) does what the AI's does.
-  bool _isEqual(CommandDto played, CommandDto aiChoice, PlayerViewDto view) =>
-      switch ((played, aiChoice)) {
-        (
-          PlayCardCommandDto(card: final x),
-          PlayCardCommandDto(card: final y),
-        ) =>
-          _equal.equalTo(y, view).contains(x),
-        _ => false,
-      };
-
-  static bool _same(CommandDto a, CommandDto b) => switch ((a, b)) {
-    (PickCommandDto(), PickCommandDto()) ||
-    (PassCommandDto(), PassCommandDto()) ||
-    (StealCommandDto(), StealCommandDto()) ||
-    (DeclineStealCommandDto(), DeclineStealCommandDto()) => true,
-    (PlayCardCommandDto(card: final x), PlayCardCommandDto(card: final y)) =>
-      x == y,
-    (
-      BuryCommandDto(cards: final x, chop: final xChop),
-      BuryCommandDto(cards: final y, chop: final yChop),
-    ) =>
-      xChop == yChop && x.toSet().containsAll(y) && y.toSet().containsAll(x),
-    _ => false,
-  };
 
   @override
   CommandDto decidePick(PlayerViewDto view) => _decide(

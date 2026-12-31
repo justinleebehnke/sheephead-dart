@@ -41,6 +41,10 @@ abstract interface class IGameTable {
   /// [seat]'s accepted moves in order, each as the wire writes a command.
   List<Object?> movesOf(int seat);
 
+  /// The finished hand from deal [number], to look back through with every
+  /// card open; null while it is being played, or once it is too old.
+  HandReviewDto? reviewHand(int number);
+
   /// Completes when the game is over: at once if it already is.
   Future<void> get finished;
 

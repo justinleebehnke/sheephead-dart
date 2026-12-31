@@ -85,6 +85,7 @@ class EventReducer implements IEventReducer {
       pendingDoubles: pendingDoubles,
       isDoublesHand: pendingDoubles > 0,
       isCutCardDoubles: isCutCardDoubles,
+      dealNumber: state.dealNumber + 1,
       passOuts: state.passOuts,
       passedHands: state.passedHands,
     );
@@ -406,6 +407,7 @@ class EventReducer implements IEventReducer {
       isLeaster: isLeaster ?? state.isLeaster,
       leasterWinnerIndex: leasterWinnerIndex ?? state.leasterWinnerIndex,
       layingDownIndex: layingDownIndex ?? state.layingDownIndex,
+      dealNumber: state.dealNumber,
       passOuts: passOuts ?? state.passOuts,
       passedHands: passedHands ?? state.passedHands,
     );
